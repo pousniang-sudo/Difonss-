@@ -447,47 +447,33 @@
     <!-- ============================================================== -->
     <div id="screen-buyer" class="flex-1 flex flex-col bg-[#090d16] text-white pb-20">
       
-      <!-- Top App Bar Acheteur Enrichie -->
-      <header class="bg-[#0c0f17]/95 backdrop-blur-md border-b border-[#1c2436] px-3.5 py-2.5 sticky top-7 z-40 shadow-md flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-black text-xs shadow-sm border border-emerald-400/40" id="buyer-avatar-initials">
-            <span class="material-symbols-outlined text-[17px]">handyman</span>
+      <!-- Top App Bar Acheteur Simplifiée & Épurée -->
+      <header class="bg-[#0c0f17]/95 backdrop-blur-md border-b border-[#1c2436] px-3.5 sm:px-4 py-2.5 sticky top-7 z-40 shadow-md flex items-center justify-between">
+        <!-- Écriteau Catalogue -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-[#141825] border border-[#222a3d] flex items-center justify-center text-orange-500 shadow-sm shrink-0">
+            <span class="material-symbols-outlined text-[19px]">menu_book</span>
           </div>
           <div>
-            <div class="text-xs font-black text-white flex items-center gap-1.5">
-              <span id="buyer-header-name">Catalogue Difonsé</span>
-              <button type="button" onclick="openSolvencyModal()" class="hidden text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 hover:bg-emerald-500/30 transition-colors cursor-pointer" title="Voir mon score de solvabilité">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="buyer-header-score">Solvabilité : 98/100</span>
-              </button>
-            </div>
-            <p class="text-[10px] text-slate-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[12px] text-slate-500">location_on</span>
-              <span id="buyer-header-garage">Pièces Certifiées Dakar · Garantie 48H</span>
+            <h1 class="text-xs sm:text-sm font-black text-white tracking-tight flex items-center gap-1.5">
+              <span id="buyer-header-name">Catalogue</span>
+              <span class="text-[10px] text-slate-400 font-normal">de pièces &amp; services</span>
+            </h1>
+            <p class="text-[10px] text-emerald-400 flex items-center gap-1 font-semibold" id="buyer-header-garage">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Pièces Certifiées · Garantie 48H</span>
             </p>
           </div>
         </div>
 
-        <!-- Actions Acheteur -->
-        <div class="flex items-center gap-1.5">
-          <!-- BOUTON PANIER RAPIDE HAUT -->
-          <button onclick="switchBuyerTab('cart')" title="Consulter mon panier" class="relative w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] text-emerald-400 flex items-center justify-center transition-all">
-            <span class="material-symbols-outlined text-[18px]">shopping_cart</span>
-            <span id="buyer-header-cart-badge" class="hidden absolute -top-1 -right-1 bg-[#ff4500] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-sm">0</span>
-          </button>
-
-          <!-- BOUTON CAPITAL : « ESPACE VENDEUR » -->
-          <button onclick="goToSellerPortal()" class="px-3 py-1.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border border-orange-400/40">
-            <span class="material-symbols-outlined text-[16px]">storefront</span>
-            <span>Espace Vendeur</span>
-          </button>
-
+        <!-- Seul et unique bouton Espace Vendeur (+ Aide vocale Wolof) -->
+        <div class="flex items-center gap-2">
           <button onclick="playWolofAudio('buyer')" title="Aide vocale Wolof" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-amber-400 transition-colors">
             <span class="material-symbols-outlined text-[17px]">volume_up</span>
           </button>
-
-          <button onclick="goToSellerPortal()" title="Accéder à l'Espace Vendeur" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-orange-950/40 hover:text-orange-400 border border-[#222a3d] flex items-center justify-center text-slate-400 transition-colors">
-            <span class="material-symbols-outlined text-[17px]">storefront</span>
+          <button onclick="goToSellerPortal()" class="px-3.5 py-1.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border border-orange-400/40">
+            <span class="material-symbols-outlined text-[16px]">storefront</span>
+            <span>Espace Vendeur</span>
           </button>
         </div>
       </header>
@@ -499,27 +485,6 @@
         <!-- SOUS-VUE 1 : CATALOGUE DES PIÈCES & RECHERCHE               -->
         <!-- ========================================================== -->
         <div id="buyer-tabview-catalog" class="space-y-4">
-
-          <!-- BANNIÈRE D'ACCÈS DIRECT ESPACE VENDEUR SUR LA PAGE D'ACCUEIL -->
-          <div class="p-3.5 sm:p-4 rounded-3xl bg-gradient-to-r from-orange-950/50 via-[#0e121d] to-[#121624] border border-orange-500/40 flex items-center justify-between gap-3 shadow-[0_4px_20px_rgba(255,69,0,0.15)] relative overflow-hidden group">
-            <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
-            <div class="flex items-center gap-3">
-              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ff4500] to-[#e63900] text-white flex items-center justify-center font-black shadow-md shrink-0">
-                <span class="material-symbols-outlined text-[22px]">storefront</span>
-              </div>
-              <div>
-                <h4 class="text-xs sm:text-sm font-black text-white flex items-center gap-2">
-                  <span>Vous vendez des pièces détachées ?</span>
-                  <span class="px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/40 text-[9px] font-bold">Vendeurs Dakar &amp; Régions</span>
-                </h4>
-                <p class="text-[10px] sm:text-xs text-slate-300 mt-0.5">Ajoutez vos pièces, recevez les commandes en direct et encaissez par Wave/OM avec séquestre sécurisé.</p>
-              </div>
-            </div>
-            <button onclick="goToSellerPortal()" class="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 border border-orange-400/50">
-              <span class="material-symbols-outlined text-[17px]">login</span>
-              <span>Espace Vendeur</span>
-            </button>
-          </div>
 
           <!-- 1. CARTE VÉHICULE ACTIF (MON GARAGE) -->
           <div class="auto-card p-4 rounded-3xl space-y-2.5 relative overflow-hidden group">
@@ -773,7 +738,7 @@
             <div class="p-2.5 bg-[#0a0d14] rounded-2xl border border-[#20273a] text-[10px] text-slate-300 flex items-start gap-2">
               <span class="material-symbols-outlined text-[15px] text-emerald-400 shrink-0 mt-0.5">check_circle</span>
               <p>
-                Client identifié : <strong class="text-white" id="passport-client-name">Amadou Diallo</strong>. Votre solvabilité est reconnue par les vendeurs de Pikine : expédition immédiate Tiak-Tiak autorisée.
+                Client identifié : <strong class="text-white" id="passport-client-name">Acheteur Difonsé</strong>. Votre solvabilité est reconnue par les vendeurs de Pikine : expédition immédiate Tiak-Tiak autorisée.
               </p>
             </div>
           </div>
@@ -2050,7 +2015,7 @@
         <div class="space-y-2 text-[11px] text-slate-300 bg-[#0a0d14] p-3 rounded-2xl border border-[#1e273a]">
           <div class="flex items-center justify-between py-1 border-b border-[#1c2436]">
             <span>Client identifié :</span>
-            <strong class="text-white font-extrabold" id="modal-solvency-fullname">Amadou Diallo</strong>
+            <strong class="text-white font-extrabold" id="modal-solvency-fullname">Acheteur Difonsé</strong>
           </div>
           <div class="flex items-center justify-between py-1 border-b border-[#1c2436]">
             <span>Numéro Mobile Money :</span>
@@ -2601,31 +2566,18 @@
     function syncBuyerHeader() {
       const nameEl = document.getElementById("buyer-header-name");
       const garageEl = document.getElementById("buyer-header-garage");
-      const scoreEl = document.getElementById("buyer-header-score");
-      const scoreBtn = scoreEl ? scoreEl.parentElement : null;
-      const initialsEl = document.getElementById("buyer-avatar-initials");
       const passScoreEl = document.getElementById("passport-score");
       const passNameEl = document.getElementById("passport-client-name");
 
-      if (currentBuyer.isGuest || !currentBuyer.firstName) {
-        if (nameEl) nameEl.innerText = "Catalogue Difonsé";
-        if (garageEl) garageEl.innerText = "Pièces Certifiées Dakar · Garantie 2 jours";
-        if (scoreBtn) scoreBtn.classList.add("hidden");
-        if (initialsEl) initialsEl.innerHTML = '<span class="material-symbols-outlined text-[17px]">handyman</span>';
+      if (nameEl) nameEl.innerText = "Catalogue";
+      if (garageEl) garageEl.innerText = "Pièces Certifiées · Garantie 48H";
+
+      if (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) {
+        if (passNameEl) passNameEl.innerText = currentBuyer.fullName;
+        if (passScoreEl) passScoreEl.innerText = `${currentBuyer.solvencyScore} / 100`;
+      } else {
         if (passNameEl) passNameEl.innerText = "Acheteur Difonsé";
-        return;
       }
-
-      if (scoreBtn) scoreBtn.classList.remove("hidden");
-      if (nameEl) nameEl.innerText = currentBuyer.fullName;
-      if (garageEl) garageEl.innerText = currentBuyer.garageName || "Dakar";
-      if (scoreEl) scoreEl.innerText = `Solvabilité : ${currentBuyer.solvencyScore}/100`;
-      
-      const initials = ((currentBuyer.firstName[0] || 'A') + (currentBuyer.lastName[0] || 'D')).toUpperCase();
-      if (initialsEl) initialsEl.innerText = initials;
-
-      if (passScoreEl) passScoreEl.innerText = `${currentBuyer.solvencyScore} / 100`;
-      if (passNameEl) passNameEl.innerText = currentBuyer.fullName;
     }
 
     // Synchronisation dynamique du header et profil Vendeur
