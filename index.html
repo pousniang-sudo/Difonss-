@@ -131,7 +131,7 @@
     <!-- ============================================================== -->
     <!-- ÉCRAN 0 : SÉLECTION DU PORTAIL (ACHETEUR VS VENDEUR)           -->
     <!-- ============================================================== -->
-    <div id="screen-portal-choice" class="flex-1 p-5 flex flex-col justify-between bg-[#090d16] text-white">
+    <div id="screen-portal-choice" class="hidden flex-1 p-5 flex flex-col justify-between bg-[#090d16] text-white">
       <div class="space-y-6 pt-4">
         
         <!-- Logo & Titre Difonsé dans Capsule Automobile -->
@@ -232,9 +232,9 @@
         
         <!-- En-tête avec bouton retour -->
         <div class="flex items-center justify-between border-b border-[#1f283d] pb-3">
-          <button onclick="showScreen('portal-choice')" class="flex items-center gap-1 text-slate-400 hover:text-white text-xs font-bold transition-colors">
+          <button onclick="showScreen('buyer')" class="flex items-center gap-1 text-slate-400 hover:text-white text-xs font-bold transition-colors">
             <span class="material-symbols-outlined text-[18px]">arrow_back</span>
-            <span>Changer de portail</span>
+            <span>Retour au catalogue</span>
           </button>
           <div class="flex items-center gap-1.5">
             <div class="bg-white rounded-lg p-1">
@@ -318,9 +318,9 @@
         
         <!-- En-tête avec bouton retour & Badges -->
         <div class="flex items-center justify-between border-b border-[#1b2336] pb-3">
-          <button onclick="showScreen('portal-choice')" class="flex items-center gap-1.5 text-slate-400 hover:text-white text-xs font-bold transition-colors cursor-pointer py-1 px-2.5 rounded-xl bg-[#101522] border border-[#20283c]">
+          <button onclick="showScreen('buyer')" class="flex items-center gap-1.5 text-slate-400 hover:text-white text-xs font-bold transition-colors cursor-pointer py-1 px-2.5 rounded-xl bg-[#101522] border border-[#20283c]">
             <span class="material-symbols-outlined text-[17px]">arrow_back</span>
-            <span>Portail</span>
+            <span>Catalogue Pièces</span>
           </button>
           <div class="flex items-center gap-2">
             <div class="bg-white rounded-lg p-1 shadow-sm">
@@ -445,25 +445,25 @@
     <!-- ============================================================== -->
     <!-- ÉCRAN 2 : APPLICATION ACHETEUR & MÉCANICIEN                    -->
     <!-- ============================================================== -->
-    <div id="screen-buyer" class="hidden flex-1 flex flex-col bg-[#090d16] text-white pb-20">
+    <div id="screen-buyer" class="flex-1 flex flex-col bg-[#090d16] text-white pb-20">
       
       <!-- Top App Bar Acheteur Enrichie -->
       <header class="bg-[#0c0f17]/95 backdrop-blur-md border-b border-[#1c2436] px-3.5 py-2.5 sticky top-7 z-40 shadow-md flex items-center justify-between">
         <div class="flex items-center gap-2">
           <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-black text-xs shadow-sm border border-emerald-400/40" id="buyer-avatar-initials">
-            AD
+            <span class="material-symbols-outlined text-[17px]">handyman</span>
           </div>
           <div>
             <div class="text-xs font-black text-white flex items-center gap-1.5">
-              <span id="buyer-header-name">Amadou Diallo</span>
-              <button type="button" onclick="openSolvencyModal()" class="text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 hover:bg-emerald-500/30 transition-colors cursor-pointer" title="Voir mon score de solvabilité">
+              <span id="buyer-header-name">Catalogue Difonsé</span>
+              <button type="button" onclick="openSolvencyModal()" class="hidden text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 hover:bg-emerald-500/30 transition-colors cursor-pointer" title="Voir mon score de solvabilité">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span id="buyer-header-score">Solvabilité : 98/100</span>
               </button>
             </div>
             <p class="text-[10px] text-slate-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[12px] text-slate-500">garage</span>
-              <span id="buyer-header-garage">Garage Castors Dakar</span>
+              <span class="material-symbols-outlined text-[12px] text-slate-500">location_on</span>
+              <span id="buyer-header-garage">Pièces Certifiées Dakar · Garantie 48H</span>
             </p>
           </div>
         </div>
@@ -477,18 +477,17 @@
           </button>
 
           <!-- BOUTON CAPITAL : « ESPACE VENDEUR » -->
-          <button onclick="goToSellerPortal()" class="px-2.5 py-1.5 racing-btn text-white font-black text-[11px] rounded-xl shadow-sm flex items-center gap-1 transition-all active:scale-95 cursor-pointer">
-            <span class="material-symbols-outlined text-[15px]">store</span>
-            <span class="hidden sm:inline">Espace Vendeur</span>
-            <span class="sm:hidden">Vendre</span>
+          <button onclick="goToSellerPortal()" class="px-3 py-1.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border border-orange-400/40">
+            <span class="material-symbols-outlined text-[16px]">storefront</span>
+            <span>Espace Vendeur</span>
           </button>
 
           <button onclick="playWolofAudio('buyer')" title="Aide vocale Wolof" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-amber-400 transition-colors">
             <span class="material-symbols-outlined text-[17px]">volume_up</span>
           </button>
 
-          <button onclick="showScreen('portal-choice')" title="Déconnexion / Changer de profil" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-red-950/40 hover:text-red-400 border border-[#222a3d] flex items-center justify-center text-slate-400 transition-colors">
-            <span class="material-symbols-outlined text-[17px]">logout</span>
+          <button onclick="goToSellerPortal()" title="Accéder à l'Espace Vendeur" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-orange-950/40 hover:text-orange-400 border border-[#222a3d] flex items-center justify-center text-slate-400 transition-colors">
+            <span class="material-symbols-outlined text-[17px]">storefront</span>
           </button>
         </div>
       </header>
@@ -500,6 +499,27 @@
         <!-- SOUS-VUE 1 : CATALOGUE DES PIÈCES & RECHERCHE               -->
         <!-- ========================================================== -->
         <div id="buyer-tabview-catalog" class="space-y-4">
+
+          <!-- BANNIÈRE D'ACCÈS DIRECT ESPACE VENDEUR SUR LA PAGE D'ACCUEIL -->
+          <div class="p-3.5 sm:p-4 rounded-3xl bg-gradient-to-r from-orange-950/50 via-[#0e121d] to-[#121624] border border-orange-500/40 flex items-center justify-between gap-3 shadow-[0_4px_20px_rgba(255,69,0,0.15)] relative overflow-hidden group">
+            <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ff4500] to-[#e63900] text-white flex items-center justify-center font-black shadow-md shrink-0">
+                <span class="material-symbols-outlined text-[22px]">storefront</span>
+              </div>
+              <div>
+                <h4 class="text-xs sm:text-sm font-black text-white flex items-center gap-2">
+                  <span>Vous vendez des pièces détachées ?</span>
+                  <span class="px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/40 text-[9px] font-bold">Vendeurs Dakar &amp; Régions</span>
+                </h4>
+                <p class="text-[10px] sm:text-xs text-slate-300 mt-0.5">Ajoutez vos pièces, recevez les commandes en direct et encaissez par Wave/OM avec séquestre sécurisé.</p>
+              </div>
+            </div>
+            <button onclick="goToSellerPortal()" class="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 border border-orange-400/50">
+              <span class="material-symbols-outlined text-[17px]">login</span>
+              <span>Espace Vendeur</span>
+            </button>
+          </div>
 
           <!-- 1. CARTE VÉHICULE ACTIF (MON GARAGE) -->
           <div class="auto-card p-4 rounded-3xl space-y-2.5 relative overflow-hidden group">
@@ -1229,7 +1249,7 @@
           <span class="material-symbols-outlined text-[20px]">handyman</span>
           <span>Espace Acheteur</span>
         </button>
-        <button onclick="showScreen('portal-choice')" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-red-400 transition-colors">
+        <button onclick="logoutSeller()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-red-400 transition-colors">
           <span class="material-symbols-outlined text-[20px]">logout</span>
           <span>Quitter</span>
         </button>
@@ -2225,13 +2245,12 @@
       updateSellerBalanceDisplay();
 
       // Persistance de session intelligente au rafraîchissement (F5)
+      // Dès l'ouverture de l'application : afficher directement les pièces disponibles (screen-buyer)
       const lastScreen = localStorage.getItem("difonse_active_screen");
       if (lastScreen === 'seller' && currentSeller && currentSeller.isIdentified) {
         showScreen('seller');
-      } else if (lastScreen === 'buyer') {
-        showScreen('buyer');
       } else {
-        showScreen('portal-choice');
+        showScreen('buyer');
       }
       updateSellerLiveCalc();
     });
@@ -2242,7 +2261,7 @@
         localStorage.removeItem("difonse_active_screen");
         localStorage.removeItem("difonse_seller_profile");
       } catch (e) {}
-      showScreen('portal-choice');
+      showScreen('buyer');
     }
 
     function goToSellerPortal() {

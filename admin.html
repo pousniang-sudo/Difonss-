@@ -583,9 +583,14 @@
     let allProfilesList = [];
     let allConnectionsList = [];
     let currentUsersRoleFilter = 'all';
+    let isLoadingProfiles = false;
 
     async function loadSupabaseProfilesAndTrackingData() {
-      // 1. Récupération des profils Supabase en direct
+      if (isLoadingProfiles) return;
+      isLoadingProfiles = true;
+
+      try {
+        // 1. Récupération des profils Supabase en direct
       let dbProfiles = [];
       try {
         if (supabaseClient) {
@@ -593,7 +598,7 @@
             .from('profiles')
             .select('*')
             .order('created_at', { ascending: false });
-          if (!profErr && data) {
+          if (!profErr && data && Array.isArray(data)) {
             dbProfiles = data;
           }
         }
@@ -606,60 +611,110 @@
       try {
         const res = await fetch(`${API_BASE}/users`);
         if (res.ok) {
-          backendUsers = await res.json();
+          const bData = await res.json();
+          if (Array.isArray(bData)) backendUsers = bData;
         }
       } catch (e) {}
 
-      // Fusion complète dbProfiles + backendUsers
+      // Si les deux requêtes échouent mais qu'on a déjà des profils en mémoire, préserver le cache
+      if (dbProfiles.length === 0 && backendUsers.length === 0 && allProfilesList.length > 0) {
+        return;
+      }
+
+      // Fusion robuste & stable : chaque profil conserve son intégrité sans écrasement
       const profMap = new Map();
       const cleanPhone = (ph) => ph ? String(ph).replace(/\D/g, '').slice(-9) : '';
 
-      backendUsers.forEach(u => {
-        const pKey = cleanPhone(u.phone) || u.id || u.vendorCode;
-        if (!pKey) return;
-        profMap.set(pKey, {
-          id: u.id,
-          phone: u.phone,
-          first_name: u.firstName || u.first_name || (u.name ? u.name.split(' ')[0] : ''),
-          last_name: u.lastName || u.last_name || (u.name ? u.name.split(' ').slice(1).join(' ') : ''),
-          name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim(),
-          role: u.role || 'seller',
-          organization: u.organization || u.shopName || u.name,
-          shopName: u.shopName || u.organization,
-          hub: u.hub || u.location || u.shopLocation || 'Dakar',
-          solvency_score: u.solvencyScore || 95,
-          solvency_status: u.solvencyStatus || 'Vendeur Certifié',
-          vendor_code: u.vendorCode || u.vendor_code || (cleanPhone(u.phone) ? 'VND-' + cleanPhone(u.phone).slice(-6) : ''),
-          available_balance: Number(u.availableBalance != null ? u.availableBalance : u.balance) || 0,
-          total_sales: Number(u.totalSales) || 0,
-          created_at: u.createdAt || u.registeredAt || new Date().toISOString()
-        });
-      });
-
+      // 1ère passe : Ajouter chaque profil Supabase avec sa propre clé unique (UUID)
       dbProfiles.forEach(p => {
-        const pKey = cleanPhone(p.phone) || p.id || p.vendor_code;
-        if (!pKey) return;
-        const existing = profMap.get(pKey) || {};
-        profMap.set(pKey, {
-          id: p.id || existing.id,
-          phone: p.phone || existing.phone,
-          first_name: p.first_name || existing.first_name,
-          last_name: p.last_name || existing.last_name,
-          name: `${p.first_name || existing.first_name || ''} ${p.last_name || existing.last_name || ''}`.trim() || existing.name,
-          role: p.role || existing.role || 'seller',
-          organization: p.organization || existing.organization,
-          shopName: p.organization || existing.shopName,
-          hub: p.hub || existing.hub || 'Dakar',
-          solvency_score: p.solvency_score || existing.solvency_score || 95,
-          solvency_status: p.solvency_status || existing.solvency_status || 'Vendeur Certifié',
-          vendor_code: p.vendor_code || existing.vendor_code || (cleanPhone(p.phone) ? 'VND-' + cleanPhone(p.phone).slice(-6) : ''),
-          available_balance: Number(p.available_balance != null ? p.available_balance : (p.balance != null ? p.balance : existing.available_balance)) || 0,
-          total_sales: Number(p.total_sales != null ? p.total_sales : existing.total_sales) || 0,
-          created_at: p.created_at || existing.created_at
+        const phDigits = cleanPhone(p.phone);
+        const uniqueKey = p.id ? `sp_${p.id}` : `sp_${p.role}_${phDigits}_${p.first_name || ''}`;
+        profMap.set(uniqueKey, {
+          id: p.id,
+          phone: p.phone || '',
+          first_name: p.first_name || '',
+          last_name: p.last_name || '',
+          name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.organization || 'Utilisateur',
+          role: p.role || 'buyer',
+          organization: p.organization || '',
+          shopName: p.organization || '',
+          garageName: p.organization || '',
+          hub: p.hub || 'Dakar',
+          location: p.hub || 'Dakar',
+          address: p.address || p.delivery_address || '',
+          gps: p.gps || '',
+          solvency_score: p.solvency_score || 95,
+          solvency_status: p.solvency_status || (p.role === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié'),
+          vendor_code: p.vendor_code || (p.role === 'seller' && phDigits ? 'VND-' + phDigits.slice(-6) : ''),
+          available_balance: Number(p.available_balance != null ? p.available_balance : p.balance) || 0,
+          total_sales: Number(p.total_sales) || 0,
+          created_at: p.created_at || new Date().toISOString()
         });
       });
 
-      allProfilesList = Array.from(profMap.values());
+      // 2ème passe : Enrichir ou ajouter les utilisateurs backend locaux
+      backendUsers.forEach(u => {
+        const uCleanPh = cleanPhone(u.phone);
+        const uRole = u.role || 'seller';
+        
+        let matchedKey = null;
+        for (let [key, p] of profMap.entries()) {
+          // Match exact par id
+          if (p.id && u.id && String(p.id) === String(u.id)) {
+            matchedKey = key;
+            break;
+          }
+          // Match vendeur par rôle ET vendorCode
+          if (uRole === 'seller' && p.role === 'seller' && u.vendorCode && p.vendor_code && u.vendorCode === p.vendor_code) {
+            matchedKey = key;
+            break;
+          }
+          // Match par même rôle ET même numéro de téléphone
+          if (p.role === uRole && uCleanPh && cleanPhone(p.phone) === uCleanPh) {
+            matchedKey = key;
+            break;
+          }
+        }
+
+        if (matchedKey) {
+          const existing = profMap.get(matchedKey);
+          if (u.vendorCode && !existing.vendor_code) existing.vendor_code = u.vendorCode;
+          if (u.availableBalance != null && existing.available_balance === 0) existing.available_balance = Number(u.availableBalance);
+          if (u.totalSales != null && existing.total_sales === 0) existing.total_sales = Number(u.totalSales);
+          if (u.shopName && !existing.shopName) existing.shopName = u.shopName;
+          if (u.garageName && !existing.garageName) existing.garageName = u.garageName;
+        } else {
+          const newKey = `bk_${u.id || (uRole + '_' + uCleanPh + '_' + (u.name || ''))}`;
+          profMap.set(newKey, {
+            id: u.id || ('usr_' + (uRole === 'seller' ? 'seller_' : 'buyer_') + Date.now()),
+            phone: u.phone || '',
+            first_name: u.firstName || u.first_name || (u.name ? u.name.split(' ')[0] : ''),
+            last_name: u.lastName || u.last_name || (u.name ? u.name.split(' ').slice(1).join(' ') : ''),
+            name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Utilisateur',
+            role: uRole,
+            organization: u.organization || u.shopName || u.garageName || u.name || '',
+            shopName: u.shopName || u.organization || '',
+            garageName: u.garageName || u.organization || '',
+            hub: u.hub || u.location || u.shopLocation || 'Dakar',
+            location: u.hub || u.location || 'Dakar',
+            address: u.address || u.city || '',
+            gps: u.gps || '',
+            solvency_score: u.solvencyScore || 95,
+            solvency_status: u.solvencyStatus || (uRole === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié'),
+            vendor_code: u.vendorCode || u.vendor_code || (uRole === 'seller' && uCleanPh ? 'VND-' + uCleanPh.slice(-6) : ''),
+            available_balance: Number(u.availableBalance != null ? u.availableBalance : u.balance) || 0,
+            total_sales: Number(u.totalSales) || 0,
+            created_at: u.createdAt || u.registeredAt || new Date().toISOString()
+          });
+        }
+      });
+
+      // Tri stable déterministe (par date décroissante puis par ID)
+      allProfilesList = Array.from(profMap.values()).sort((a, b) => {
+        const dateDiff = new Date(b.created_at || 0) - new Date(a.created_at || 0);
+        if (dateDiff !== 0) return dateDiff;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
 
       // 3. Récupération des connexions / sessions Supabase
       try {
@@ -722,7 +777,12 @@
       // 4. Rendu des tableaux
       renderProfilesTable();
       renderConnectionsTables();
+    } catch (err) {
+      console.warn("loadSupabaseProfilesAndTrackingData error:", err);
+    } finally {
+      isLoadingProfiles = false;
     }
+  }
 
     // Rendu du tableau des Profils avec filtrage et recherche
     function renderProfilesTable() {
@@ -789,10 +849,10 @@
           ? new Date(p.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })
           : (p.registeredAt ? new Date(p.registeredAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "Récemment");
 
-        const targetId = p.phone || p.id;
+        const targetId = p.id || p.phone;
 
         return `
-          <tr onclick="openAdminVendorModal('${targetId}')" class="hover:bg-slate-800/60 transition-colors cursor-pointer group">
+          <tr onclick="${isSeller ? `openAdminVendorModal('${targetId}')` : `openAdminBuyerModal('${targetId}')`}" class="hover:bg-slate-800/60 transition-colors cursor-pointer group">
             <td class="py-3 px-4">
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-full bg-gradient-to-br ${avatarBg} font-black text-xs flex items-center justify-center shrink-0 shadow-sm">${initials}</div>
@@ -827,7 +887,7 @@
             <td class="py-3 px-4 text-center">
               ${isSeller 
                 ? `<button onclick="event.stopPropagation(); openAdminVendorModal('${targetId}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all group-hover:scale-105 cursor-pointer mx-auto"><span class="material-symbols-outlined text-[14px]">storefront</span><span>Fiche</span></button>`
-                : `<button onclick="event.stopPropagation(); openAdminVendorModal('${targetId}')" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 transition-all cursor-pointer mx-auto"><span class="material-symbols-outlined text-[13px]">visibility</span><span>Voir</span></button>`
+                : `<button onclick="event.stopPropagation(); openAdminBuyerModal('${targetId}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all group-hover:scale-105 cursor-pointer mx-auto"><span class="material-symbols-outlined text-[14px]">person</span><span>Fiche</span></button>`
               }
             </td>
           </tr>
@@ -902,9 +962,9 @@
     document.addEventListener("DOMContentLoaded", () => {
       loadAllAdminData();
       loadSupabaseProfilesAndTrackingData();
-      // Auto-refresh toutes les 3 secondes pour un suivi en temps réel des actions et profils
-      setInterval(loadAllAdminData, 3000);
-      setInterval(loadSupabaseProfilesAndTrackingData, 4000);
+      // Auto-refresh fluide pour un suivi en temps réel des actions et profils sans surcharge
+      setInterval(loadAllAdminData, 4000);
+      setInterval(loadSupabaseProfilesAndTrackingData, 5000);
     });
 
     function switchAdminTab(tab) {
@@ -1999,7 +2059,412 @@
         }
       }
     }
+
+    // -------------------------------------------------------------
+    // MODALE FICHE DÉTAILLÉE DE L'ACHETEUR & STATUT DES ACHATS
+    // -------------------------------------------------------------
+    let currentAdminBuyerModalData = null;
+
+    function openAdminBuyerModal(buyerIdOrPhone) {
+      if (!buyerIdOrPhone) return;
+      const cleanTargetPhone = String(buyerIdOrPhone).replace(/\D/g, '');
+
+      // 1. Chercher le profil acheteur dans allProfilesList
+      let buyer = allProfilesList.find(p => {
+        if (p.id && String(p.id) === String(buyerIdOrPhone)) return true;
+        if (p.phone) {
+          const ph = String(p.phone).replace(/\D/g, '');
+          if (cleanTargetPhone && (ph === cleanTargetPhone || ph.endsWith(cleanTargetPhone.slice(-9)))) {
+            if (p.role === 'buyer') return true;
+          }
+        }
+        return false;
+      });
+
+      // Si pas trouvé par rôle 'buyer', chercher sans filtre de rôle
+      if (!buyer) {
+        buyer = allProfilesList.find(p => {
+          if (p.id && String(p.id) === String(buyerIdOrPhone)) return true;
+          if (p.phone) {
+            const ph = String(p.phone).replace(/\D/g, '');
+            if (cleanTargetPhone && (ph === cleanTargetPhone || ph.endsWith(cleanTargetPhone.slice(-9)))) return true;
+          }
+          if (p.organization && String(p.organization).toLowerCase() === String(buyerIdOrPhone).toLowerCase()) return true;
+          if (p.name && String(p.name).toLowerCase() === String(buyerIdOrPhone).toLowerCase()) return true;
+          return false;
+        });
+      }
+
+      // Si pas trouvé dans les profils, chercher dans les commandes
+      if (!buyer) {
+        const ord = adminOrders.find(o => 
+          (o.clientId === buyerIdOrPhone) || 
+          (o.clientPhone && cleanTargetPhone && String(o.clientPhone).replace(/\D/g, '').endsWith(cleanTargetPhone.slice(-9))) ||
+          (o.clientName && String(o.clientName).toLowerCase() === String(buyerIdOrPhone).toLowerCase())
+        );
+        if (ord) {
+          buyer = {
+            id: ord.clientId || ('usr_buyer_' + (cleanTargetPhone || Date.now())),
+            first_name: ord.clientFirstName || (ord.clientName ? ord.clientName.split(' ')[0] : 'Client'),
+            last_name: ord.clientLastName || (ord.clientName ? ord.clientName.split(' ').slice(1).join(' ') : 'Difonsé'),
+            name: ord.clientName || 'Acheteur Difonsé',
+            phone: ord.clientPhone || buyerIdOrPhone,
+            role: 'buyer',
+            organization: ord.deliveryAddress || 'Garage Castors Dakar',
+            garageName: ord.deliveryAddress || 'Garage Castors Dakar',
+            hub: 'Dakar',
+            address: ord.deliveryAddress || 'Dakar',
+            gps: ord.deliveryGps || '',
+            solvency_score: ord.solvencyScore || 98,
+            solvency_status: ord.solvencyStatus || 'Solvable Vérifié'
+          };
+        }
+      }
+
+      if (!buyer) {
+        alert("Profil acheteur introuvable.");
+        return;
+      }
+
+      currentAdminBuyerModalData = buyer;
+      const bFn = buyer.first_name || buyer.firstName || '';
+      const bLn = buyer.last_name || buyer.lastName || '';
+      const bFullName = `${bFn} ${bLn}`.trim() || buyer.name || buyer.organization || 'Client Acheteur';
+      const bPhone = buyer.phone || '';
+      const bCleanPhone = bPhone.replace(/\D/g, '');
+      const bGarage = buyer.organization || buyer.garageName || buyer.shopName || 'Garage Partenaire';
+      const bHub = buyer.hub || buyer.location || 'Dakar';
+      const bAddress = buyer.address || buyer.deliveryAddress || 'Dakar';
+      const bScore = buyer.solvency_score || buyer.solvencyScore || 98;
+      const bStatus = buyer.solvency_status || buyer.solvencyStatus || 'Solvable Vérifié';
+
+      // Filtrer toutes les commandes de cet acheteur dans adminOrders
+      const buyerOrds = adminOrders.filter(o => {
+        if (buyer.id && (o.clientId === buyer.id || o.client_id === buyer.id)) return true;
+        if (bCleanPhone && o.clientPhone) {
+          const oPh = String(o.clientPhone).replace(/\D/g, '');
+          if (oPh.endsWith(bCleanPhone.slice(-9))) return true;
+        }
+        if (bFullName && o.clientName && (o.clientName.toLowerCase() === bFullName.toLowerCase() || o.clientName.toLowerCase().includes(bFullName.toLowerCase()))) return true;
+        return false;
+      });
+
+      // 1. Analyse spécifique du Statut des Achats en Temps Réel
+      const activeOrders = buyerOrds.filter(o => o.step === 2 || o.step === 3);
+      const hasActiveOrder = activeOrders.length > 0;
+      const order48h = buyerOrds.find(o => o.step === 3);
+      const orderTransit = buyerOrds.find(o => o.step === 2);
+      const orderClosed = buyerOrds.find(o => o.step === 4);
+      const orderReturned = buyerOrds.find(o => o.step === 5 || o.status === "RETURNED_REFUNDED" || o.status === "CANCELLED");
+
+      // Calculs financiers de l'acheteur
+      const totalSpent = buyerOrds.filter(o => o.step !== 5 && o.status !== "CANCELLED").reduce((sum, o) => sum + (Number(o.totalPaid) || 0), 0);
+      const activeCount = activeOrders.length;
+      const under48hCount = buyerOrds.filter(o => o.step === 3).length;
+      const completedCount = buyerOrds.filter(o => o.step === 4).length;
+
+      // Remplissage DOM En-tête
+      const initials = ((bFn[0] || 'A') + (bLn[0] || 'D')).toUpperCase();
+      document.getElementById("modal-buyer-avatar").innerText = initials;
+      document.getElementById("modal-buyer-fullname").innerText = bFullName;
+      document.getElementById("modal-buyer-garage-name").innerText = bGarage;
+      document.getElementById("modal-buyer-hub").innerText = bHub;
+
+      const phoneLink = document.getElementById("modal-buyer-phone-link");
+      const phoneText = document.getElementById("modal-buyer-phone");
+      const waLink = document.getElementById("modal-buyer-whatsapp-link");
+      if (phoneLink) phoneLink.href = `tel:${bPhone.replace(/\s+/g, '')}`;
+      if (phoneText) phoneText.innerText = bPhone || 'Non renseigné';
+      if (waLink) {
+        const cleanWa = bCleanPhone.length === 9 ? '221' + bCleanPhone : bCleanPhone;
+        waLink.href = `https://wa.me/${cleanWa}`;
+      }
+
+      document.getElementById("modal-buyer-garage-detail").innerText = bGarage;
+      document.getElementById("modal-buyer-location-detail").innerText = bAddress;
+      document.getElementById("modal-buyer-solvency-score").innerText = `${bScore}/100`;
+      document.getElementById("modal-buyer-solvency-status").innerText = bStatus;
+
+      // 2. Remplissage des 3 Indicateurs Clés Demandés
+      // A. Achat en cours (OUI / NON)
+      const elOrderActive = document.getElementById("modal-buyer-statut-achat-encours");
+      const elOrderActiveSub = document.getElementById("modal-buyer-statut-achat-encours-sub");
+      if (hasActiveOrder) {
+        elOrderActive.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-black uppercase flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>OUI (${activeOrders.length} commande(s) active(s))</span>`;
+        elOrderActiveSub.innerText = `Dernière commande : ${activeOrders[0].partName} · Réf ${activeOrders[0].id} (${formatCFA(activeOrders[0].totalPaid)})`;
+      } else {
+        elOrderActive.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 text-xs font-black uppercase flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-500"></span>AUCUN ACHAT EN COURS</span>`;
+        elOrderActiveSub.innerText = buyerOrds.length > 0 ? "Toutes les commandes précédentes ont été livrées et clôturées." : "Aucune commande passée pour l'instant.";
+      }
+
+      // B. Statut du Paiement (Effectué ou non)
+      const elPayment = document.getElementById("modal-buyer-statut-paiement");
+      const elPaymentSub = document.getElementById("modal-buyer-statut-paiement-sub");
+      if (buyerOrds.length > 0) {
+        const latest = buyerOrds[0];
+        if (latest.step === 5 || latest.status === 'CANCELLED' || latest.status === 'RETURNED_REFUNDED') {
+          elPayment.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs font-black uppercase flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px]">replay</span>REMBOURSÉ (Garantie 2j)</span>`;
+          elPaymentSub.innerText = `Remboursement intégral de ${formatCFA(latest.totalPaid)} exécuté via ${latest.provider || 'Wave/OM'}`;
+        } else {
+          elPayment.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-black uppercase flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px]">check_circle</span>PAIEMENT EFFECTUÉ (100% SÉCURISÉ)</span>`;
+          elPaymentSub.innerText = `Payé via ${latest.provider || 'Wave'} · Séquestre Kooru garanti Difonsé (${formatCFA(latest.totalPaid)})`;
+        }
+      } else {
+        elPayment.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 text-xs font-black uppercase flex items-center gap-1.5">AUCUN PAIEMENT ACTIF</span>`;
+        elPaymentSub.innerText = "L'acheteur n'a pas encore validé de panier.";
+      }
+
+      // C. Période des 48H (Active ou non)
+      const el48h = document.getElementById("modal-buyer-statut-48h");
+      const el48hSub = document.getElementById("modal-buyer-statut-48h-sub");
+      if (order48h) {
+        el48h.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-black uppercase flex items-center gap-1.5 animate-pulse"><span class="material-symbols-outlined text-[14px]">timer</span>PÉRIODE 48H ACTIVE</span>`;
+        el48hSub.innerText = `Commande ${order48h.id} : Pièce livrée au garage. L'acheteur dispose de 48h pour tester. Si non conforme, retour et remboursement 100%.`;
+      } else if (orderTransit) {
+        el48h.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-xs font-black uppercase flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px]">local_shipping</span>EN ATTENTE DE REMISE COURSIER</span>`;
+        el48hSub.innerText = `Commande ${orderTransit.id} (Code retrait ${orderTransit.pickupCode}) : Le coursier récupère la pièce. La période d'essai 48h démarrera dès réception.`;
+      } else if (orderClosed) {
+        el48h.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-slate-800 text-emerald-400 border border-emerald-800/60 text-xs font-black uppercase flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px]">verified</span>PÉRIODE 48H CLÔTURÉE AVEC SUCCÈS</span>`;
+        el48hSub.innerText = `Délai d'essai terminé sans réclamation. Pièce déclarée conforme, transaction finalisée.`;
+      } else {
+        el48h.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-500 border border-slate-700 text-xs font-black uppercase">INACTIVE</span>`;
+        el48hSub.innerText = `Aucune pièce sous période d'essai 48 heures actuellement.`;
+      }
+
+      // 3. Remplissage des 4 KPIs Financiers
+      document.getElementById("modal-buyer-kpi-total-spent").innerText = formatCFA(totalSpent);
+      document.getElementById("modal-buyer-kpi-active-orders").innerText = activeCount;
+      document.getElementById("modal-buyer-kpi-48h-guarantee").innerText = under48hCount;
+      document.getElementById("modal-buyer-kpi-completed-orders").innerText = completedCount;
+      document.getElementById("badge-modal-buyer-orders-count").innerText = buyerOrds.length;
+
+      // 4. Rendu du Tableau Historique des Achats
+      const tbody = document.getElementById("modal-buyer-orders-tbody");
+      if (buyerOrds.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500 italic">Aucun achat enregistré pour cet acheteur.</td></tr>`;
+      } else {
+        tbody.innerHTML = buyerOrds.map(o => {
+          let badge48h = `<span class="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-400">Non actif</span>`;
+          if (o.step === 3) {
+            badge48h = `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-cyan-950 text-cyan-300 border border-cyan-800 flex items-center gap-1 w-max"><span class="material-symbols-outlined text-[11px]">timer</span>Essai 48h actif</span>`;
+          } else if (o.step === 2) {
+            badge48h = `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-950 text-amber-300 border border-amber-800 flex items-center gap-1 w-max"><span class="material-symbols-outlined text-[11px]">local_shipping</span>Livraison en cours</span>`;
+          } else if (o.step === 4) {
+            badge48h = `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-950 text-emerald-300 border border-emerald-800 flex items-center gap-1 w-max"><span class="material-symbols-outlined text-[11px]">check_circle</span>Conforme (48h OK)</span>`;
+          } else if (o.step === 5 || o.status === "RETURNED_REFUNDED") {
+            badge48h = `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-950 text-purple-300 border border-purple-800 flex items-center gap-1 w-max"><span class="material-symbols-outlined text-[11px]">replay</span>Remboursé 48h</span>`;
+          }
+
+          const payStatus = (o.step === 5 || o.status === "CANCELLED") 
+            ? `<span class="px-2 py-0.5 rounded text-[9px] font-black bg-purple-950 text-purple-300 border border-purple-800">Remboursé</span>`
+            : `<span class="px-2 py-0.5 rounded text-[9px] font-black bg-emerald-950 text-emerald-300 border border-emerald-800 flex items-center gap-1 w-max"><span class="material-symbols-outlined text-[11px]">check</span>Payé (${o.provider || 'Wave'})</span>`;
+
+          const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Récemment";
+
+          return `
+            <tr onclick="openAdminOrderModal('${o.id}')" class="hover:bg-slate-800/50 cursor-pointer transition-colors">
+              <td class="py-2.5 px-3 font-mono font-bold text-orange-400">${o.id}</td>
+              <td class="py-2.5 px-3 text-[11px] text-slate-400 font-mono">${dateStr}</td>
+              <td class="py-2.5 px-3 font-bold text-white">${o.partName}</td>
+              <td class="py-2.5 px-3 text-slate-300 text-xs">
+                <span class="font-bold block">${o.vendorName}</span>
+                <span class="text-[10px] text-slate-500 font-mono">${o.vendorShopLocation || 'Hub Dakar'}</span>
+              </td>
+              <td class="py-2.5 px-3 text-right font-black text-white price-num">${formatCFA(o.totalPaid)}</td>
+              <td class="py-2.5 px-3">${payStatus}</td>
+              <td class="py-2.5 px-3">${badge48h}</td>
+              <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
+                <button onclick="openAdminOrderModal('${o.id}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] rounded-lg transition-all flex items-center gap-1 mx-auto cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">visibility</span>
+                  <span>Fiche</span>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("admin-buyer-modal").classList.remove("hidden");
+    }
+
+    function closeAdminBuyerModal() {
+      const m = document.getElementById("admin-buyer-modal");
+      if (m) m.classList.add("hidden");
+    }
   </script>
+
+  <!-- MODALE FICHE DÉTAILLÉE DE L'ACHETEUR (SUPER ADMIN) -->
+  <div id="admin-buyer-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-[#0b0e17] border border-emerald-500/40 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-[0_20px_60px_rgba(16,185,129,0.2)] overflow-hidden">
+      
+      <!-- En-tête de la Fiche Acheteur -->
+      <div class="p-4 sm:p-5 border-b border-[#1c2438] bg-[#0e121d] flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3.5">
+          <div id="modal-buyer-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-black text-sm shadow-md">
+            AC
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="modal-buyer-fullname" class="text-base sm:text-lg font-black text-white">Nom de l'Acheteur</h2>
+              <span id="modal-buyer-badge-id" class="px-2.5 py-0.5 rounded-lg bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 text-[11px] font-mono font-black">N° ACH-000000</span>
+              <span class="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-[10px] font-bold">Acheteur Garages &amp; Particuliers</span>
+            </div>
+            <p class="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
+              <span class="material-symbols-outlined text-[14px] text-emerald-400">verified_user</span>
+              <span>Compte Acheteur Difonsé</span>
+              <span class="text-slate-600">·</span>
+              <span class="text-emerald-400 font-bold">Garantie 48h Kooru active sur chaque achat</span>
+            </p>
+          </div>
+        </div>
+        <button onclick="closeAdminBuyerModal()" class="w-9 h-9 rounded-xl bg-[#161c2c] hover:bg-red-950/50 hover:text-red-400 text-slate-400 border border-[#222a3d] flex items-center justify-center transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <!-- Corps défilable de la Fiche Acheteur -->
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        
+        <!-- 1. Caractéristiques & Coordonnées -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#080b12] p-4 rounded-2xl border border-[#1b2336]">
+          <div class="space-y-0.5">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Téléphone (Wave/OM)</span>
+            <a id="modal-buyer-phone-link" href="#" class="font-mono text-xs font-bold text-emerald-400 hover:underline flex items-center gap-1">
+              <span class="material-symbols-outlined text-[13px]">call</span>
+              <span id="modal-buyer-phone">--</span>
+            </a>
+          </div>
+          <div class="space-y-0.5">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Garage / Organisation</span>
+            <span id="modal-buyer-garage" class="text-xs font-bold text-white block truncate">--</span>
+          </div>
+          <div class="space-y-0.5">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Adresse de Livraison</span>
+            <span id="modal-buyer-address" class="text-xs font-bold text-slate-300 block truncate">--</span>
+          </div>
+          <div class="space-y-0.5">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Solvabilité Acheteur</span>
+            <div class="flex items-center gap-1.5">
+              <span id="modal-buyer-solvency-score" class="text-xs font-black text-emerald-400">100/100</span>
+              <span id="modal-buyer-solvency-status" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">Solvable</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. PANNEAU CLÉ : STATUT DES ACHATS EN TEMPS RÉEL (3 VOYANTS EXCLUSIFS ACHETEUR) -->
+        <div class="bg-[#0e121d] p-4 rounded-2xl border border-emerald-500/30 space-y-3">
+          <div class="flex items-center justify-between border-b border-[#1c2438] pb-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-emerald-400 text-lg">sync_alt</span>
+              <h3 class="text-xs font-black uppercase tracking-wider text-white">Statut des Achats en Temps Réel</h3>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400">Supervision Escrow &amp; 48H</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <!-- VOYANT 1 : Achat en cours ou pas -->
+            <div class="p-3.5 rounded-xl bg-[#080b12] border border-[#1b2336] flex flex-col justify-between">
+              <div>
+                <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block mb-1">1. Achat en cours</span>
+                <div id="modal-buyer-statut-achat-encours" class="my-1">
+                  <!-- Rendu dynamique -->
+                </div>
+              </div>
+              <p id="modal-buyer-statut-achat-encours-sub" class="text-[11px] text-slate-400 mt-2">--</p>
+            </div>
+
+            <!-- VOYANT 2 : Paiement effectué et sécurisé -->
+            <div class="p-3.5 rounded-xl bg-[#080b12] border border-[#1b2336] flex flex-col justify-between">
+              <div>
+                <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block mb-1">2. Statut Paiement (Séquestre)</span>
+                <div id="modal-buyer-statut-paiement" class="my-1">
+                  <!-- Rendu dynamique -->
+                </div>
+              </div>
+              <p id="modal-buyer-statut-paiement-sub" class="text-[11px] text-slate-400 mt-2">--</p>
+            </div>
+
+            <!-- VOYANT 3 : Période des 48H -->
+            <div class="p-3.5 rounded-xl bg-[#080b12] border border-[#1b2336] flex flex-col justify-between">
+              <div>
+                <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block mb-1">3. Période des 48H (Essai atelier)</span>
+                <div id="modal-buyer-statut-48h" class="my-1">
+                  <!-- Rendu dynamique -->
+                </div>
+              </div>
+              <p id="modal-buyer-statut-48h-sub" class="text-[11px] text-slate-400 mt-2">--</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Les 4 KPI Financiers de l'Acheteur -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-[#20273a] space-y-1">
+            <span class="text-[10px] font-bold text-slate-400 uppercase block">Total Dépensé</span>
+            <div id="modal-buyer-kpi-total-spent" class="text-base font-black text-white price-num">0 FCFA</div>
+            <span class="text-[9px] text-slate-400">Total commandes payées</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-amber-500/40 space-y-1">
+            <span class="text-[10px] font-bold text-amber-400 uppercase block">Achats en Cours</span>
+            <div id="modal-buyer-kpi-active-orders" class="text-base font-black text-amber-400">0</div>
+            <span class="text-[9px] text-amber-400">Livraison ou essai actif</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-cyan-500/40 space-y-1">
+            <span class="text-[10px] font-bold text-cyan-400 uppercase block">Sous Garantie 48H</span>
+            <div id="modal-buyer-kpi-48h-guarantee" class="text-base font-black text-cyan-400">0</div>
+            <span class="text-[9px] text-cyan-400">Essai atelier en cours</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-emerald-500/40 space-y-1">
+            <span class="text-[10px] font-bold text-emerald-400 uppercase block">Commandes Clôturées</span>
+            <div id="modal-buyer-kpi-completed-orders" class="text-base font-black text-emerald-400">0</div>
+            <span class="text-[9px] text-emerald-400">Validées avec succès</span>
+          </div>
+        </div>
+
+        <!-- 4. Historique de tous ses Achats -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-[#1c2438] pb-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[16px] text-emerald-400">shopping_bag</span>
+              <h3 class="text-xs font-black uppercase tracking-wider text-white">Historique de tous ses achats</h3>
+              <span id="badge-modal-buyer-orders-count" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-bold">0</span>
+            </div>
+            <span class="text-[10px] text-slate-400 italic">Cliquez sur une commande pour ouvrir sa fiche complète</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-[#1b2336] bg-[#080b12]">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-[#0e121d] text-[10px] font-black uppercase text-slate-400 border-b border-[#1b2336]">
+                <tr>
+                  <th class="py-2.5 px-3">N° Commande</th>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3">Pièce Commandée</th>
+                  <th class="py-2.5 px-3">Vendeur Partenaire</th>
+                  <th class="py-2.5 px-3 text-right">Montant Payé</th>
+                  <th class="py-2.5 px-3">Paiement</th>
+                  <th class="py-2.5 px-3">Période 48H</th>
+                  <th class="py-2.5 px-3 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="modal-buyer-orders-tbody" class="divide-y divide-[#1b2336]/60">
+                <tr><td colspan="8" class="py-6 text-center text-slate-500 italic">Aucun achat enregistré pour cet acheteur.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Pied de la modale Acheteur -->
+      <div class="p-3.5 sm:p-4 border-t border-[#1c2438] bg-[#0e121d] flex items-center justify-between shrink-0">
+        <span class="text-[11px] text-slate-400">Fiche Acheteur supervisée par Difonsé · Garantie d'essai 48H Kooru</span>
+        <button onclick="closeAdminBuyerModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition-all cursor-pointer">
+          Fermer
+        </button>
+      </div>
+
+    </div>
+  </div>
 
   <!-- MODALE FICHE DÉTAILLÉE DU VENDEUR (SUPER ADMIN) -->
   <div id="admin-vendor-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
