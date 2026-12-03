@@ -313,9 +313,11 @@ while ($listener.IsListening) {
 
                     $vCode = if ($bodyObj.vendorCode) { $bodyObj.vendorCode } elseif ($bodyObj.vendor_code) { $bodyObj.vendor_code } else { "VND-" + (Get-Random -Minimum 100000 -Maximum 999999) }
                     $vPhone = if ($bodyObj.vendorPhone) { $bodyObj.vendorPhone } elseif ($bodyObj.vendor_phone) { $bodyObj.vendor_phone } else { "" }
+                    $prodId = if ($bodyObj.id) { [string]$bodyObj.id } else { "p_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+                    $prodCreatedAt = if ($bodyObj.createdAt) { [string]$bodyObj.createdAt } else { [DateTime]::UtcNow.ToString("o") }
 
                     $newP = [PSCustomObject]@{
-                        id = "p_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                        id = $prodId
                         name = if ($bodyObj.name) { $bodyObj.name } elseif ($bodyObj.title) { $bodyObj.title } else { "Pièce Auto" }
                         oem = $oemCode
                         vehicle = $veh
@@ -336,15 +338,17 @@ while ($listener.IsListening) {
                         specs = $specs
                         stock = if ($bodyObj.stock) { [int]$bodyObj.stock } else { 1 }
                         compatibleCar = if ($bodyObj.compatibleCar) { $bodyObj.compatibleCar } else { $veh }
+                        createdAt = $prodCreatedAt
                     }
 
-                    $allProds = @($newP) + @($prods)
+                    $filteredProds = @($prods | Where-Object { $_.id -ne $newP.id })
+                    $allProds = @($newP) + $filteredProds
                     Helper-WriteJsonFile "products.json" $allProds
 
                     Helper-LogActivity "seller" $newP.vendor "ADD_PRODUCT" ("Mise en vente: " + $newP.name + " (Prix banque: " + $newP.bankPrice + " FCFA | Prix client: " + $newP.publicPrice + " FCFA)") $newP.bankPrice "add_circle"
 
-                    # Synchronisation instantanée Supabase
-                    Helper-SupabasePost "products" @{
+                    # Synchronisation instantanée Supabase (upsert sur id pour zéro doublon)
+                    Helper-SupabasePost "products?on_conflict=id" @{
                         id = $newP.id
                         name = $newP.name
                         oem = $newP.oem
@@ -363,6 +367,7 @@ while ($listener.IsListening) {
                         stock = $newP.stock
                         image = $newP.image
                         compatible_car = $newP.compatibleCar
+                        created_at = $newP.createdAt
                     }
 
                     $respObj = @{ success = $true; product = $newP }
@@ -462,8 +467,9 @@ while ($listener.IsListening) {
                     $createdOrders = @()
 
                     foreach ($item in $itemsToProcess) {
-                        $cmdId = "CMD-" + (Get-Random -Minimum 1000 -Maximum 9999)
-                        $pkCode = "PK-" + (Get-Random -Minimum 100 -Maximum 999)
+                        $cmdId = if ($item.id) { [string]$item.id } elseif ($bodyObj.id -and $itemsToProcess.Count -eq 1) { [string]$bodyObj.id } else { "CMD-" + (Get-Random -Minimum 1000 -Maximum 9999) }
+                        $pkCode = if ($item.pickupCode) { [string]$item.pickupCode } elseif ($bodyObj.pickupCode -and $itemsToProcess.Count -eq 1) { [string]$bodyObj.pickupCode } else { "PK-" + (Get-Random -Minimum 100 -Maximum 999) }
+                        $ordCreatedAt = if ($item.createdAt) { [string]$item.createdAt } elseif ($bodyObj.createdAt) { [string]$bodyObj.createdAt } else { [DateTime]::UtcNow.ToString("o") }
 
                         $cFirst = if ($item.clientFirstName) { $item.clientFirstName } elseif ($bodyObj.clientFirstName) { $bodyObj.clientFirstName } else { "Acheteur" }
                         $cLast = if ($item.clientLastName) { $item.clientLastName } elseif ($bodyObj.clientLastName) { $bodyObj.clientLastName } else { "Difonsé" }
@@ -520,15 +526,15 @@ while ($listener.IsListening) {
                             vendorPaymentStatus = "PAID_DIRECT"
                             actionRequired = "Vendeur : Remettre la pièce payée au coursier contre le code $pkCode"
                             timeline = "Acheteur débité via $prov. Retainer Difonsé prélevé ($retainer FCFA). Vendeur payé directement ($vBank FCFA). Livraison : $dAddress"
-                            createdAt = [DateTime]::UtcNow.ToString("o")
+                            createdAt = $ordCreatedAt
                         }
 
-                        $orders = @($newO) + @($orders)
+                        $orders = @($newO) + @($orders | Where-Object { $_.id -ne $newO.id })
                         $createdOrders += @($newO)
 
                         # Update seller available balance directly
                         foreach ($u in $users) {
-                            if ($u.id -eq $vId -or $u.shopName -eq $vName -or ($vPhone -and $u.phone -and ($u.phone -replace '[^0-9]').EndsWith(($vPhone -replace '[^0-9]')))) {
+                            if ($u.id -eq $vId -or ($vCode -and $u.vendorCode -eq $vCode) -or ($u.shopName -and $u.shopName -eq $vName)) {
                                 if ($null -eq $u.PSObject.Properties['availableBalance']) { $u | Add-Member -MemberType NoteProperty -Name 'availableBalance' -Value 0 }
                                 if ($null -eq $u.PSObject.Properties['totalSales']) { $u | Add-Member -MemberType NoteProperty -Name 'totalSales' -Value 0 }
                                 if ($null -eq $u.PSObject.Properties['totalRetainerPaid']) { $u | Add-Member -MemberType NoteProperty -Name 'totalRetainerPaid' -Value 0 }
@@ -542,7 +548,7 @@ while ($listener.IsListening) {
                         Helper-LogActivity "platform" "Plateforme Difonsé" "RETAINER_COLLECTED" ("Retainer plateforme prélevé : " + $retainer + " FCFA sur commande " + $cmdId) $retainer "savings"
                         Helper-LogActivity "seller" $vName "DIRECT_PAYMENT_RECEIVED" ("Paiement direct reçu : " + $vBank + " FCFA pour " + $pName) $vBank "payments"
 
-                        Helper-SupabasePost "orders" @{
+                        Helper-SupabasePost "orders?on_conflict=id" @{
                             id = $newO.id
                             product_id = $newO.productId
                             part_name = $newO.partName
@@ -572,6 +578,7 @@ while ($listener.IsListening) {
                             vendor_payment_status = $newO.vendorPaymentStatus
                             action_required = $newO.actionRequired
                             timeline = $newO.timeline
+                            created_at = $newO.createdAt
                         }
 
                         # Enregistrement et synchronisation automatique du profil acheteur dans Supabase

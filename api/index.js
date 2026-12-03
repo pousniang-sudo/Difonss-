@@ -347,7 +347,7 @@ module.exports = async function handler(req, res) {
     const vPhone = body.vendorPhone || body.vendor_phone || "";
 
     const newP = {
-      id: "p_" + Date.now(),
+      id: body.id || ("p_" + Date.now()),
       name: body.name || body.title || "Pièce Auto",
       oem: oemCode,
       vehicle: veh,
@@ -367,16 +367,17 @@ module.exports = async function handler(req, res) {
       description: desc,
       specs: specs,
       stock: Number(body.stock) || 1,
-      compatibleCar: body.compatibleCar || veh
+      compatibleCar: body.compatibleCar || veh,
+      createdAt: body.createdAt || new Date().toISOString()
     };
 
-    products.unshift(newP);
+    products = [newP, ...products.filter(p => p.id !== newP.id)];
     saveDataFile('products.json', products);
     logActivity("seller", newP.vendor, "ADD_PRODUCT", `Mise en vente: ${newP.name} (Prix banque: ${newP.bankPrice} FCFA | Client: ${newP.publicPrice} FCFA)`, newP.bankPrice, "add_circle");
 
     if (supabaseServerClient) {
       try {
-        supabaseServerClient.from('products').insert([{
+        supabaseServerClient.from('products').upsert([{
           id: newP.id,
           name: newP.name,
           oem: newP.oem,
@@ -394,8 +395,9 @@ module.exports = async function handler(req, res) {
           hub: newP.hub,
           stock: newP.stock,
           image: newP.image,
-          compatible_car: newP.compatibleCar
-        }]).then(() => {}).catch(() => {});
+          compatible_car: newP.compatibleCar,
+          created_at: newP.createdAt
+        }], { onConflict: 'id' }).then(() => {}).catch(() => {});
       } catch (e) {}
     }
 
@@ -482,8 +484,9 @@ module.exports = async function handler(req, res) {
     const createdOrders = [];
 
     rawItems.forEach(item => {
-      const cmdId = "CMD-" + Math.floor(1000 + Math.random() * 9000);
-      const pkCode = "PK-" + Math.floor(100 + Math.random() * 900);
+      const cmdId = item.id || (rawItems.length === 1 && body.id) || ("CMD-" + Math.floor(1000 + Math.random() * 9000));
+      const pkCode = item.pickupCode || (rawItems.length === 1 && body.pickupCode) || ("PK-" + Math.floor(100 + Math.random() * 900));
+      const ordCreatedAt = item.createdAt || body.createdAt || new Date().toISOString();
       const vBank = Number(item.vendorBankPrice) || Number(item.vendorNetPrice) || Number(item.bankPrice) || 0;
       const retainer = Number(item.platformRetainer) || Number(item.commission) || Math.round(vBank * 0.10);
       const total = Number(item.totalPaid) || (vBank + retainer);
@@ -530,15 +533,15 @@ module.exports = async function handler(req, res) {
         vendorPaymentStatus: "PAID_DIRECT",
         actionRequired: `Vendeur : Remettre la pièce payée au coursier contre le code ${pkCode}`,
         timeline: `Acheteur débité via ${provider}. Retainer Difonsé prélevé (${retainer} FCFA). Vendeur payé directement (${vBank} FCFA). Livraison : ${item.deliveryAddress || body.deliveryAddress || 'Dakar'}`,
-        createdAt: new Date().toISOString()
+        createdAt: ordCreatedAt
       };
 
-      orders.unshift(newO);
+      orders = [newO, ...orders.filter(o => o.id !== newO.id)];
       createdOrders.push(newO);
 
       // Paiement direct du vendeur (crédit instantané du solde disponible)
       users.forEach(u => {
-        if (u.id === newO.vendorId || u.shopName === newO.vendorName || (vPhone && u.phone && u.phone.replace(/[^0-9]/g, '').endsWith(vPhone.replace(/[^0-9]/g, '')))) {
+        if (u.id === newO.vendorId || (vCode && u.vendorCode === vCode) || (u.shopName && u.shopName === newO.vendorName)) {
           u.availableBalance = (u.availableBalance || 0) + vBank;
           u.totalSales = (u.totalSales || 0) + vBank;
           u.totalRetainerPaid = (u.totalRetainerPaid || 0) + retainer;
@@ -552,7 +555,7 @@ module.exports = async function handler(req, res) {
 
       if (supabaseServerClient) {
         try {
-          supabaseServerClient.from('orders').insert([{
+          supabaseServerClient.from('orders').upsert([{
             id: newO.id,
             product_id: newO.productId,
             part_name: newO.partName,
@@ -583,7 +586,7 @@ module.exports = async function handler(req, res) {
             action_required: newO.actionRequired,
             timeline: newO.timeline,
             created_at: newO.createdAt
-          }]).then(() => {}).catch(() => {});
+          }], { onConflict: 'id' }).then(() => {}).catch(() => {});
         } catch (e) {}
 
         // Enregistrement et synchronisation automatique du profil acheteur dans Supabase

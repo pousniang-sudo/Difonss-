@@ -65,69 +65,75 @@
 <body class="h-full flex flex-col antialiased selection:bg-admin-accent selection:text-slate-900">
 
   <!-- ================= TOP ADMIN BAR ================= -->
-  <header class="bg-admin-card border-b border-admin-border sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+  <header class="bg-admin-card/95 backdrop-blur-md border-b border-admin-border sticky top-0 z-50 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-2.5 space-y-3">
       
-      <!-- Logo Back-End -->
-      <div class="flex items-center gap-3">
-        <div class="h-10 px-2.5 bg-white rounded-xl flex items-center justify-center border border-slate-700 shadow-sm"><img src="assets/logo.png" alt="Logo Difonsé" class="h-7 w-auto object-contain"></div>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="font-extrabold text-lg tracking-tight text-white">Difonsé Back-End</span>
-            <span class="text-[10px] font-black bg-admin-accent/20 text-admin-accent border border-admin-accent/40 px-2 py-0.5 rounded-full uppercase">
-              Supervision DG
-            </span>
+      <!-- Ligne 1 : Marque + Actions Globales -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Logo Back-End -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="h-10 px-2.5 bg-white rounded-xl flex items-center justify-center border border-slate-600 shadow-sm shrink-0">
+            <img src="assets/logo.png" alt="Logo Difonsé" class="h-7 w-auto object-contain">
           </div>
-          <p class="text-[11px] text-slate-400">Monitoring transactions, garantie conformité 2 jours max &amp; arbitrage contradictoire</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-extrabold text-base sm:text-lg tracking-tight text-white whitespace-nowrap">Difonsé Back-End</span>
+              <span class="text-[10px] font-black bg-admin-accent/15 text-admin-accent border border-admin-accent/40 px-2.5 py-0.5 rounded-full uppercase whitespace-nowrap">
+                Supervision DG
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">Monitoring transactions, garantie conformité 48H &amp; arbitrage contradictoire</p>
+          </div>
+        </div>
+
+        <!-- Statut API & Bascule Front-End -->
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="/" target="_blank" class="px-3.5 py-2 rounded-xl bg-admin-cardLight hover:bg-admin-border/80 border border-admin-border text-xs font-extrabold text-white flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-admin-gold">smartphone</span>
+            <span>Ouvrir Front-End</span>
+          </a>
+          <button onclick="loadAllAdminData(); loadSupabaseProfilesAndTrackingData();" title="Rafraîchir toutes les données" class="px-3 py-2 rounded-xl bg-admin-bg hover:bg-admin-cardLight border border-admin-border text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap cursor-pointer">
+            <span class="material-symbols-outlined text-[17px] text-admin-accent">refresh</span>
+            <span class="hidden sm:inline">Actualiser</span>
+          </button>
         </div>
       </div>
 
-      <!-- Navigation Onglets Admin -->
-      <nav class="hidden md:flex items-center gap-1 bg-admin-bg p-1 rounded-xl border border-admin-border text-xs font-bold">
-        <button onclick="switchAdminTab('dashboard')" id="tab-btn-dashboard" class="px-3 py-1.5 rounded-lg bg-admin-cardLight text-white shadow-sm flex items-center gap-1.5 transition-all">
+      <!-- Ligne 2 : Barre d'Onglets Pleine Largeur (Boutons bien cadrés, zéro coupure) -->
+      <nav class="flex items-center gap-1.5 bg-admin-bg p-1.5 rounded-2xl border border-admin-border text-xs font-bold overflow-x-auto">
+        <button onclick="switchAdminTab('dashboard')" id="tab-btn-dashboard" class="px-3.5 py-2 rounded-xl bg-admin-cardLight text-white border border-admin-accent/50 shadow-sm flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-admin-accent">dashboard</span>
           <span>Cockpit &amp; Activités</span>
         </button>
-        <button onclick="switchAdminTab('guarantee')" id="tab-btn-guarantee" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
+        <button onclick="switchAdminTab('guarantee')" id="tab-btn-guarantee" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-admin-emerald">verified</span>
-          <span>Garantie 2 Jours &amp; Retours</span>
-          <span id="badge-guarantee-orders" class="bg-admin-emerald text-slate-900 text-[10px] font-black px-1.5 py-0.2 rounded-full">0</span>
+          <span>Garantie 48H &amp; Retours</span>
+          <span id="badge-guarantee-orders" class="bg-admin-emerald text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
         </button>
-        <button onclick="switchAdminTab('disputes')" id="tab-btn-disputes" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
+        <button onclick="switchAdminTab('disputes')" id="tab-btn-disputes" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-admin-red">gavel</span>
           <span>Litiges &amp; Arbitrage</span>
-          <span id="badge-open-disputes" class="bg-admin-red text-white text-[10px] font-black px-1.5 py-0.2 rounded-full">1</span>
+          <span id="badge-open-disputes" class="bg-admin-red text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">1</span>
         </button>
-        <button onclick="switchAdminTab('payouts')" id="tab-btn-payouts" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
+        <button onclick="switchAdminTab('payouts')" id="tab-btn-payouts" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-admin-gold">payments</span>
-          <span>Remboursements &amp; Payouts</span>
+          <span>Payouts &amp; Remboursements</span>
         </button>
-        <button onclick="switchAdminTab('audit')" id="tab-btn-audit" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
-          <span class="material-symbols-outlined text-[16px]">history</span>
+        <button onclick="switchAdminTab('audit')" id="tab-btn-audit" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px] text-slate-300">history</span>
           <span>Grand Livre SHA-256</span>
         </button>
-        <button onclick="switchAdminTab('users')" id="tab-btn-users" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
+        <button onclick="switchAdminTab('users')" id="tab-btn-users" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-cyan-400">group</span>
           <span>Personnes &amp; Profils</span>
-          <span id="badge-users-count" class="bg-cyan-500 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">0</span>
+          <span id="badge-users-count" class="bg-cyan-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
         </button>
-        <button onclick="switchAdminTab('tracking')" id="tab-btn-tracking" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white flex items-center gap-1.5 transition-all">
+        <button onclick="switchAdminTab('tracking')" id="tab-btn-tracking" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-emerald-400">radar</span>
           <span>Tracking Supabase</span>
-          <span id="badge-supabase-count" class="bg-emerald-500 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">0</span>
+          <span id="badge-supabase-count" class="bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
         </button>
       </nav>
-
-      <!-- Statut API & Bascule Front-End -->
-      <div class="flex items-center gap-2">
-        <a href="/" target="_blank" class="px-3 py-1.5 rounded-lg bg-admin-border hover:bg-slate-700 text-xs font-bold text-white flex items-center gap-1.5 transition-all">
-          <span class="material-symbols-outlined text-[16px] text-admin-gold">smartphone</span>
-          <span class="hidden sm:inline">Ouvrir Front-End Mobile</span>
-        </a>
-        <button onclick="loadAllAdminData()" title="Rafraîchir les données" class="w-9 h-9 rounded-lg bg-admin-cardLight hover:bg-admin-border flex items-center justify-center text-slate-300 hover:text-white transition-all">
-          <span class="material-symbols-outlined text-[18px]">refresh</span>
-        </button>
-      </div>
 
     </div>
   </header>
@@ -203,19 +209,19 @@
       </div>
 
       <!-- TABLEAU EN DIRECT : TOUTES LES ACTIVITÉS TRANSACTION PAR TRANSACTION -->
-      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg space-y-3">
+      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg">
         <div class="p-4 sm:p-5 border-b border-admin-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-extrabold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-admin-accent">receipt_long</span>
-              <span>Registre des Transactions &amp; Actions Requises (Temps Réel)</span>
+              <span>Registre des Commandes &amp; Actions Requises (Plus Récentes en Haut)</span>
             </h2>
-            <p class="text-xs text-slate-400">Visualisez chaque transaction, la garantie de conformité (2 jours max) et les retours/remboursements</p>
+            <p class="text-xs text-slate-400">Chaque commande triée du plus récent au plus ancien, avec garantie de conformité 48H et actions directes</p>
           </div>
 
-          <div class="flex items-center gap-2 text-xs font-bold">
+          <div class="flex items-center gap-2 text-xs font-bold shrink-0">
             <span class="text-slate-400">Filtrer :</span>
-            <select id="filter-transactions-status" onchange="filterTransactionsTable()" class="bg-admin-bg border border-admin-border text-slate-200 rounded-lg px-2.5 py-1.5 outline-none text-xs">
+            <select id="filter-transactions-status" onchange="filterTransactionsTable()" class="bg-admin-bg border border-admin-border text-slate-200 rounded-xl px-3 py-2 outline-none focus:border-admin-accent text-xs font-bold cursor-pointer">
               <option value="ALL">Tous les Statuts</option>
               <option value="GUARANTEE">Garantie 48h Active (Essai en cours)</option>
               <option value="CONFIRMED">Conforme &amp; Clôturé</option>
@@ -334,8 +340,8 @@
             </h2>
             <p class="text-xs text-slate-400">Registre chronologique inaltérable de chaque action acheteur, vendeur et arbitrage</p>
           </div>
-          <button onclick="loadActivities()" class="px-3 py-1.5 bg-admin-cardLight hover:bg-admin-border rounded-lg text-xs font-bold flex items-center gap-1">
-            <span class="material-symbols-outlined text-[15px]">sync</span>
+          <button onclick="loadActivities()" class="px-3.5 py-2 bg-admin-cardLight hover:bg-admin-border border border-admin-border rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-sm">
+            <span class="material-symbols-outlined text-[15px] text-admin-accent">sync</span>
             <span>Rafraîchir Journal</span>
           </button>
         </div>
@@ -407,36 +413,36 @@
           <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-500 text-[18px]">search</span>
           <input type="text" id="users-search-input" oninput="filterUsersTable()" placeholder="Rechercher par nom, téléphone, boutique, garage, hub..." class="w-full pl-9 pr-3 py-2 bg-admin-bg border border-admin-border rounded-xl text-xs text-white placeholder:text-slate-500 outline-none focus:border-cyan-500 transition-all font-medium" />
         </div>
-        <div class="flex items-center gap-1.5 text-xs font-bold">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
           <span class="text-slate-400 text-[11px] mr-1">Filtrer par rôle :</span>
-          <button onclick="setUsersRoleFilter('all')" id="filter-role-all" class="px-3 py-1.5 rounded-lg bg-cyan-600 text-slate-950 font-black transition-all cursor-pointer">Tous (<span id="count-filter-all">0</span>)</button>
-          <button onclick="setUsersRoleFilter('seller')" id="filter-role-seller" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white bg-admin-bg border border-admin-border transition-all cursor-pointer">Vendeurs (<span id="count-filter-sellers">0</span>)</button>
-          <button onclick="setUsersRoleFilter('buyer')" id="filter-role-buyer" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white bg-admin-bg border border-admin-border transition-all cursor-pointer">Acheteurs (<span id="count-filter-buyers">0</span>)</button>
+          <button onclick="setUsersRoleFilter('all')" id="filter-role-all" class="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 border border-cyan-400 font-black transition-all cursor-pointer whitespace-nowrap shadow-sm">Tous (<span id="count-filter-all">0</span>)</button>
+          <button onclick="setUsersRoleFilter('seller')" id="filter-role-seller" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white bg-admin-bg border border-admin-border hover:border-amber-500/50 transition-all cursor-pointer whitespace-nowrap">Vendeurs (<span id="count-filter-sellers">0</span>)</button>
+          <button onclick="setUsersRoleFilter('buyer')" id="filter-role-buyer" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white bg-admin-bg border border-admin-border hover:border-emerald-500/50 transition-all cursor-pointer whitespace-nowrap">Acheteurs (<span id="count-filter-buyers">0</span>)</button>
         </div>
       </div>
 
       <!-- TABLEAU 1 : LISTE DÉTAILLÉE DES PROFILS ENREGISTRÉS -->
-      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg space-y-3">
-        <div class="p-4 sm:p-5 border-b border-admin-border flex items-center justify-between">
+      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg">
+        <div class="p-4 sm:p-5 border-b border-admin-border flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-cyan-400">badge</span>
-            <span>Répertoire Nominatif des Profils Enregistrés (Table Supabase <code class="text-cyan-300 font-mono text-[11px]">profiles</code>)</span>
+            <span>Répertoire Nominatif des Profils Enregistrés (Vendeurs &amp; Acheteurs)</span>
           </h3>
-          <span class="text-[11px] text-slate-400">Total : <strong class="text-white" id="users-table-counter">0 profil(s)</strong></span>
+          <span class="text-[11px] text-slate-400 px-2.5 py-1 rounded-lg bg-admin-bg border border-admin-border">Total : <strong class="text-white" id="users-table-counter">0 profil(s)</strong></span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs text-slate-300">
             <thead class="bg-admin-bg/80 text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-admin-border">
               <tr>
-                <th class="py-3 px-4">Identité &amp; Code</th>
-                <th class="py-3 px-4">Téléphone (Wave / OM)</th>
-                <th class="py-3 px-4">Rôle</th>
-                <th class="py-3 px-4">Boutique / Garage</th>
-                <th class="py-3 px-4">Hub / Localisation</th>
-                <th class="py-3 px-4">Adresse &amp; GPS Livraison</th>
-                <th class="py-3 px-4">Solvabilité</th>
-                <th class="py-3 px-4">Inscription / Activité</th>
-                <th class="py-3 px-4 text-center">Fiche Vendeur</th>
+                <th class="py-3 px-4 whitespace-nowrap">Identité &amp; Code</th>
+                <th class="py-3 px-4 whitespace-nowrap">Téléphone (Wave / OM)</th>
+                <th class="py-3 px-4 whitespace-nowrap">Rôle</th>
+                <th class="py-3 px-4 whitespace-nowrap">Boutique / Garage</th>
+                <th class="py-3 px-4 whitespace-nowrap">Hub / Localisation</th>
+                <th class="py-3 px-4 whitespace-nowrap">Adresse &amp; GPS Livraison</th>
+                <th class="py-3 px-4 whitespace-nowrap">Solvabilité</th>
+                <th class="py-3 px-4 whitespace-nowrap">Inscription / Activité</th>
+                <th class="py-3 px-4 text-center whitespace-nowrap">Fiche Profil</th>
               </tr>
             </thead>
             <tbody id="supabase-profiles-table-body" class="divide-y divide-admin-border/60">
@@ -449,7 +455,7 @@
       </div>
 
       <!-- TABLEAU 2 : JOURNAL EN DIRECT DES CONNEXIONS ET ACCÈS -->
-      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg space-y-3">
+      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg">
         <div class="p-4 sm:p-5 border-b border-admin-border flex items-center justify-between">
           <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">history_toggle_off</span>
@@ -502,7 +508,7 @@
               <p class="text-xs text-slate-400">Projet : <code class="text-emerald-400 font-mono text-[11px]">qqhgxnizhxfqanswjpmg</code> (eu-west-1) · Tables : <code class="text-slate-300 font-mono text-[11px]">user_connections</code> &amp; <code class="text-slate-300 font-mono text-[11px]">profiles</code></p>
             </div>
           </div>
-          <button onclick="loadSupabaseTrackingData()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm">
+          <button onclick="loadSupabaseProfilesAndTrackingData()" class="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 border border-emerald-400 text-slate-950 font-black text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap">
             <span class="material-symbols-outlined text-[16px]">sync</span>
             <span>Rafraîchir Supabase</span>
           </button>
@@ -531,7 +537,7 @@
       </div>
 
       <!-- Tableau Live des Connexions Supabase -->
-      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg space-y-3">
+      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden shadow-lg">
         <div class="p-4 sm:p-5 border-b border-admin-border flex items-center justify-between">
           <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">history_toggle_off</span>
@@ -652,10 +658,14 @@
         });
       });
 
-      // 2ème passe : Enrichir ou ajouter les utilisateurs backend locaux
+      // 2ème passe : Enrichir ou ajouter TOUS les utilisateurs backend locaux (sans écraser deux vendeurs distincts)
+      const normStr = (s) => String(s || '').trim().toLowerCase();
       backendUsers.forEach(u => {
         const uCleanPh = cleanPhone(u.phone);
         const uRole = u.role || 'seller';
+        const uVCode = normStr(u.vendorCode || u.vendor_code);
+        const uShop = normStr(u.shopName || u.organization);
+        const uName = normStr(u.name || `${u.firstName || ''} ${u.lastName || ''}`);
         
         let matchedKey = null;
         for (let [key, p] of profMap.entries()) {
@@ -664,15 +674,20 @@
             matchedKey = key;
             break;
           }
-          // Match vendeur par rôle ET vendorCode
-          if (uRole === 'seller' && p.role === 'seller' && u.vendorCode && p.vendor_code && u.vendorCode === p.vendor_code) {
+          // Match vendeur par rôle ET vendorCode identique
+          if (uRole === 'seller' && p.role === 'seller' && uVCode && normStr(p.vendor_code) && uVCode === normStr(p.vendor_code)) {
             matchedKey = key;
             break;
           }
-          // Match par même rôle ET même numéro de téléphone
+          // Match par même rôle ET même téléphone UNIQUEMENT si pas de vendorCode différent ET même nom/boutique
           if (p.role === uRole && uCleanPh && cleanPhone(p.phone) === uCleanPh) {
-            matchedKey = key;
-            break;
+            const pVCode = normStr(p.vendor_code);
+            const hasDifferentVCode = (uVCode && pVCode && uVCode !== pVCode);
+            const sameIdentity = (uShop && normStr(p.shopName || p.organization) === uShop) || (uName && normStr(p.name) === uName);
+            if (!hasDifferentVCode && (uRole !== 'seller' || sameIdentity)) {
+              matchedKey = key;
+              break;
+            }
           }
         }
 
@@ -684,7 +699,7 @@
           if (u.shopName && !existing.shopName) existing.shopName = u.shopName;
           if (u.garageName && !existing.garageName) existing.garageName = u.garageName;
         } else {
-          const newKey = `bk_${u.id || (uRole + '_' + uCleanPh + '_' + (u.name || ''))}`;
+          const newKey = `bk_${u.id || (uRole + '_' + uVCode + '_' + uCleanPh + '_' + uShop)}`;
           profMap.set(newKey, {
             id: u.id || ('usr_' + (uRole === 'seller' ? 'seller_' : 'buyer_') + Date.now()),
             phone: u.phone || '',
@@ -709,21 +724,15 @@
         }
       });
 
-      // Tri stable déterministe (par date décroissante puis par ID)
-      allProfilesList = Array.from(profMap.values()).sort((a, b) => {
-        const dateDiff = new Date(b.created_at || 0) - new Date(a.created_at || 0);
-        if (dateDiff !== 0) return dateDiff;
-        return String(a.id || '').localeCompare(String(b.id || ''));
-      });
-
-      // 3. Récupération des connexions / sessions Supabase
+      // 3. Récupération des connexions / sessions Supabase AVANT consolidation finale
+      // (permet aussi de récupérer tout vendeur inscrit qui aurait partagé un numéro dans profiles)
       try {
         if (supabaseClient) {
           const { data: connections, error: connErr } = await supabaseClient
             .from('user_connections')
             .select('*')
             .order('connected_at', { ascending: false })
-            .limit(50);
+            .limit(100);
           if (!connErr && connections) {
             allConnectionsList = connections;
           }
@@ -731,6 +740,60 @@
       } catch (e) {
         console.warn("Supabase connections query:", e);
       }
+
+      // 3ème passe : Garantir que TOUS les vendeurs inscrits (y compris via user_connections) figurent dans Personnes & Profils
+      allConnectionsList.forEach(c => {
+        if (!c || c.role !== 'seller') return;
+        const cPh = cleanPhone(c.phone);
+        const cOrg = normStr(c.organization);
+        const cName = normStr(`${c.first_name || ''} ${c.last_name || ''}`);
+        if (!cPh && !cOrg && !cName) return;
+
+        let exists = false;
+        for (let p of profMap.values()) {
+          if (p.role !== 'seller') continue;
+          const samePh = cPh && cleanPhone(p.phone) === cPh;
+          const sameOrg = cOrg && normStr(p.shopName || p.organization) === cOrg;
+          const sameName = cName && normStr(p.name) === cName;
+          if ((samePh && (sameOrg || sameName)) || (sameOrg && sameName)) {
+            exists = true;
+            break;
+          }
+        }
+        if (!exists) {
+          const connKey = `conn_seller_${cPh}_${cOrg || cName}`;
+          if (!profMap.has(connKey)) {
+            profMap.set(connKey, {
+              id: `usr_seller_conn_${c.id || (cPh + '_' + (cOrg || 'shop'))}`,
+              phone: c.phone || '',
+              first_name: c.first_name || '',
+              last_name: c.last_name || '',
+              name: `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.organization || 'Vendeur',
+              role: 'seller',
+              organization: c.organization || '',
+              shopName: c.organization || '',
+              garageName: '',
+              hub: c.hub || 'Dakar',
+              location: c.hub || 'Dakar',
+              address: '',
+              gps: '',
+              solvency_score: c.solvency_score || 98,
+              solvency_status: 'Vendeur Certifié',
+              vendor_code: cPh ? 'VND-' + cPh.slice(-6) : 'VND-PRO',
+              available_balance: 0,
+              total_sales: 0,
+              created_at: c.connected_at || new Date().toISOString()
+            });
+          }
+        }
+      });
+
+      // Tri stable déterministe (du plus récent inscrit au plus ancien)
+      allProfilesList = Array.from(profMap.values()).sort((a, b) => {
+        const dateDiff = new Date(b.created_at || 0) - new Date(a.created_at || 0);
+        if (dateDiff !== 0) return dateDiff;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
 
       // 3. Mise à jour des compteurs et statistiques
       const totalProfiles = allProfilesList.length;
@@ -858,36 +921,36 @@
                 <div class="w-8 h-8 rounded-full bg-gradient-to-br ${avatarBg} font-black text-xs flex items-center justify-center shrink-0 shadow-sm">${initials}</div>
                 <div>
                   <div class="font-extrabold text-white text-xs group-hover:text-orange-400 transition-colors">${fullName}</div>
-                  ${isSeller && vCode ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-amber-950/80 text-orange-400 border border-amber-500/40 text-[10px] font-mono font-black">N° ${vCode}</span>` : `<span class="text-[10px] text-slate-400 font-mono">ID: ${p.id ? String(p.id).substring(0, 8) + '...' : 'Client'}</span>`}
+                  ${isSeller && vCode ? `<span class="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-950/80 text-orange-400 border border-amber-500/40 text-[10px] font-mono font-black whitespace-nowrap">N° ${vCode}</span>` : `<span class="text-[10px] text-slate-400 font-mono">ID: ${p.id ? String(p.id).substring(0, 8) + '...' : 'Client'}</span>`}
                 </div>
               </div>
             </td>
-            <td class="py-3 px-4">
+            <td class="py-3 px-4 whitespace-nowrap">
               <a href="tel:${phone.replace(/\s+/g, '')}" onclick="event.stopPropagation()" class="font-mono text-xs font-bold text-emerald-400 hover:underline flex items-center gap-1">
                 <span class="material-symbols-outlined text-[13px] text-emerald-500">phone</span>
                 <span>${phone}</span>
               </a>
             </td>
-            <td class="py-3 px-4">${roleBadge}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${roleBadge}</td>
             <td class="py-3 px-4 font-semibold text-slate-200 text-xs">${org}</td>
-            <td class="py-3 px-4 font-bold text-slate-400 text-xs">${hub}</td>
+            <td class="py-3 px-4 font-bold text-slate-400 text-xs whitespace-nowrap">${hub}</td>
             <td class="py-3 px-4">
               <div class="space-y-0.5">
                 <div class="text-[11px] text-slate-300 truncate max-w-[170px]" title="${addressText}">${addressText}</div>
                 ${gpsHtml}
               </div>
             </td>
-            <td class="py-3 px-4">
+            <td class="py-3 px-4 whitespace-nowrap">
               <div class="flex items-center gap-1.5">
                 <span class="font-black text-xs ${score >= 90 ? 'text-emerald-400' : 'text-amber-400'}">${score}/100</span>
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${score >= 90 ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">${status}</span>
+                <span class="px-2 py-0.5 rounded-md text-[9px] font-bold ${score >= 90 ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">${status}</span>
               </div>
             </td>
-            <td class="py-3 px-4 text-[11px] text-slate-400 font-mono">${dateStr}</td>
-            <td class="py-3 px-4 text-center">
+            <td class="py-3 px-4 text-[11px] text-slate-400 font-mono whitespace-nowrap">${dateStr}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
               ${isSeller 
-                ? `<button onclick="event.stopPropagation(); openAdminVendorModal('${targetId}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all group-hover:scale-105 cursor-pointer mx-auto"><span class="material-symbols-outlined text-[14px]">storefront</span><span>Fiche</span></button>`
-                : `<button onclick="event.stopPropagation(); openAdminBuyerModal('${targetId}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm transition-all group-hover:scale-105 cursor-pointer mx-auto"><span class="material-symbols-outlined text-[14px]">person</span><span>Fiche</span></button>`
+                ? `<button onclick="event.stopPropagation(); openAdminVendorModal('${targetId}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 border border-orange-400/50 text-white font-black text-[11px] inline-flex items-center justify-center gap-1 shadow-sm transition-all cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[14px]">storefront</span><span>Fiche</span></button>`
+                : `<button onclick="event.stopPropagation(); openAdminBuyerModal('${targetId}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 border border-emerald-400/50 text-white font-black text-[11px] inline-flex items-center justify-center gap-1 shadow-sm transition-all cursor-pointer whitespace-nowrap"><span class="material-symbols-outlined text-[14px]">person</span><span>Fiche</span></button>`
               }
             </td>
           </tr>
@@ -941,9 +1004,9 @@
         const btn = document.getElementById(`filter-role-${r}`);
         if (!btn) return;
         if (r === role) {
-          btn.className = "px-3 py-1.5 rounded-lg bg-cyan-600 text-slate-950 font-black transition-all cursor-pointer";
+          btn.className = "px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 border border-cyan-400 font-black transition-all cursor-pointer whitespace-nowrap shadow-sm";
         } else {
-          btn.className = "px-3 py-1.5 rounded-lg text-slate-400 hover:text-white bg-admin-bg border border-admin-border transition-all cursor-pointer";
+          btn.className = "px-3.5 py-2 rounded-xl text-slate-300 hover:text-white bg-admin-bg border border-admin-border hover:border-cyan-500/40 transition-all cursor-pointer whitespace-nowrap";
         }
       });
       renderProfilesTable();
@@ -975,12 +1038,12 @@
         if (!view || !btn) return;
         if (t === tab) {
           view.classList.remove("hidden");
-          btn.classList.add("bg-admin-cardLight", "text-white", "shadow-sm");
-          btn.classList.remove("text-slate-400");
+          btn.classList.add("bg-admin-cardLight", "text-white", "border-admin-accent/50", "shadow-sm");
+          btn.classList.remove("text-slate-300", "border-transparent", "hover:bg-admin-card/70");
         } else {
           view.classList.add("hidden");
-          btn.classList.remove("bg-admin-cardLight", "text-white", "shadow-sm");
-          btn.classList.add("text-slate-400");
+          btn.classList.remove("bg-admin-cardLight", "text-white", "border-admin-accent/50", "shadow-sm");
+          btn.classList.add("text-slate-300", "border-transparent", "hover:bg-admin-card/70");
         }
       });
       if (tab === 'users' || tab === 'tracking') {
@@ -1024,12 +1087,77 @@
       } catch (e) {}
     }
 
+    function getAdminTimestampMs(item) {
+      if (!item) return 0;
+      const dt = item.createdAt || item.created_at;
+      if (dt) {
+        const ms = new Date(dt).getTime();
+        if (!isNaN(ms) && ms > 0) return ms;
+      }
+      if (item.id && /^p_(\d{10,})$/.test(String(item.id))) {
+        return Number(String(item.id).slice(2)) || 0;
+      }
+      return 0;
+    }
+
+    function dedupeAndSortAdminOrders(list) {
+      if (!Array.isArray(list)) return [];
+      const sorted = [...list].filter(Boolean).sort((a, b) => getAdminTimestampMs(b) - getAdminTimestampMs(a));
+      const seenIds = new Set();
+      const result = [];
+      const norm = s => String(s || "").trim().toLowerCase();
+      const digits = s => String(s || "").replace(/\D/g, "").slice(-9);
+
+      for (const o of sorted) {
+        const id = String(o.id || "");
+        if (id && seenIds.has(id)) continue;
+
+        const oTime = getAdminTimestampMs(o);
+        const isNearDup = result.some(ex => {
+          const samePart = norm(ex.partName) === norm(o.partName);
+          const sameBuyer = digits(ex.clientPhone) && digits(ex.clientPhone) === digits(o.clientPhone);
+          const sameTotal = Number(ex.totalPaid || 0) === Number(o.totalPaid || 0);
+          const sameVendor = norm(ex.vendorName) === norm(o.vendorName);
+          const exTime = getAdminTimestampMs(ex);
+          const closeInTime = (oTime > 0 && exTime > 0) ? Math.abs(exTime - oTime) <= 30000 : false;
+          return samePart && sameBuyer && sameTotal && sameVendor && closeInTime;
+        });
+        if (isNearDup) continue;
+
+        if (id) seenIds.add(id);
+        result.push(o);
+      }
+      return result;
+    }
+
+    function dedupeAndSortAdminProducts(list) {
+      if (!Array.isArray(list)) return [];
+      const byId = new Map();
+      const bySig = new Map();
+      const norm = s => String(s || "").trim().toLowerCase();
+
+      list.forEach(raw => {
+        if (!raw) return;
+        const name = (raw.name || raw.title || "").trim();
+        if (!name) return;
+        const id = String(raw.id || "");
+        if (id && byId.has(id)) return;
+        const sig = `${norm(name)}|${norm(raw.vendorCode || raw.vendor || raw.vendorId)}|${Number(raw.bankPrice) || 0}|${norm(raw.oem || "")}`;
+        if (bySig.has(sig)) return;
+        const clean = { ...raw, name };
+        if (id) byId.set(id, clean);
+        bySig.set(sig, clean);
+      });
+      return Array.from(bySig.values()).sort((a, b) => getAdminTimestampMs(b) - getAdminTimestampMs(a));
+    }
+
     async function loadOrders() {
       let ords = [];
       try {
         const res = await fetch(`${API_BASE}/orders`);
         if (res.ok) {
-          ords = await res.json();
+          const bOrds = await res.json();
+          if (Array.isArray(bOrds)) ords = bOrds;
         }
       } catch (e) {}
 
@@ -1076,11 +1204,12 @@
                 createdAt: o.created_at
               });
             });
-            ords = Array.from(ordMap.values()).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+            ords = Array.from(ordMap.values());
           }
         } catch (err) {}
       }
-      adminOrders = ords;
+      // Déduplication stricte + tri chronologique décroissant (dernière commande en haut)
+      adminOrders = dedupeAndSortAdminOrders(ords);
     }
 
     let adminProducts = [];
@@ -1089,7 +1218,8 @@
       try {
         const res = await fetch(`${API_BASE}/products`);
         if (res.ok) {
-          prods = await res.json();
+          const bProds = await res.json();
+          if (Array.isArray(bProds)) prods = bProds;
         }
       } catch (e) {}
 
@@ -1129,7 +1259,7 @@
           }
         } catch (err) {}
       }
-      adminProducts = prods;
+      adminProducts = dedupeAndSortAdminProducts(prods);
     }
 
     async function loadDisputes() {
@@ -1228,73 +1358,73 @@
         const netVendor = o.vendorNetPrice != null ? o.vendorNetPrice : ((Number(o.vendorBankPrice) || Number(o.totalPaid) || 0) - retainer);
 
         if (o.step === 2) {
-          badgeClass = "bg-amber-950 text-amber-400 border border-amber-800";
+          badgeClass = "bg-amber-950 text-amber-300 border border-amber-700/70";
           actionButton = `
-            <div class="flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
-              <button onclick="adminAdvanceOrder('${o.id}')" title="Valider la remise au coursier" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-black rounded-lg transition-all text-[11px] flex items-center gap-1 shadow-sm cursor-pointer">
+            <div class="flex items-center justify-end gap-1.5 flex-nowrap" onclick="event.stopPropagation()">
+              <button onclick="adminAdvanceOrder('${o.id}')" title="Valider la remise au coursier" class="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 border border-amber-400/50 text-white font-black rounded-xl transition-all text-[11px] inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">local_shipping</span>
-                <span>Valider Remise</span>
+                <span>Remise</span>
               </button>
-              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande et rembourser l'acheteur" class="px-2 py-1 bg-red-950 hover:bg-red-800 text-red-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 border border-red-800 cursor-pointer">
+              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande et rembourser l'acheteur" class="px-2.5 py-1.5 bg-red-950/80 hover:bg-red-800 text-red-300 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 border border-red-700/70 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">cancel</span>
                 <span>Annuler</span>
               </button>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets de la commande" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 cursor-pointer">
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets de la commande" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">visibility</span>
                 <span>Fiche</span>
               </button>
             </div>
           `;
         } else if (o.step === 3) {
-          badgeClass = "bg-sky-950 text-sky-400 border border-sky-800";
+          badgeClass = "bg-sky-950 text-sky-300 border border-sky-700/70";
           actionButton = `
-            <div class="flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
-              <button onclick="adminConfirmConformity('${o.id}')" title="Valider la conformité de la pièce (48h écoulées)" class="px-2.5 py-1 bg-admin-emerald text-slate-900 font-black rounded-lg hover:bg-emerald-400 transition-all text-[11px] flex items-center gap-1 cursor-pointer shadow-sm">
+            <div class="flex items-center justify-end gap-1.5 flex-nowrap" onclick="event.stopPropagation()">
+              <button onclick="adminConfirmConformity('${o.id}')" title="Valider la conformité de la pièce (48h écoulées)" class="px-2.5 py-1.5 bg-admin-emerald border border-emerald-400 text-slate-950 font-black rounded-xl hover:bg-emerald-400 transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer shadow-sm whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">check_circle</span>
-                <span>Valider (48h)</span>
+                <span>Valider 48h</span>
               </button>
-              <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher le retour et rembourser l'acheteur sous garantie 2 jours" class="px-2 py-1 bg-purple-950 hover:bg-purple-800 text-purple-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 border border-purple-800 cursor-pointer">
+              <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher le retour et rembourser l'acheteur sous garantie 2 jours" class="px-2.5 py-1.5 bg-purple-950/80 hover:bg-purple-800 text-purple-200 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 border border-purple-700/70 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">replay</span>
                 <span>Retour</span>
               </button>
-              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2 py-1 bg-red-950 hover:bg-red-800 text-red-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 border border-red-800 cursor-pointer">
+              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2 py-1.5 bg-red-950/80 hover:bg-red-800 text-red-300 font-bold rounded-xl transition-all text-[11px] inline-flex items-center justify-center border border-red-700/70 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">cancel</span>
               </button>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 cursor-pointer">
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">visibility</span>
                 <span>Fiche</span>
               </button>
             </div>
           `;
         } else if (o.step === 4) {
-          badgeClass = "bg-emerald-950 text-emerald-400 border border-emerald-800";
+          badgeClass = "bg-emerald-950 text-emerald-300 border border-emerald-700/70";
           actionButton = `
-            <div class="flex items-center justify-end gap-2" onclick="event.stopPropagation()">
-              <span class="text-emerald-400 font-bold text-[11px]">✓ Conforme &amp; Clôturé</span>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 cursor-pointer">
+            <div class="flex items-center justify-end gap-2 flex-nowrap" onclick="event.stopPropagation()">
+              <span class="text-emerald-400 font-bold text-[11px] whitespace-nowrap">✓ Conforme</span>
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">visibility</span>
                 <span>Fiche</span>
               </button>
             </div>
           `;
         } else if (o.step === 5 || o.status === "RETURNED_REFUNDED" || o.status === "CANCELLED") {
-          badgeClass = "bg-purple-950 text-purple-300 border border-purple-800";
-          const lbl = o.status === "CANCELLED" ? "✓ Annulé &amp; Remboursé" : "✓ Retourné &amp; Remboursé";
+          badgeClass = "bg-purple-950 text-purple-300 border border-purple-700/70";
+          const lbl = o.status === "CANCELLED" ? "✓ Annulé" : "✓ Remboursé";
           actionButton = `
-            <div class="flex items-center justify-end gap-2" onclick="event.stopPropagation()">
-              <span class="text-purple-300 font-bold text-[11px]">${lbl}</span>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 cursor-pointer">
+            <div class="flex items-center justify-end gap-2 flex-nowrap" onclick="event.stopPropagation()">
+              <span class="text-purple-300 font-bold text-[11px] whitespace-nowrap">${lbl}</span>
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">visibility</span>
                 <span>Fiche</span>
               </button>
             </div>
           `;
         } else if (o.step === 6) {
-          badgeClass = "bg-slate-800 text-slate-400 border border-slate-700";
+          badgeClass = "bg-slate-800 text-slate-300 border border-slate-600";
           actionButton = `
-            <div class="flex items-center justify-end gap-2" onclick="event.stopPropagation()">
-              <span class="text-slate-300 font-bold text-[11px]">✓ Dossier Scellé SHA-256</span>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg transition-all text-[11px] flex items-center gap-1 cursor-pointer">
+            <div class="flex items-center justify-end gap-2 flex-nowrap" onclick="event.stopPropagation()">
+              <span class="text-slate-300 font-bold text-[11px] whitespace-nowrap">✓ Scellé</span>
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold rounded-xl transition-all text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[13px]">visibility</span>
                 <span>Fiche</span>
               </button>
@@ -1302,33 +1432,38 @@
           `;
         }
 
+        const ordDate = o.createdAt ? new Date(o.createdAt) : new Date();
+        const ordDateStr = isNaN(ordDate.getTime())
+          ? "--"
+          : ordDate.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " · " + ordDate.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
         return `
           <tr onclick="openAdminOrderModal('${o.id}')" class="hover:bg-slate-800/60 transition-colors cursor-pointer group">
-            <td class="py-3 px-4 font-mono font-bold text-white group-hover:text-orange-400 transition-colors">${o.id}</td>
-            <td class="py-3 px-4 text-slate-400 font-mono text-[11px]">${new Date(o.createdAt || Date.now()).toLocaleTimeString()}</td>
+            <td class="py-3 px-4 font-mono font-bold text-white group-hover:text-orange-400 transition-colors whitespace-nowrap">${o.id}</td>
+            <td class="py-3 px-4 text-slate-400 font-mono text-[11px] whitespace-nowrap">${ordDateStr}</td>
             <td class="py-3 px-4 font-bold text-slate-200">${o.partName}</td>
             <td class="py-3 px-4 text-slate-300">
-              <div class="font-bold text-white flex items-center gap-1.5">
+              <div class="font-bold text-white flex items-center gap-1.5 whitespace-nowrap">
                 <span>${o.clientFirstName ? (o.clientFirstName + ' ' + (o.clientLastName || '')) : (o.clientName || 'Client')}</span>
                 <span class="w-1.5 h-1.5 rounded-full ${o.solvencyScore && o.solvencyScore >= 80 ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
               </div>
-              <div class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                <span>${o.clientPhone || ''}</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold ${o.solvencyScore && o.solvencyScore >= 80 ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">
-                  🛡️ ${o.solvencyScore || 98}/100 · ${o.solvencyStatus || 'Solvable'}
+              <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
+                <span class="font-mono">${o.clientPhone || ''}</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold ${o.solvencyScore && o.solvencyScore >= 80 ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">
+                  🛡️ ${o.solvencyScore || 98}/100
                 </span>
               </div>
             </td>
-            <td class="py-3 px-4 text-slate-400 font-semibold">${o.vendorName || 'Vendeur'}</td>
-            <td class="py-3 px-4 font-black text-white price-num">${formatCFA(o.totalPaid)}</td>
-            <td class="py-3 px-4 font-bold text-admin-gold price-num">${formatCFA(retainer)}</td>
-            <td class="py-3 px-4 font-black text-admin-emerald price-num">${formatCFA(netVendor)}</td>
+            <td class="py-3 px-4 text-slate-300 font-semibold whitespace-nowrap">${o.vendorName || 'Vendeur'}</td>
+            <td class="py-3 px-4 font-black text-white price-num whitespace-nowrap">${formatCFA(o.totalPaid)}</td>
+            <td class="py-3 px-4 font-bold text-admin-gold price-num whitespace-nowrap">${formatCFA(retainer)}</td>
+            <td class="py-3 px-4 font-black text-admin-emerald price-num whitespace-nowrap">${formatCFA(netVendor)}</td>
             <td class="py-3 px-4">
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${badgeClass}">
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full inline-block ${badgeClass} whitespace-nowrap">
                 ${statusText}
               </span>
             </td>
-            <td class="py-3 px-4 text-right">
+            <td class="py-3 px-4 text-right whitespace-nowrap">
               ${actionButton}
             </td>
           </tr>
@@ -1379,26 +1514,26 @@
               <span class="text-base font-black text-admin-emerald price-num">${formatCFA(o.totalPaid)}</span>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               ${o.step === 2 ? `
-                <button onclick="adminAdvanceOrder('${o.id}')" title="Valider la remise au coursier" class="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs rounded-lg transition-all flex items-center gap-1 shadow-sm cursor-pointer">
+                <button onclick="adminAdvanceOrder('${o.id}')" title="Valider la remise au coursier" class="px-3 py-2 bg-amber-600 hover:bg-amber-500 border border-amber-400/50 text-white font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                   <span class="material-symbols-outlined text-[15px]">local_shipping</span>
                   <span>Valider Remise</span>
                 </button>
               ` : `
-                <button onclick="adminConfirmConformity('${o.id}')" title="Confirmer la conformité et clôturer la garantie" class="px-3 py-2 bg-admin-emerald text-slate-900 font-extrabold text-xs rounded-lg hover:bg-emerald-400 transition-all flex items-center gap-1 shadow-sm cursor-pointer">
+                <button onclick="adminConfirmConformity('${o.id}')" title="Confirmer la conformité et clôturer la garantie" class="px-3 py-2 bg-admin-emerald border border-emerald-400 text-slate-950 font-extrabold text-xs rounded-xl hover:bg-emerald-400 transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                   <span class="material-symbols-outlined text-[15px]">check_circle</span>
                   <span>Valider Conforme</span>
                 </button>
               `}
-              <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher retour et remboursement" class="px-3 py-2 bg-red-950 hover:bg-red-800 text-red-300 font-extrabold text-xs rounded-lg transition-all flex items-center gap-1 border border-red-800 shadow-sm cursor-pointer">
+              <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher retour et remboursement" class="px-3 py-2 bg-red-950/80 hover:bg-red-800 text-red-200 font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 border border-red-700/70 shadow-sm cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[15px]">replay</span>
                 <span>Retour</span>
               </button>
-              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2.5 py-2 bg-red-950/60 hover:bg-red-800 text-red-300 font-bold text-xs rounded-lg transition-all flex items-center gap-1 border border-red-900/60 cursor-pointer">
+              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2.5 py-2 bg-red-950/60 hover:bg-red-800 text-red-300 font-bold text-xs rounded-xl transition-all inline-flex items-center justify-center border border-red-800/70 cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[15px]">cancel</span>
               </button>
-              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs rounded-lg transition-all flex items-center gap-1 shadow-sm cursor-pointer">
+              <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-white font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[15px]">visibility</span>
                 <span>Fiche</span>
               </button>
@@ -2346,7 +2481,7 @@
             <span class="text-[10px] uppercase font-bold text-slate-400 block">Solvabilité Acheteur</span>
             <div class="flex items-center gap-1.5">
               <span id="modal-buyer-solvency-score" class="text-xs font-black text-emerald-400">100/100</span>
-              <span id="modal-buyer-solvency-status" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">Solvable</span>
+              <span id="modal-buyer-solvency-status" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">Solvable</span>
             </div>
           </div>
         </div>
@@ -2520,7 +2655,7 @@
             <span class="text-[10px] uppercase font-bold text-slate-400 block">Solvabilité &amp; Score</span>
             <div class="flex items-center gap-1.5">
               <span id="modal-vendor-solvency-score" class="text-xs font-black text-emerald-400">100/100</span>
-              <span id="modal-vendor-solvency-status" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">Certifié</span>
+              <span id="modal-vendor-solvency-status" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">Certifié</span>
             </div>
           </div>
         </div>
@@ -2555,12 +2690,12 @@
             <button type="button" id="btn-modal-vendor-tab-pieces" onclick="switchAdminVendorTab('pieces')" class="px-3.5 py-1.5 rounded-xl bg-orange-600 text-white font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm">
               <span class="material-symbols-outlined text-[16px]">inventory_2</span>
               <span>Ses Pièces au Catalogue</span>
-              <span id="badge-modal-vendor-pieces-count" class="px-1.5 py-0.2 rounded-full bg-black/40 text-[10px]">0</span>
+              <span id="badge-modal-vendor-pieces-count" class="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px]">0</span>
             </button>
             <button type="button" id="btn-modal-vendor-tab-orders" onclick="switchAdminVendorTab('orders')" class="px-3.5 py-1.5 rounded-xl text-slate-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
               <span class="material-symbols-outlined text-[16px]">receipt_long</span>
               <span>Historique de ses Ventes</span>
-              <span id="badge-modal-vendor-orders-count" class="px-1.5 py-0.2 rounded-full bg-black/40 text-[10px]">0</span>
+              <span id="badge-modal-vendor-orders-count" class="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px]">0</span>
             </button>
           </div>
 

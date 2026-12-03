@@ -3424,38 +3424,44 @@
         solvencyScore: currentBuyer.solvencyScore || 98
       });
 
-      const itemsPayload = selectedItems.map(item => ({
-        productId: item.productId || item.id,
-        partName: item.name || item.partName,
-        clientFirstName: fn,
-        clientLastName: ln,
-        clientName: cFullName,
-        clientPhone: ph,
-        deliveryAddress: addr,
-        deliveryGps: gps,
-        solvencyScore: currentBuyer.solvencyScore || 98,
-        solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié",
-        vendorId: item.vendorId || "usr_seller_1",
-        vendorName: item.vendorName || item.vendor || "Boutique Vendeur",
-        vendorCode: item.vendorCode || "",
-        vendorPhone: item.vendorPhone || "",
-        vendorShopLocation: item.hub || "Dakar",
-        vendorBankPrice: item.vendorNetPrice || item.vendorBankPrice || item.bankPrice,
-        vendorNetPrice: item.vendorNetPrice || item.vendorBankPrice || item.bankPrice,
-        commission: item.platformRetainer || item.commission || Math.round((item.bankPrice || 0) * 0.10),
-        platformRetainer: item.platformRetainer || item.commission || Math.round((item.bankPrice || 0) * 0.10),
-        totalPaid: item.publicPrice || item.totalPaid,
-        provider: selectedCartPay + " Sénégal"
-      }));
+      const itemsPayload = selectedItems.map((item, idx) => {
+        const cmdId = "CMD-" + Math.floor(1000 + Math.random() * 9000);
+        const pkCode = "PK-" + Math.floor(100 + Math.random() * 900);
+        const createdAt = new Date(Date.now() + idx).toISOString();
+        return {
+          id: cmdId,
+          pickupCode: pkCode,
+          createdAt: createdAt,
+          productId: item.productId || item.id,
+          partName: item.name || item.partName,
+          clientFirstName: fn,
+          clientLastName: ln,
+          clientName: cFullName,
+          clientPhone: ph,
+          deliveryAddress: addr,
+          deliveryGps: gps,
+          solvencyScore: currentBuyer.solvencyScore || 98,
+          solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié",
+          vendorId: item.vendorId || "usr_seller_1",
+          vendorName: item.vendorName || item.vendor || "Boutique Vendeur",
+          vendorCode: item.vendorCode || "",
+          vendorPhone: item.vendorPhone || "",
+          vendorShopLocation: item.hub || "Dakar",
+          vendorBankPrice: item.vendorNetPrice || item.vendorBankPrice || item.bankPrice,
+          vendorNetPrice: item.vendorNetPrice || item.vendorBankPrice || item.bankPrice,
+          commission: item.platformRetainer || item.commission || Math.round((item.bankPrice || 0) * 0.10),
+          platformRetainer: item.platformRetainer || item.commission || Math.round((item.bankPrice || 0) * 0.10),
+          totalPaid: item.publicPrice || item.totalPaid,
+          provider: selectedCartPay + " Sénégal"
+        };
+      });
 
-      // Insertion directe Supabase
+      // Upsert direct Supabase avec le MÊME id unique (zéro doublon avec le backend)
       if (supabaseClient) {
         for (const item of itemsPayload) {
           try {
-            const cmdId = "CMD-" + Math.floor(1000 + Math.random() * 9000);
-            const pkCode = "PK-" + Math.floor(100 + Math.random() * 900);
-            await supabaseClient.from('orders').insert([{
-              id: cmdId,
+            await supabaseClient.from('orders').upsert([{
+              id: item.id,
               product_id: item.productId,
               part_name: item.partName,
               client_first_name: fn,
@@ -3477,13 +3483,14 @@
               commission: item.commission,
               platform_retainer: item.platformRetainer,
               total_paid: item.totalPaid,
-              pickup_code: pkCode,
+              pickup_code: item.pickupCode,
               step: 2,
               step_label: "Payé par Difonsé · Tiak-Tiak en route vers le vendeur",
               vendor_payment_status: "PAID_DIRECT",
-              action_required: `Vendeur : Remettre la pièce payée au coursier contre le code ${pkCode}`,
-              timeline: `Acheteur débité via ${item.provider}. Retainer Difonsé prélevé (${item.platformRetainer} FCFA). Vendeur payé directement (${item.vendorBankPrice} FCFA). Livraison : ${addr}`
-            }]);
+              action_required: `Vendeur : Remettre la pièce payée au coursier contre le code ${item.pickupCode}`,
+              timeline: `Acheteur débité via ${item.provider}. Retainer Difonsé prélevé (${item.platformRetainer} FCFA). Vendeur payé directement (${item.vendorBankPrice} FCFA). Livraison : ${addr}`,
+              created_at: item.createdAt
+            }], { onConflict: 'id' });
           } catch(e) {}
         }
       }
@@ -3528,6 +3535,74 @@
       switchBuyerTab('orders');
     }
 
+    // Helpers de déduplication stricte & tri chronologique (du plus récent au plus ancien)
+    function getItemTimestampMs(item) {
+      if (!item) return 0;
+      const dt = item.createdAt || item.created_at;
+      if (dt) {
+        const ms = new Date(dt).getTime();
+        if (!isNaN(ms) && ms > 0) return ms;
+      }
+      if (item.id && /^p_(\d{10,})$/.test(String(item.id))) {
+        return Number(String(item.id).slice(2)) || 0;
+      }
+      return 0;
+    }
+
+    function dedupeAndSortProducts(list) {
+      if (!Array.isArray(list)) return [];
+      const byId = new Map();
+      const bySignature = new Map();
+      const norm = s => String(s || "").trim().toLowerCase();
+
+      list.forEach(raw => {
+        if (!raw) return;
+        const name = (raw.name || raw.title || "").trim();
+        if (!name) return; // Ignorer les entrées corrompues sans nom
+        const id = String(raw.id || "");
+        if (id && byId.has(id)) return;
+
+        const sig = `${norm(name)}|${norm(raw.vendorCode || raw.vendor || raw.vendorId)}|${Number(raw.bankPrice) || 0}|${norm(raw.oem || "")}`;
+        if (bySignature.has(sig)) return;
+
+        const cleanItem = { ...raw, name: name, title: name };
+        if (id) byId.set(id, cleanItem);
+        bySignature.set(sig, cleanItem);
+      });
+
+      return Array.from(bySignature.values()).sort((a, b) => getItemTimestampMs(b) - getItemTimestampMs(a));
+    }
+
+    function dedupeAndSortOrders(list) {
+      if (!Array.isArray(list)) return [];
+      const sorted = [...list].filter(Boolean).sort((a, b) => getItemTimestampMs(b) - getItemTimestampMs(a));
+      const seenIds = new Set();
+      const result = [];
+      const norm = s => String(s || "").trim().toLowerCase();
+      const digits = s => String(s || "").replace(/\D/g, "").slice(-9);
+
+      for (const o of sorted) {
+        const id = String(o.id || "");
+        if (id && seenIds.has(id)) continue;
+
+        const oTime = getItemTimestampMs(o);
+        const isNearDup = result.some(ex => {
+          const samePart = norm(ex.partName) === norm(o.partName);
+          const sameBuyer = digits(ex.clientPhone) && digits(ex.clientPhone) === digits(o.clientPhone);
+          const sameTotal = Number(ex.totalPaid || 0) === Number(o.totalPaid || 0);
+          const sameVendor = norm(ex.vendorName) === norm(o.vendorName);
+          const exTime = getItemTimestampMs(ex);
+          const closeInTime = (oTime > 0 && exTime > 0) ? Math.abs(exTime - oTime) <= 30000 : false;
+          return samePart && sameBuyer && sameTotal && sameVendor && closeInTime;
+        });
+        if (isNearDup) continue;
+
+        if (id) seenIds.add(id);
+        result.push(o);
+      }
+      return result;
+    }
+
     async function loadBuyerData() {
       let prods = [];
       let ords = [];
@@ -3550,37 +3625,71 @@
             .select('*')
             .order('created_at', { ascending: false });
           if (supaProds && supaProds.length > 0) {
-            const pMap = new Map();
-            // Pièces Supabase (temps réel)
-            supaProds.forEach(dbP => {
-              pMap.set(dbP.id, {
-                id: dbP.id,
-                name: dbP.name || dbP.title || "Pièce Détachée",
-                title: dbP.name || dbP.title || "Pièce Détachée",
-                oem: dbP.oem || "OEM-STD",
-                vehicle: dbP.vehicle || "Toyota Hilux",
-                category: dbP.category || "moteur",
-                condition: dbP.condition || "neuf",
-                conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
-                bankPrice: Number(dbP.bank_price) || 0,
-                commission: Number(dbP.commission) || 0,
-                publicPrice: Number(dbP.public_price) || 0,
-                vendor: dbP.vendor || "Boutique Vendeur",
-                vendorId: dbP.vendor_id || "usr_seller_1",
-                vendorCode: dbP.vendor_code || "",
-                vendorPhone: dbP.vendor_phone || "",
-                hub: dbP.hub || "Dakar",
-                stock: Number(dbP.stock) || 1,
-                image: dbP.image || "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80",
-                compatibleCar: dbP.compatible_car || dbP.vehicle,
-                createdAt: dbP.created_at
-              });
-            });
-            // Fusionner avec les pièces de l'API
-            prods.forEach(p => {
-              if (!pMap.has(p.id)) pMap.set(p.id, p);
-            });
-            prods = Array.from(pMap.values());
+            const mappedSupa = supaProds.map(dbP => ({
+              id: dbP.id,
+              name: dbP.name || dbP.title || "",
+              title: dbP.name || dbP.title || "",
+              oem: dbP.oem || "OEM-STD",
+              vehicle: dbP.vehicle || "Toyota Hilux",
+              category: dbP.category || "moteur",
+              condition: dbP.condition || "neuf",
+              conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
+              bankPrice: Number(dbP.bank_price) || 0,
+              commission: Number(dbP.commission) || 0,
+              publicPrice: Number(dbP.public_price) || 0,
+              vendor: dbP.vendor || "Boutique Vendeur",
+              vendorId: dbP.vendor_id || "usr_seller_1",
+              vendorCode: dbP.vendor_code || "",
+              vendorPhone: dbP.vendor_phone || "",
+              hub: dbP.hub || "Dakar",
+              stock: Number(dbP.stock) || 1,
+              image: dbP.image || "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80",
+              compatibleCar: dbP.compatible_car || dbP.vehicle,
+              createdAt: dbP.created_at
+            }));
+            prods = [...mappedSupa, ...prods];
+          }
+        } catch (err) {}
+
+        try {
+          const { data: supaOrds } = await supabaseClient
+            .from('orders')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (supaOrds && supaOrds.length > 0) {
+            const mappedOrds = supaOrds.map(o => ({
+              id: o.id,
+              productId: o.product_id,
+              partName: o.part_name,
+              clientFirstName: o.client_first_name,
+              clientLastName: o.client_last_name,
+              clientName: o.client_name,
+              clientPhone: o.client_phone,
+              deliveryAddress: o.delivery_address,
+              deliveryNotes: o.delivery_notes,
+              deliveryGps: o.delivery_gps,
+              solvencyScore: o.solvency_score,
+              solvencyStatus: o.solvency_status,
+              vendorId: o.vendor_id,
+              vendorName: o.vendor_name,
+              vendorCode: o.vendor_code,
+              vendorShopLocation: o.vendor_shop_location,
+              vendorPhone: o.vendor_phone,
+              provider: o.payment_provider,
+              vendorBankPrice: Number(o.vendor_bank_price) || 0,
+              vendorNetPrice: Number(o.vendor_net_price) || 0,
+              commission: Number(o.commission) || 0,
+              platformRetainer: Number(o.platform_retainer) || 0,
+              totalPaid: Number(o.total_paid) || 0,
+              pickupCode: o.pickup_code,
+              step: o.step,
+              stepLabel: o.step_label,
+              vendorPaymentStatus: o.vendor_payment_status,
+              actionRequired: o.action_required,
+              timeline: o.timeline,
+              createdAt: o.created_at
+            }));
+            ords = [...mappedOrds, ...ords];
           }
         } catch (err) {}
       }
@@ -3591,15 +3700,14 @@
         if (localCustom) {
           const parsed = JSON.parse(localCustom);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            const pMap = new Map();
-            parsed.forEach(p => pMap.set(p.id, p));
-            prods.forEach(p => {
-              if (!pMap.has(p.id)) pMap.set(p.id, p);
-            });
-            prods = Array.from(pMap.values());
+            prods = [...parsed, ...prods];
           }
         }
       } catch (e) {}
+
+      // Déduplication stricte + tri du plus récent au plus ancien
+      prods = dedupeAndSortProducts(prods);
+      ords = dedupeAndSortOrders(ords);
 
       // Fallback si totalement vide
       if (prods.length === 0) {
@@ -4132,42 +4240,80 @@
         } catch (err) {}
       }
 
-      // Fusionner les pièces Supabase pour que le vendeur voie toutes ses créations
+      // Fusionner les pièces & commandes Supabase pour que le vendeur voie toutes ses créations sans doublon
       if (supabaseClient) {
         try {
-          const { data: supaProds } = await supabaseClient.from('products').select('*');
+          const { data: supaProds } = await supabaseClient.from('products').select('*').order('created_at', { ascending: false });
           if (supaProds && supaProds.length > 0) {
-            const pMap = new Map();
-            buyerProducts.forEach(p => pMap.set(p.id, p));
-            supaProds.forEach(dbP => {
-              if (!pMap.has(dbP.id)) {
-                pMap.set(dbP.id, {
-                  id: dbP.id,
-                  name: dbP.name || dbP.title || "Pièce",
-                  title: dbP.name || dbP.title || "Pièce",
-                  oem: dbP.oem || "OEM-STD",
-                  vehicle: dbP.vehicle || "Toyota Hilux",
-                  category: dbP.category || "moteur",
-                  condition: dbP.condition || "neuf",
-                  conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
-                  bankPrice: Number(dbP.bank_price) || 0,
-                  commission: Number(dbP.commission) || 0,
-                  publicPrice: Number(dbP.public_price) || 0,
-                  vendor: dbP.vendor,
-                  vendorId: dbP.vendor_id,
-                  vendorCode: dbP.vendor_code,
-                  vendorPhone: dbP.vendor_phone,
-                  hub: dbP.hub,
-                  stock: Number(dbP.stock) || 1,
-                  image: dbP.image,
-                  compatibleCar: dbP.compatible_car
-                });
-              }
-            });
-            buyerProducts = Array.from(pMap.values());
+            const mappedSupa = supaProds.map(dbP => ({
+              id: dbP.id,
+              name: dbP.name || dbP.title || "",
+              title: dbP.name || dbP.title || "",
+              oem: dbP.oem || "OEM-STD",
+              vehicle: dbP.vehicle || "Toyota Hilux",
+              category: dbP.category || "moteur",
+              condition: dbP.condition || "neuf",
+              conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
+              bankPrice: Number(dbP.bank_price) || 0,
+              commission: Number(dbP.commission) || 0,
+              publicPrice: Number(dbP.public_price) || 0,
+              vendor: dbP.vendor,
+              vendorId: dbP.vendor_id,
+              vendorCode: dbP.vendor_code,
+              vendorPhone: dbP.vendor_phone,
+              hub: dbP.hub,
+              stock: Number(dbP.stock) || 1,
+              image: dbP.image,
+              compatibleCar: dbP.compatible_car,
+              createdAt: dbP.created_at
+            }));
+            buyerProducts = [...mappedSupa, ...buyerProducts];
+          }
+        } catch (err) {}
+
+        try {
+          const { data: supaOrds } = await supabaseClient.from('orders').select('*').order('created_at', { ascending: false });
+          if (supaOrds && supaOrds.length > 0) {
+            const mappedOrds = supaOrds.map(o => ({
+              id: o.id,
+              productId: o.product_id,
+              partName: o.part_name,
+              clientFirstName: o.client_first_name,
+              clientLastName: o.client_last_name,
+              clientName: o.client_name,
+              clientPhone: o.client_phone,
+              deliveryAddress: o.delivery_address,
+              deliveryNotes: o.delivery_notes,
+              deliveryGps: o.delivery_gps,
+              solvencyScore: o.solvency_score,
+              solvencyStatus: o.solvency_status,
+              vendorId: o.vendor_id,
+              vendorName: o.vendor_name,
+              vendorCode: o.vendor_code,
+              vendorShopLocation: o.vendor_shop_location,
+              vendorPhone: o.vendor_phone,
+              provider: o.payment_provider,
+              vendorBankPrice: Number(o.vendor_bank_price) || 0,
+              vendorNetPrice: Number(o.vendor_net_price) || 0,
+              commission: Number(o.commission) || 0,
+              platformRetainer: Number(o.platform_retainer) || 0,
+              totalPaid: Number(o.total_paid) || 0,
+              pickupCode: o.pickup_code,
+              step: o.step,
+              stepLabel: o.step_label,
+              vendorPaymentStatus: o.vendor_payment_status,
+              actionRequired: o.action_required,
+              timeline: o.timeline,
+              createdAt: o.created_at
+            }));
+            sellerOrders = [...mappedOrds, ...sellerOrders];
           }
         } catch (err) {}
       }
+
+      // Déduplication stricte + tri du plus récent au plus ancien
+      buyerProducts = dedupeAndSortProducts(buyerProducts);
+      sellerOrders = dedupeAndSortOrders(sellerOrders);
 
       // Persistance finale du profil vendeur
       try {
@@ -4634,23 +4780,24 @@
         vendorPhone: currentSeller.phone || "",
         hub: currentSeller.hub || currentSeller.location || "Dakar",
         image: image,
-        compatibleCar: vehicle
+        compatibleCar: vehicle,
+        createdAt: new Date().toISOString()
       };
 
-      // 1. Ajout direct et immédiat en mémoire locale
-      buyerProducts.unshift(newPiece);
+      // 1. Ajout direct et immédiat en mémoire locale (sans doublon)
+      buyerProducts = dedupeAndSortProducts([newPiece, ...buyerProducts]);
 
-      // 2. Persistance dans le cache local vendeur
+      // 2. Persistance dans le cache local vendeur (sans doublon)
       try {
         const custom = JSON.parse(localStorage.getItem('difonse_seller_custom_pieces') || '[]');
-        custom.unshift(newPiece);
-        localStorage.setItem('difonse_seller_custom_pieces', JSON.stringify(custom.slice(0, 30)));
+        const nextCustom = dedupeAndSortProducts([newPiece, ...custom]);
+        localStorage.setItem('difonse_seller_custom_pieces', JSON.stringify(nextCustom.slice(0, 30)));
       } catch (err) {}
 
-      // 3. Insertion Supabase en direct si client initialisé
+      // 3. Upsert Supabase en direct avec le MÊME id unique (zéro doublon)
       if (supabaseClient) {
         try {
-          await supabaseClient.from('products').insert([{
+          await supabaseClient.from('products').upsert([{
             id: newPiece.id,
             name: newPiece.name,
             oem: newPiece.oem,
@@ -4668,12 +4815,13 @@
             hub: newPiece.hub,
             stock: newPiece.stock,
             image: newPiece.image,
-            compatible_car: newPiece.compatibleCar
-          }]);
+            compatible_car: newPiece.compatibleCar,
+            created_at: newPiece.createdAt
+          }], { onConflict: 'id' });
         } catch (e) {}
       }
 
-      // 4. Synchronisation avec l'API Backend
+      // 4. Synchronisation avec l'API Backend (le serveur conserve newPiece.id)
       try {
         const res = await fetch(`${API_BASE}/products`, {
           method: "POST",
@@ -4683,8 +4831,7 @@
         if (res.ok) {
           const data = await res.json();
           if (data.product) {
-            const idx = buyerProducts.findIndex(p => p.id === newPiece.id);
-            if (idx >= 0) buyerProducts[idx] = data.product;
+            buyerProducts = dedupeAndSortProducts([data.product, ...buyerProducts.filter(p => p.id !== newPiece.id)]);
           }
         }
       } catch (err) {}
@@ -5191,7 +5338,14 @@
         solvencyScore: currentBuyer.solvencyScore || 98
       });
 
+      const cmdId = "CMD-" + Math.floor(1000 + Math.random() * 9000);
+      const pkCode = "PK-" + Math.floor(100 + Math.random() * 900);
+      const ordCreatedAt = new Date().toISOString();
+
       const orderData = {
+        id: cmdId,
+        pickupCode: pkCode,
+        createdAt: ordCreatedAt,
         productId: activeCheckoutItem.id,
         partName: activeCheckoutItem.name,
         clientFirstName: fn,
@@ -5215,12 +5369,10 @@
         provider: selectedPay + " Sénégal"
       };
 
-      // Insertion directe Supabase
+      // Upsert direct Supabase avec le MÊME id unique (zéro doublon avec le backend)
       if (supabaseClient) {
         try {
-          const cmdId = "CMD-" + Math.floor(1000 + Math.random() * 9000);
-          const pkCode = "PK-" + Math.floor(100 + Math.random() * 900);
-          await supabaseClient.from('orders').insert([{
+          await supabaseClient.from('orders').upsert([{
             id: cmdId,
             product_id: orderData.productId,
             part_name: orderData.partName,
@@ -5248,8 +5400,9 @@
             step_label: "Payé par Difonsé · Tiak-Tiak en route vers le vendeur",
             vendor_payment_status: "PAID_DIRECT",
             action_required: `Vendeur : Remettre la pièce payée au coursier contre le code ${pkCode}`,
-            timeline: `Acheteur débité via ${orderData.provider}. Retainer Difonsé prélevé (${orderData.platformRetainer} FCFA). Vendeur payé directement (${orderData.vendorBankPrice} FCFA). Livraison : ${addr}`
-          }]);
+            timeline: `Acheteur débité via ${orderData.provider}. Retainer Difonsé prélevé (${orderData.platformRetainer} FCFA). Vendeur payé directement (${orderData.vendorBankPrice} FCFA). Livraison : ${addr}`,
+            created_at: ordCreatedAt
+          }], { onConflict: 'id' });
         } catch (e) {}
       }
 
