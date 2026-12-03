@@ -310,8 +310,7 @@
     </div>
 
     <!-- ============================================================== -->
-    <!-- ÉCRAN 1-B : PAGE D'IDENTIFICATION OFFICIELLE VENDEUR           -->
-    <!-- Thème Dark Cockpit / Automotive Racing                         -->
+    <!-- ÉCRAN 1-B : PAGE DE CONNEXION VENDEUR (COMPTE EXISTANT)        -->
     <!-- ============================================================== -->
     <div id="screen-login-seller" class="hidden flex-1 p-5 flex flex-col justify-between bg-[#080b12] text-white">
       <div class="space-y-4 pt-1">
@@ -333,22 +332,139 @@
           </div>
         </div>
 
-        <!-- Titre & Description -->
-        <div class="space-y-1">
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141b2b] border border-[#232f48] text-[10px] font-bold text-red-400">
-            <span class="material-symbols-outlined text-[13px]">verified_user</span>
-            <span>Identification obligatoire commerçant</span>
+        <!-- Titre & Description Connexion -->
+        <div class="space-y-1.5 pt-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141b2b] border border-[#232f48] text-[10px] font-bold text-emerald-400">
+            <span class="material-symbols-outlined text-[13px]">login</span>
+            <span>Accès Compte Vendeur Existant</span>
           </div>
-          <h2 class="text-xl font-black text-white tracking-tight">Identification du Vendeur</h2>
+          <h2 class="text-xl font-black text-white tracking-tight">Connexion Vendeur</h2>
           <p class="text-xs text-slate-400 leading-snug">
-            Renseignez votre identité et votre boutique pour percevoir vos virements directs <strong class="text-slate-200">Wave &amp; Orange Money</strong> et gérer vos stocks.
+            Vous avez déjà un compte vendeur ? Saisissez votre <strong class="text-slate-200">numéro de téléphone</strong> ou votre <strong class="text-slate-200">code vendeur (VND-...)</strong> pour retrouver votre boutique, vos pièces et vos ventes.
           </p>
         </div>
 
-        <!-- FORMULAIRE VENDEUR AVEC LES 5 CHAMPS EXACTS -->
-        <form onsubmit="handleSellerLogin(event)" class="space-y-3.5 bg-[#0d121f]/90 p-4.5 rounded-3xl border border-[#20293e] shadow-[0_10px_35px_rgba(0,0,0,0.5)]">
+        <!-- FORMULAIRE DE CONNEXION COMPTE EXISTANT -->
+        <form onsubmit="handleSellerExistingLogin(event)" class="space-y-4 bg-[#0d121f]/90 p-5 rounded-3xl border border-[#20293e] shadow-[0_10px_35px_rgba(0,0,0,0.5)]">
           
-          <!-- 1 & 2 : NOM & PRÉNOM (CHAMPS VIDES AVEC EXEMPLES EN FILIGRANE) -->
+          <div>
+            <label for="seller-signin-identifier" class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+              <span class="flex items-center gap-1">
+                <span class="material-symbols-outlined text-[13px] text-emerald-400">phone_iphone</span>
+                <span>Téléphone (Wave / OM) ou Code Vendeur :</span>
+              </span>
+              <span class="text-[9px] text-orange-400 font-bold">Ex: VND-4512</span>
+            </label>
+            <div class="relative">
+              <span class="material-symbols-outlined text-[17px] text-slate-500 absolute left-3 top-2.5 select-none">person_search</span>
+              <input type="text" id="seller-signin-identifier" required value="" placeholder="Ex: 77 890 45 12 ou VND-4512" autocomplete="tel" class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#080b12] border border-[#20283c] text-xs font-black text-white outline-none focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] transition-all placeholder:text-slate-500 font-mono" />
+            </div>
+          </div>
+
+          <!-- Feedback / Erreur dynamique si compte introuvable -->
+          <div id="seller-signin-feedback" class="hidden p-3 rounded-2xl bg-red-950/50 border border-red-500/40 text-xs space-y-2">
+            <div class="flex items-start gap-2 text-red-300">
+              <span class="material-symbols-outlined text-[16px] text-red-400 shrink-0 mt-0.5">error</span>
+              <p id="seller-signin-feedback-text" class="leading-snug font-semibold">Aucun compte vendeur trouvé.</p>
+            </div>
+            <button type="button" onclick="openSellerRegisterScreen(true)" class="w-full py-2 px-3 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-300 font-black text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-[15px]">person_add</span>
+              <span>S'inscrire en tant que Vendeur avec ce numéro</span>
+            </button>
+          </div>
+
+          <!-- Sélecteur multi-comptes si plusieurs boutiques partagent le même numéro -->
+          <div id="seller-signin-multi-picker" class="hidden space-y-2 p-3 rounded-2xl bg-[#080b12] border border-orange-500/40">
+            <div class="text-[10px] font-black uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[14px]">storefront</span>
+              <span>Plusieurs boutiques trouvées — choisissez la vôtre :</span>
+            </div>
+            <div id="seller-signin-multi-list" class="space-y-1.5"></div>
+          </div>
+
+          <!-- BOUTON SE CONNECTER -->
+          <button type="submit" id="btn-seller-signin-submit" class="w-full py-3.5 bg-gradient-to-r from-red-600 via-rose-600 to-[#ff4500] hover:from-red-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-[0_4px_25px_rgba(225,29,72,0.4)] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">login</span>
+            <span>Se connecter à mon Espace Vendeur</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </button>
+        </form>
+
+        <!-- SÉPARATEUR + BLOC INSCRIPTION POUR LES NOUVEAUX VENDEURS -->
+        <div class="space-y-3 pt-1">
+          <div class="flex items-center gap-3">
+            <div class="h-px flex-1 bg-[#1b2336]"></div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Nouveau sur Difonsé ?</span>
+            <div class="h-px flex-1 bg-[#1b2336]"></div>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-[#0d121f]/80 border border-orange-500/30 space-y-2.5 text-center">
+            <p class="text-xs text-slate-300 font-semibold">
+              Vous n'avez pas encore de compte vendeur ?
+            </p>
+            <button type="button" onclick="openSellerRegisterScreen()" class="w-full py-3 px-4 rounded-2xl bg-[#161e31] hover:bg-[#1e2942] border border-orange-500/50 text-orange-400 hover:text-orange-300 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">person_add</span>
+              <span>S'inscrire en tant que Vendeur</span>
+            </button>
+          </div>
+
+          <!-- Connexion Démo Rapide 1-Clic -->
+          <div class="text-center pt-0.5">
+            <button type="button" onclick="demoLogin('seller')" class="text-[11px] font-bold text-slate-400 hover:text-orange-400 hover:underline flex items-center justify-center gap-1 mx-auto cursor-pointer transition-colors">
+              <span class="material-symbols-outlined text-[14px] text-orange-400">bolt</span>
+              <span>Connexion rapide compte démo (Modou Ndiaye · VND-4512)</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Sécurité & Garantie -->
+      <div class="pt-4 pb-2 text-center text-[10px] text-slate-500 flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined text-[13px] text-emerald-400">shield</span>
+        <span>Paiements directs Wave &amp; OM · Garantie conformité pièces 2 jours</span>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- ÉCRAN 1-C : PAGE D'INSCRIPTION NOUVEAU VENDEUR                 -->
+    <!-- ============================================================== -->
+    <div id="screen-register-seller" class="hidden flex-1 p-5 flex flex-col justify-between bg-[#080b12] text-white">
+      <div class="space-y-4 pt-1">
+        
+        <!-- En-tête avec bouton retour vers Connexion & Badges -->
+        <div class="flex items-center justify-between border-b border-[#1b2336] pb-3">
+          <button onclick="showScreen('login-seller')" class="flex items-center gap-1.5 text-slate-400 hover:text-white text-xs font-bold transition-colors cursor-pointer py-1 px-2.5 rounded-xl bg-[#101522] border border-[#20283c]">
+            <span class="material-symbols-outlined text-[17px]">arrow_back</span>
+            <span>Connexion</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <div class="bg-white rounded-lg p-1 shadow-sm">
+              <img src="assets/logo-icon.png" alt="Difonsé" class="w-5 h-5 object-contain">
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-[0_0_12px_rgba(255,69,0,0.2)]">
+              <span class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse"></span>
+              <span>Inscription Vendeur</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Titre & Description Inscription -->
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141b2b] border border-[#232f48] text-[10px] font-bold text-orange-400">
+            <span class="material-symbols-outlined text-[13px]">person_add</span>
+            <span>Création de votre boutique officielle</span>
+          </div>
+          <h2 class="text-xl font-black text-white tracking-tight">S'inscrire en tant que Vendeur</h2>
+          <p class="text-xs text-slate-400 leading-snug">
+            Renseignez votre identité et votre boutique pour recevoir votre <strong class="text-slate-200">code vendeur unique (VND-...)</strong>, publier vos pièces et percevoir vos virements <strong class="text-slate-200">Wave &amp; Orange Money</strong>.
+          </p>
+        </div>
+
+        <!-- FORMULAIRE D'INSCRIPTION VENDEUR AVEC LES 5 CHAMPS EXACTS -->
+        <form onsubmit="handleSellerRegister(event)" class="space-y-3.5 bg-[#0d121f]/90 p-4.5 rounded-3xl border border-[#20293e] shadow-[0_10px_35px_rgba(0,0,0,0.5)]">
+          
+          <!-- 1 & 2 : NOM & PRÉNOM -->
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -415,21 +531,21 @@
             </div>
           </div>
 
-          <!-- BOUTON VALIDER & ENTRER -->
+          <!-- BOUTON CRÉER MON COMPTE VENDEUR -->
           <div class="pt-2">
-            <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-red-600 via-rose-600 to-[#ff4500] hover:from-red-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-[0_4px_25px_rgba(225,29,72,0.4)] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
+            <button type="submit" id="btn-seller-register-submit" class="w-full py-3.5 bg-gradient-to-r from-red-600 via-rose-600 to-[#ff4500] hover:from-red-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-[0_4px_25px_rgba(225,29,72,0.4)] transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
               <span class="material-symbols-outlined text-[18px]">storefront</span>
-              <span>Valider &amp; Entrer dans mon Espace Vendeur</span>
+              <span>Créer mon compte &amp; Ouvrir ma Boutique</span>
               <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
             </button>
           </div>
         </form>
 
-        <!-- Remplissage Démo 1-Clic -->
-        <div class="text-center pt-0.5">
-          <button type="button" onclick="demoLogin('seller')" class="text-xs font-bold text-orange-400 hover:text-orange-300 hover:underline flex items-center justify-center gap-1 mx-auto cursor-pointer">
-            <span class="material-symbols-outlined text-[14px]">bolt</span>
-            <span>Remplir automatiquement le profil démo (Modou Ndiaye · Pikine)</span>
+        <!-- Lien retour vers la page de Connexion -->
+        <div class="text-center pt-1">
+          <span class="text-xs text-slate-400">Vous avez déjà un compte vendeur ? </span>
+          <button type="button" onclick="showScreen('login-seller')" class="text-xs font-black text-orange-400 hover:text-orange-300 hover:underline cursor-pointer">
+            Se connecter
           </button>
         </div>
 
@@ -2084,7 +2200,7 @@
             connected_at: new Date().toISOString()
           }]);
 
-          await supabaseClient.from('profiles').upsert([{
+          const profilePayload = {
             phone: data.phone,
             first_name: data.firstName || '',
             last_name: data.lastName || '',
@@ -2096,7 +2212,12 @@
             solvency_score: data.solvencyScore || 98,
             solvency_status: data.role === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié',
             last_login: new Date().toISOString()
-          }], { onConflict: 'phone' });
+          };
+          if (data.vendorCode) profilePayload.vendor_code = data.vendorCode;
+          if (data.availableBalance != null) profilePayload.available_balance = Number(data.availableBalance);
+          if (data.totalSales != null) profilePayload.total_sales = Number(data.totalSales);
+
+          await supabaseClient.from('profiles').upsert([profilePayload], { onConflict: 'phone' });
           console.log("✅ Connexion & Profil tracés dans Supabase avec succès");
         } catch (err) {
           console.warn("Supabase direct tracking error:", err);
@@ -2192,17 +2313,11 @@
         if (savedSeller) {
           const parsed = JSON.parse(savedSeller);
           Object.assign(currentSeller, parsed);
-          // Pré-remplir les inputs de l'écran login vendeur
-          const fn = document.getElementById("login-seller-firstname");
-          const ln = document.getElementById("login-seller-lastname");
-          const shop = document.getElementById("login-seller-shop");
-          const ph = document.getElementById("login-seller-phone");
-          const loc = document.getElementById("login-seller-location");
-          if (fn && parsed.firstName) fn.value = parsed.firstName;
-          if (ln && parsed.lastName) ln.value = parsed.lastName;
-          if (shop && parsed.shopName) shop.value = parsed.shopName;
-          if (ph && parsed.phone) ph.value = parsed.phone.replace("+221", "").trim();
-          if (loc && (parsed.location || parsed.hub)) loc.value = parsed.location || parsed.hub;
+          // Pré-remplir l'identifiant sur la page de connexion si connu
+          const signinId = document.getElementById("seller-signin-identifier");
+          if (signinId && (parsed.phone || parsed.vendorCode)) {
+            signinId.value = parsed.phone ? parsed.phone.replace("+221", "").trim() : parsed.vendorCode;
+          }
         }
       } catch (e) {}
 
@@ -2237,6 +2352,30 @@
       }
     }
 
+    function openSellerRegisterScreen(prefillFromLogin = false) {
+      const lnInput = document.getElementById("login-seller-lastname");
+      const fnInput = document.getElementById("login-seller-firstname");
+      const phInput = document.getElementById("login-seller-phone");
+      const shopInput = document.getElementById("login-seller-shop");
+      const locInput = document.getElementById("login-seller-location");
+
+      if (lnInput) lnInput.value = "";
+      if (fnInput) fnInput.value = "";
+      if (shopInput) shopInput.value = "";
+      if (locInput) locInput.value = "";
+      if (phInput) {
+        phInput.value = "";
+        if (prefillFromLogin) {
+          const signinVal = (document.getElementById("seller-signin-identifier")?.value || "").trim();
+          const digits = signinVal.replace(/[^0-9]/g, "");
+          if (digits.length >= 7 && !signinVal.toUpperCase().startsWith("VND")) {
+            phInput.value = signinVal.replace(/^\+?221\s*/, "").trim();
+          }
+        }
+      }
+      showScreen('register-seller');
+    }
+
     function setSellerLocationQuick(loc) {
       const input = document.getElementById("login-seller-location");
       if (input) {
@@ -2250,6 +2389,7 @@
         'screen-portal-choice',
         'screen-login-buyer',
         'screen-login-seller',
+        'screen-register-seller',
         'screen-buyer',
         'screen-seller',
         'screen-product-detail'
@@ -2276,6 +2416,13 @@
         if (el) el.classList.remove('hidden');
       } else if (screenId === 'login-seller') {
         const el = document.getElementById('screen-login-seller');
+        if (el) el.classList.remove('hidden');
+        const fb = document.getElementById("seller-signin-feedback");
+        const mp = document.getElementById("seller-signin-multi-picker");
+        if (fb) fb.classList.add("hidden");
+        if (mp) mp.classList.add("hidden");
+      } else if (screenId === 'register-seller') {
+        const el = document.getElementById('screen-register-seller');
         if (el) el.classList.remove('hidden');
       } else if (screenId === 'buyer') {
         const el = document.getElementById('screen-buyer');
@@ -2368,14 +2515,312 @@
       showScreen('buyer');
     }
 
-    // Gestion de l'identification officielle du Vendeur (5 champs requis)
-    async function handleSellerLogin(e) {
+    // Registre local des comptes vendeurs (secours hors-ligne + reconnexion rapide)
+    function getLocalSellerAccounts() {
+      try {
+        const raw = localStorage.getItem("difonse_seller_accounts");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function saveLocalSellerAccount(acc) {
+      if (!acc) return;
+      try {
+        const list = getLocalSellerAccounts();
+        const idx = list.findIndex(u =>
+          (acc.id && u.id === acc.id) ||
+          (acc.vendorCode && u.vendorCode && u.vendorCode.toUpperCase() === acc.vendorCode.toUpperCase())
+        );
+        if (idx >= 0) {
+          list[idx] = { ...list[idx], ...acc };
+        } else {
+          list.unshift(acc);
+        }
+        localStorage.setItem("difonse_seller_accounts", JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    // Finalisation partagée de la session Vendeur (Connexion ou Inscription)
+    async function completeSellerSession(sellerData, options = {}) {
+      const mode = options.mode || "login";
+      const fn = (sellerData.firstName || sellerData.first_name || "").trim();
+      const ln = (sellerData.lastName || sellerData.last_name || "").trim();
+      const fullName = `${fn} ${ln}`.trim() || sellerData.name || sellerData.shopName || "Vendeur Difonsé";
+      let ph = (sellerData.phone || "").trim();
+      if (ph && !ph.startsWith("+221")) ph = `+221 ${ph}`;
+      const shop = (sellerData.shopName || sellerData.organization || fullName).trim();
+      const loc = (sellerData.location || sellerData.hub || "Dakar").trim();
+      const cleanDigits = ph.replace(/[^0-9]/g, "");
+
+      const vendorId = sellerData.id || `usr_seller_${cleanDigits || Date.now()}`;
+      const vendorCode = sellerData.vendorCode || sellerData.vendor_code || `VND-${cleanDigits ? cleanDigits.slice(-6) : Math.floor(100000 + Math.random() * 900000)}`;
+
+      currentSeller.isIdentified = true;
+      currentSeller.id = vendorId;
+      currentSeller.vendorCode = vendorCode;
+      currentSeller.lastName = ln;
+      currentSeller.firstName = fn;
+      currentSeller.fullName = fullName;
+      currentSeller.phone = ph;
+      currentSeller.shopName = shop;
+      currentSeller.location = loc;
+      currentSeller.hub = loc;
+      currentSeller.availableBalance = Number(sellerData.availableBalance != null ? sellerData.availableBalance : (sellerData.available_balance != null ? sellerData.available_balance : 0)) || 0;
+      currentSeller.escrowBalance = Number(sellerData.escrowBalance != null ? sellerData.escrowBalance : 0) || 0;
+      currentSeller.totalSales = Number(sellerData.totalSales != null ? sellerData.totalSales : (sellerData.total_sales != null ? sellerData.total_sales : 0)) || 0;
+
+      syncSellerHeader();
+      updateSellerBalanceDisplay();
+
+      // Synchronisation API Backend
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: mode,
+            role: "seller",
+            id: vendorId,
+            vendorCode: vendorCode,
+            firstName: fn,
+            lastName: ln,
+            shopName: shop,
+            phone: ph,
+            location: loc,
+            hub: loc
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user) {
+            currentSeller.id = data.user.id || currentSeller.id;
+            currentSeller.vendorCode = data.user.vendorCode || currentSeller.vendorCode;
+            if (mode !== "register") {
+              if (data.user.availableBalance != null) currentSeller.availableBalance = Math.max(currentSeller.availableBalance, Number(data.user.availableBalance));
+              if (data.user.totalSales != null) currentSeller.totalSales = Math.max(currentSeller.totalSales, Number(data.user.totalSales));
+              if (data.user.escrowBalance != null) currentSeller.escrowBalance = Math.max(currentSeller.escrowBalance, Number(data.user.escrowBalance));
+            }
+          }
+        }
+      } catch (err) {}
+
+      // Persistance finale sécurisée dans localStorage + registre local
+      const persistedSeller = {
+        isIdentified: true,
+        id: currentSeller.id,
+        vendorCode: currentSeller.vendorCode,
+        firstName: currentSeller.firstName,
+        lastName: currentSeller.lastName,
+        fullName: currentSeller.fullName,
+        phone: currentSeller.phone,
+        shopName: currentSeller.shopName,
+        location: currentSeller.location,
+        hub: currentSeller.hub,
+        availableBalance: currentSeller.availableBalance || 0,
+        escrowBalance: currentSeller.escrowBalance || 0,
+        totalSales: currentSeller.totalSales || 0
+      };
+      try {
+        localStorage.setItem("difonse_seller_profile", JSON.stringify(persistedSeller));
+        saveLocalSellerAccount(persistedSeller);
+      } catch (err) {}
+
+      // Traçabilité Supabase en temps réel
+      trackUserConnection({
+        firstName: currentSeller.firstName,
+        lastName: currentSeller.lastName,
+        phone: currentSeller.phone,
+        role: "seller",
+        organization: currentSeller.shopName,
+        hub: currentSeller.hub,
+        vendorCode: currentSeller.vendorCode,
+        availableBalance: currentSeller.availableBalance,
+        totalSales: currentSeller.totalSales,
+        solvencyScore: 100
+      });
+      logAction(
+        "seller",
+        currentSeller.shopName,
+        mode === "register" ? "SELLER_REGISTERED" : "LOGIN",
+        `${mode === "register" ? "Inscription" : "Connexion"} Vendeur : ${currentSeller.shopName} (${currentSeller.fullName}) - ${currentSeller.location} [${currentSeller.vendorCode}]`,
+        0,
+        "storefront"
+      );
+
+      syncSellerHeader();
+      updateSellerBalanceDisplay();
+      await loadSellerData();
+      showScreen('seller');
+    }
+
+    // Cache temporaire si plusieurs comptes partagent le même numéro
+    let lastSellerLoginMatches = [];
+
+    // PAGE 1 : CONNEXION VENDEUR EXISTANT (Téléphone ou Code Vendeur VND-...)
+    async function handleSellerExistingLogin(e) {
+      if (e) e.preventDefault();
+      const inputEl = document.getElementById("seller-signin-identifier");
+      const feedbackBox = document.getElementById("seller-signin-feedback");
+      const feedbackText = document.getElementById("seller-signin-feedback-text");
+      const multiBox = document.getElementById("seller-signin-multi-picker");
+      const multiList = document.getElementById("seller-signin-multi-list");
+      const submitBtn = document.getElementById("btn-seller-signin-submit");
+
+      const rawIdentifier = (inputEl ? inputEl.value : "").trim();
+      if (!rawIdentifier) {
+        alert("Veuillez saisir votre numéro de téléphone ou votre code vendeur (ex: VND-4512).");
+        return;
+      }
+
+      if (feedbackBox) feedbackBox.classList.add("hidden");
+      if (multiBox) multiBox.classList.add("hidden");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Vérification du compte...</span>`;
+      }
+
+      const normUpper = rawIdentifier.toUpperCase().replace(/\s+/g, "");
+      const inputDigits = rawIdentifier.replace(/[^0-9]/g, "");
+      const inputSuffix9 = inputDigits.length >= 9 ? inputDigits.slice(-9) : inputDigits;
+      const isCodeSearch = normUpper.startsWith("VND");
+
+      // Collecter tous les vendeurs depuis : Backend API + Supabase + LocalStorage
+      const candidatesMap = new Map();
+      const addCandidate = (src) => {
+        if (!src) return;
+        const role = (src.role || "seller").toLowerCase();
+        if (role !== "seller") return;
+        const fn = (src.firstName || src.first_name || (src.name ? String(src.name).split(" ")[0] : "")).trim();
+        const ln = (src.lastName || src.last_name || (src.name ? String(src.name).split(" ").slice(1).join(" ") : "")).trim();
+        const ph = (src.phone || "").trim();
+        const shop = (src.shopName || src.organization || `${fn} ${ln}`.trim()).trim();
+        const loc = (src.location || src.hub || "Dakar").trim();
+        const vCode = (src.vendorCode || src.vendor_code || "").trim();
+        const phDigits = ph.replace(/[^0-9]/g, "");
+        const dedupeKey = vCode ? `vc_${vCode.toUpperCase()}` : (src.id ? `id_${src.id}` : `ph_${phDigits.slice(-9)}_${shop.toLowerCase()}`);
+
+        const prev = candidatesMap.get(dedupeKey) || {};
+        candidatesMap.set(dedupeKey, {
+          id: src.id || prev.id || `usr_seller_${phDigits || Date.now()}`,
+          vendorCode: vCode || prev.vendorCode || (phDigits ? `VND-${phDigits.slice(-6)}` : ""),
+          firstName: fn || prev.firstName || "",
+          lastName: ln || prev.lastName || "",
+          name: `${fn || prev.firstName || ""} ${ln || prev.lastName || ""}`.trim() || prev.name || shop,
+          phone: ph || prev.phone || "",
+          shopName: shop || prev.shopName || "",
+          location: loc || prev.location || "Dakar",
+          hub: loc || prev.hub || "Dakar",
+          availableBalance: Math.max(Number(prev.availableBalance || 0), Number(src.availableBalance != null ? src.availableBalance : (src.available_balance || 0))),
+          escrowBalance: Math.max(Number(prev.escrowBalance || 0), Number(src.escrowBalance || 0)),
+          totalSales: Math.max(Number(prev.totalSales || 0), Number(src.totalSales != null ? src.totalSales : (src.total_sales || 0)))
+        });
+      };
+
+      // 1. Backend API /api/users
+      try {
+        const res = await fetch(`${API_BASE}/users`);
+        if (res.ok) {
+          const bUsers = await res.json();
+          if (Array.isArray(bUsers)) bUsers.forEach(addCandidate);
+        }
+      } catch (err) {}
+
+      // 2. Supabase profiles (role = seller)
+      if (supabaseClient) {
+        try {
+          const { data: supaSellers } = await supabaseClient
+            .from('profiles')
+            .select('*')
+            .eq('role', 'seller');
+          if (Array.isArray(supaSellers)) supaSellers.forEach(addCandidate);
+        } catch (err) {}
+      }
+
+      // 3. LocalStorage fallback (comptes créés sur cet appareil)
+      getLocalSellerAccounts().forEach(addCandidate);
+
+      // 4. Compte démo Modou Ndiaye toujours joignable même hors-ligne
+      addCandidate({
+        id: "usr_seller_1",
+        vendorCode: "VND-4512",
+        role: "seller",
+        firstName: "Modou",
+        lastName: "Ndiaye",
+        phone: "+221 77 890 45 12",
+        shopName: "Boutique Modou Pièces Auto",
+        location: "Pikine - Marché Tilène",
+        hub: "Pikine",
+        availableBalance: 570000,
+        totalSales: 2390000
+      });
+
+      // Filtrer les correspondances
+      const matches = Array.from(candidatesMap.values()).filter(u => {
+        const uCode = (u.vendorCode || "").toUpperCase().replace(/\s+/g, "");
+        const uDigits = (u.phone || "").replace(/[^0-9]/g, "");
+        const uSuffix9 = uDigits.length >= 9 ? uDigits.slice(-9) : uDigits;
+
+        if (isCodeSearch) {
+          return uCode && uCode === normUpper;
+        }
+        if (uCode && uCode === normUpper) return true;
+        if (inputSuffix9 && inputSuffix9.length >= 7 && uSuffix9 && uSuffix9 === inputSuffix9) return true;
+        return false;
+      });
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">login</span><span>Se connecter à mon Espace Vendeur</span><span class="material-symbols-outlined text-[16px]">arrow_forward</span>`;
+      }
+
+      if (matches.length === 0) {
+        if (feedbackText) {
+          feedbackText.innerText = `Aucun compte vendeur trouvé pour « ${rawIdentifier} ». Si vous n'avez pas encore de compte, inscrivez-vous directement en tant que vendeur ci-dessous.`;
+        }
+        if (feedbackBox) feedbackBox.classList.remove("hidden");
+        return;
+      }
+
+      if (matches.length === 1) {
+        await completeSellerSession(matches[0], { mode: "login" });
+        return;
+      }
+
+      // Plusieurs boutiques trouvées pour ce numéro -> afficher le sélecteur
+      lastSellerLoginMatches = matches;
+      if (multiList) {
+        multiList.innerHTML = matches.map((m, idx) => `
+          <button type="button" onclick="selectMatchedSellerAccount(${idx})" class="w-full p-2.5 rounded-xl bg-[#121829] hover:bg-[#1a2238] border border-[#24304a] hover:border-orange-500/60 text-left flex items-center justify-between gap-2 transition-all cursor-pointer">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-white truncate">${m.shopName || m.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${m.name} · ${m.location || 'Dakar'}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg bg-orange-950 text-orange-400 border border-orange-500/40 font-mono text-[10px] font-black shrink-0">${m.vendorCode || 'VND'}</span>
+          </button>
+        `).join("");
+      }
+      if (multiBox) multiBox.classList.remove("hidden");
+    }
+
+    async function selectMatchedSellerAccount(idx) {
+      const chosen = lastSellerLoginMatches[idx];
+      if (!chosen) return;
+      await completeSellerSession(chosen, { mode: "login" });
+    }
+
+    // PAGE 2 : INSCRIPTION NOUVEAU VENDEUR (5 champs requis -> nouveau compte vierge avec code unique)
+    async function handleSellerRegister(e) {
       if (e) e.preventDefault();
       const lnInput = document.getElementById("login-seller-lastname");
       const fnInput = document.getElementById("login-seller-firstname");
       const phInput = document.getElementById("login-seller-phone");
       const shopInput = document.getElementById("login-seller-shop");
       const locInput = document.getElementById("login-seller-location");
+      const submitBtn = document.getElementById("btn-seller-register-submit");
 
       const ln = (lnInput ? lnInput.value : "").trim();
       const fn = (fnInput ? fnInput.value : "").trim();
@@ -2403,137 +2848,44 @@
         return;
       }
 
-      const cleanDigits = ph.replace(/[^0-9]/g, '');
-      const isDemoModou = (cleanDigits.endsWith("778904512") && fn.trim().toLowerCase() === "modou" && ln.trim().toLowerCase() === "ndiaye");
-
-      // Préserver les données existantes (code vendeur, solde et ventes)
-      let preservedVCode = (currentSeller && currentSeller.vendorCode) ? currentSeller.vendorCode : null;
-      let preservedBal = (currentSeller && currentSeller.availableBalance != null) ? Number(currentSeller.availableBalance) : 0;
-      let preservedSales = (currentSeller && currentSeller.totalSales != null) ? Number(currentSeller.totalSales) : 0;
-      let preservedEscrow = (currentSeller && currentSeller.escrowBalance != null) ? Number(currentSeller.escrowBalance) : 0;
-
-      // Chercher si le vendeur existe déjà dans localStorage
-      try {
-        const saved = localStorage.getItem("difonse_seller_profile");
-        if (saved) {
-          const sp = JSON.parse(saved);
-          const spPh = (sp.phone || "").replace(/[^0-9]/g, "");
-          if (spPh && cleanDigits && (spPh.slice(-9) === cleanDigits.slice(-9))) {
-            if (sp.vendorCode) preservedVCode = sp.vendorCode;
-            if (sp.availableBalance != null) preservedBal = Math.max(preservedBal, Number(sp.availableBalance));
-            if (sp.totalSales != null) preservedSales = Math.max(preservedSales, Number(sp.totalSales));
-            if (sp.escrowBalance != null) preservedEscrow = Math.max(preservedEscrow, Number(sp.escrowBalance));
-          }
-        }
-      } catch (e) {}
-
-      const vendorId = isDemoModou ? "usr_seller_1" : (currentSeller.id || (cleanDigits ? `usr_seller_${cleanDigits}` : `usr_seller_${Date.now()}`));
-      const vendorCode = isDemoModou ? "VND-4512" : (preservedVCode || (cleanDigits ? `VND-${cleanDigits.slice(-6)}` : `VND-${Math.floor(100000 + Math.random() * 900000)}`));
-
-      currentSeller.isIdentified = true;
-      currentSeller.id = vendorId;
-      currentSeller.vendorCode = vendorCode;
-      currentSeller.lastName = ln;
-      currentSeller.firstName = fn;
-      currentSeller.fullName = `${fn} ${ln}`;
-      currentSeller.phone = ph;
-      currentSeller.shopName = shop;
-      currentSeller.location = loc;
-      currentSeller.hub = loc;
-      currentSeller.availableBalance = isDemoModou ? 570000 : preservedBal;
-      currentSeller.escrowBalance = isDemoModou ? 0 : preservedEscrow;
-      currentSeller.totalSales = isDemoModou ? 2390000 : preservedSales;
-
-      syncSellerHeader();
-      updateSellerBalanceDisplay();
-
-      // Synchronisation API Backend
-      try {
-        const res = await fetch(`${API_BASE}/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            role: "seller",
-            id: vendorId,
-            vendorCode: vendorCode,
-            firstName: fn,
-            lastName: ln,
-            shopName: shop,
-            phone: ph,
-            location: loc,
-            hub: loc
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            currentSeller.id = data.user.id || currentSeller.id;
-            currentSeller.vendorCode = data.user.vendorCode || currentSeller.vendorCode;
-            if (data.user.availableBalance != null) currentSeller.availableBalance = Math.max(currentSeller.availableBalance, Number(data.user.availableBalance));
-            if (data.user.totalSales != null) currentSeller.totalSales = Math.max(currentSeller.totalSales, Number(data.user.totalSales));
-            if (data.user.escrowBalance != null) currentSeller.escrowBalance = Math.max(currentSeller.escrowBalance, Number(data.user.escrowBalance));
-          }
-        }
-      } catch (err) {}
-
-      // Vérification Supabase en direct
-      if (supabaseClient) {
-        try {
-          const { data: supaProfiles } = await supabaseClient
-            .from('profiles')
-            .select('*')
-            .eq('role', 'seller');
-          if (supaProfiles && supaProfiles.length > 0) {
-            const foundSupa = supaProfiles.find(sp => {
-              const spClean = (sp.phone || '').replace(/[^0-9]/g, '');
-              return (spClean && cleanDigits && spClean.slice(-9) === cleanDigits.slice(-9)) || (currentSeller.vendorCode && sp.vendor_code === currentSeller.vendorCode);
-            });
-            if (foundSupa) {
-              if (foundSupa.vendor_code) currentSeller.vendorCode = foundSupa.vendor_code;
-              if (foundSupa.available_balance != null) currentSeller.availableBalance = Math.max(currentSeller.availableBalance, Number(foundSupa.available_balance));
-              if (foundSupa.total_sales != null) currentSeller.totalSales = Math.max(currentSeller.totalSales, Number(foundSupa.total_sales));
-            }
-          }
-        } catch (err) {}
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Création de votre boutique...</span>`;
       }
 
-      // Persistance finale sécurisée dans localStorage
-      try {
-        localStorage.setItem("difonse_seller_profile", JSON.stringify({
-          isIdentified: true,
-          id: currentSeller.id,
-          vendorCode: currentSeller.vendorCode,
-          firstName: fn,
-          lastName: ln,
-          fullName: `${fn} ${ln}`,
-          phone: ph,
-          shopName: shop,
-          location: loc,
-          hub: loc,
-          availableBalance: currentSeller.availableBalance || 0,
-          escrowBalance: currentSeller.escrowBalance || 0,
-          totalSales: currentSeller.totalSales || 0
-        }));
-      } catch (err) {}
+      const cleanDigits = ph.replace(/[^0-9]/g, '');
+      const uniqueTs = Date.now();
+      const randCode = String(Math.floor(100000 + Math.random() * 900000));
+      const newVendorId = `usr_seller_${cleanDigits || 'new'}_${String(uniqueTs).slice(-4)}`;
+      const newVendorCode = `VND-${randCode}`;
 
-      // Traçabilité Supabase en temps réel
-      trackUserConnection({
+      const newSellerObj = {
+        id: newVendorId,
+        vendorCode: newVendorCode,
         firstName: fn,
         lastName: ln,
+        name: `${fn} ${ln}`,
         phone: ph,
-        role: "seller",
-        organization: shop,
+        shopName: shop,
+        location: loc,
         hub: loc,
-        vendorCode: currentSeller.vendorCode,
-        solvencyScore: 100
-      });
-      logAction("seller", shop, "LOGIN", `Connexion Vendeur : ${shop} (${fn} ${ln}) - ${loc} [${currentSeller.vendorCode}]`, 0, "storefront");
+        availableBalance: 0,
+        escrowBalance: 0,
+        totalSales: 0
+      };
 
-      syncSellerHeader();
-      updateSellerBalanceDisplay();
-      await loadSellerData();
-      showScreen('seller');
+      await completeSellerSession(newSellerObj, { mode: "register" });
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">storefront</span><span>Créer mon compte &amp; Ouvrir ma Boutique</span><span class="material-symbols-outlined text-[16px]">arrow_forward</span>`;
+      }
+
+      alert(`✅ Bienvenue ${fn} ${ln} !\n\nVotre boutique « ${shop} » est créée.\nVotre Code Vendeur unique est : ${currentSeller.vendorCode}\n\nConservez ce code ou votre numéro (${ph}) pour vous reconnecter à tout moment.`);
     }
+
+    // Alias rétrocompatible
+    const handleSellerLogin = handleSellerRegister;
 
     // Remplissage rapide démo
     function demoLogin(role) {
@@ -2548,17 +2900,9 @@
         if (grg) grg.value = "Garage Castors Dakar";
         handleBuyerLogin();
       } else {
-        const ln = document.getElementById("login-seller-lastname");
-        const fn = document.getElementById("login-seller-firstname");
-        const ph = document.getElementById("login-seller-phone");
-        const shop = document.getElementById("login-seller-shop");
-        const loc = document.getElementById("login-seller-location");
-        if (ln) ln.value = "Ndiaye";
-        if (fn) fn.value = "Modou";
-        if (ph) ph.value = "77 890 45 12";
-        if (shop) shop.value = "Boutique Modou Pièces Auto";
-        if (loc) loc.value = "Pikine - Marché Tilène";
-        handleSellerLogin();
+        const signinInput = document.getElementById("seller-signin-identifier");
+        if (signinInput) signinInput.value = "77 890 45 12";
+        handleSellerExistingLogin();
       }
     }
 

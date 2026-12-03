@@ -964,19 +964,25 @@ while ($listener.IsListening) {
                     if ($null -eq $users) { $users = @() }
 
                     $cleanPh = if ($bodyObj.phone) { ($bodyObj.phone -replace '[^0-9]', '') } else { '' }
+                    $isRegisterMode = ($bodyObj.mode -eq 'register')
                     $matched = $null
-                    if ($bodyObj.id) {
-                        $matched = $users | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
-                    }
-                    if (-not $matched -and $cleanPh) {
-                        $phSuffix = $cleanPh.Substring([Math]::Max(0, $cleanPh.Length - 9))
-                        $matched = $users | Where-Object { 
-                            $uClean = ($_.phone -replace '[^0-9]', '')
-                            $uClean.EndsWith($phSuffix) -and $_.role -eq $bodyObj.role
-                        } | Select-Object -First 1
+                    if (-not $isRegisterMode) {
+                        if ($bodyObj.id) {
+                            $matched = $users | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
+                        }
+                        if (-not $matched -and $bodyObj.vendorCode) {
+                            $matched = $users | Where-Object { $_.vendorCode -eq $bodyObj.vendorCode -and $_.role -eq $bodyObj.role } | Select-Object -First 1
+                        }
+                        if (-not $matched -and $cleanPh) {
+                            $phSuffix = $cleanPh.Substring([Math]::Max(0, $cleanPh.Length - 9))
+                            $matched = $users | Where-Object { 
+                                $uClean = ($_.phone -replace '[^0-9]', '')
+                                $uClean.EndsWith($phSuffix) -and $_.role -eq $bodyObj.role
+                            } | Select-Object -First 1
+                        }
                     }
 
-                    $isDemoModou = ($bodyObj.role -eq 'seller' -and $cleanPh.EndsWith('778904512') -and $bodyObj.firstName -and $bodyObj.firstName.ToLower().Trim() -eq 'modou' -and $bodyObj.lastName -and $bodyObj.lastName.ToLower().Trim() -eq 'ndiaye')
+                    $isDemoModou = (-not $isRegisterMode -and $bodyObj.role -eq 'seller' -and $cleanPh.EndsWith('778904512') -and $bodyObj.firstName -and $bodyObj.firstName.ToLower().Trim() -eq 'modou' -and $bodyObj.lastName -and $bodyObj.lastName.ToLower().Trim() -eq 'ndiaye')
                     $isDemoAmadou = ($bodyObj.role -eq 'buyer' -and $cleanPh.EndsWith('774501234') -and $bodyObj.firstName -and $bodyObj.firstName.ToLower().Trim() -eq 'amadou' -and $bodyObj.lastName -and $bodyObj.lastName.ToLower().Trim() -eq 'diallo')
 
                     $fn = if ($bodyObj.firstName) { $bodyObj.firstName } elseif ($matched -and $matched.firstName) { $matched.firstName } elseif ($isDemoAmadou) { "Amadou" } elseif ($isDemoModou) { "Modou" } else { "" }
@@ -985,8 +991,8 @@ while ($listener.IsListening) {
                     $fullN = if ($fn -or $ln) { "$fn $ln".Trim() } else { if ($isDemoAmadou) { "Amadou Diallo" } elseif ($isDemoModou) { "Modou Ndiaye" } else { "Utilisateur Difonsé" } }
 
                     $uniqueSuffix = if ($cleanPh) { $cleanPh } else { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
-                    $userId = if ($matched) { $matched.id } elseif ($isDemoModou) { "usr_seller_1" } elseif ($isDemoAmadou) { "usr_buyer_1" } elseif ($bodyObj.id) { $bodyObj.id } else { "usr_" + $bodyObj.role + "_" + $uniqueSuffix }
-                    $vCode = if ($matched -and $matched.vendorCode) { $matched.vendorCode } elseif ($bodyObj.vendorCode) { $bodyObj.vendorCode } elseif ($cleanPh) { "VND-" + $cleanPh.Substring([Math]::Max(0, $cleanPh.Length - 6)) } else { "VND-" + (Get-Random -Minimum 100000 -Maximum 999999) }
+                    $userId = if ($matched) { $matched.id } elseif ($isDemoModou) { "usr_seller_1" } elseif ($isDemoAmadou) { "usr_buyer_1" } elseif ($bodyObj.id) { $bodyObj.id } else { "usr_" + $bodyObj.role + "_" + $uniqueSuffix + "_" + (Get-Random -Minimum 100 -Maximum 999) }
+                    $vCode = if ($matched -and $matched.vendorCode) { $matched.vendorCode } elseif ($bodyObj.vendorCode) { $bodyObj.vendorCode } else { "VND-" + (Get-Random -Minimum 100000 -Maximum 999999) }
 
                     $sessUser = [PSCustomObject]@{
                         id = $userId
@@ -1011,12 +1017,14 @@ while ($listener.IsListening) {
                         isOpen = $true
                     }
 
-                    # Persistance locale dans users.json
+                    # Persistance locale dans users.json (par id ou vendorCode pour éviter les collisions)
                     $userList = @($users)
                     $existIdx = -1
-                    for ($i = 0; $i -lt $userList.Count; $i++) {
-                        if ($userList[$i].phone -eq $sessUser.phone -and $userList[$i].role -eq $sessUser.role) {
-                            $existIdx = $i; break
+                    if (-not $isRegisterMode) {
+                        for ($i = 0; $i -lt $userList.Count; $i++) {
+                            if ($userList[$i].id -eq $sessUser.id -or ($sessUser.vendorCode -and $userList[$i].vendorCode -eq $sessUser.vendorCode)) {
+                                $existIdx = $i; break
+                            }
                         }
                     }
                     if ($existIdx -ge 0) {

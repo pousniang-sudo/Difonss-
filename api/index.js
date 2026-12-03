@@ -952,27 +952,33 @@ module.exports = async function handler(req, res) {
     const role = body.role || 'buyer';
 
     const cleanPh = phone.replace(/[^0-9]/g, '');
+    const isRegisterMode = (body.mode === 'register');
     let matched = null;
-    if (body.id) {
-      matched = users.find(u => u.id === body.id);
-    }
-    if (!matched && cleanPh) {
-      const phSuffix = cleanPh.slice(-9);
-      matched = users.find(u => {
-        const uClean = (u.phone || '').replace(/[^0-9]/g, '');
-        return uClean.endsWith(phSuffix) && u.role === role;
-      });
+    if (!isRegisterMode) {
+      if (body.id) {
+        matched = users.find(u => u.id === body.id);
+      }
+      if (!matched && body.vendorCode) {
+        matched = users.find(u => u.vendorCode === body.vendorCode && u.role === role);
+      }
+      if (!matched && cleanPh) {
+        const phSuffix = cleanPh.slice(-9);
+        matched = users.find(u => {
+          const uClean = (u.phone || '').replace(/[^0-9]/g, '');
+          return uClean.endsWith(phSuffix) && u.role === role;
+        });
+      }
     }
 
-    const isDemoModou = (role === 'seller' && cleanPh.endsWith('778904512') && firstName.toLowerCase().trim() === 'modou' && lastName.toLowerCase().trim() === 'ndiaye');
+    const isDemoModou = (!isRegisterMode && role === 'seller' && cleanPh.endsWith('778904512') && firstName.toLowerCase().trim() === 'modou' && lastName.toLowerCase().trim() === 'ndiaye');
     const isDemoAmadou = (role === 'buyer' && cleanPh.endsWith('774501234') && firstName.toLowerCase().trim() === 'amadou' && lastName.toLowerCase().trim() === 'diallo');
 
     const finalFirst = firstName || (matched ? matched.firstName : (isDemoAmadou ? 'Amadou' : (isDemoModou ? 'Modou' : '')));
     const finalLast = lastName || (matched ? matched.lastName : (isDemoAmadou ? 'Diallo' : (isDemoModou ? 'Ndiaye' : '')));
     const fullName = (finalFirst || finalLast) ? `${finalFirst} ${finalLast}`.trim() : (isDemoAmadou ? 'Amadou Diallo' : (isDemoModou ? 'Modou Ndiaye' : 'Utilisateur Difonsé'));
 
-    const userId = matched ? matched.id : (isDemoModou ? 'usr_seller_1' : (isDemoAmadou ? 'usr_buyer_1' : (body.id || `usr_${role}_${cleanPh || Date.now()}`)));
-    const vCode = (matched && matched.vendorCode) || body.vendorCode || (cleanPh ? `VND-${cleanPh.slice(-6)}` : `VND-${Math.floor(100000 + Math.random() * 900000)}`);
+    const userId = matched ? matched.id : (isDemoModou ? 'usr_seller_1' : (isDemoAmadou ? 'usr_buyer_1' : (body.id || `usr_${role}_${cleanPh || Date.now()}_${Math.floor(100 + Math.random() * 900)}`)));
+    const vCode = (matched && matched.vendorCode) || body.vendorCode || `VND-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const userSession = {
       id: userId,
@@ -996,8 +1002,8 @@ module.exports = async function handler(req, res) {
       isOpen: true
     };
 
-    // Sauvegarde en mémoire & persistante du profil utilisateur
-    const matchIdx = users.findIndex(u => u.phone === userSession.phone && u.role === userSession.role);
+    // Sauvegarde en mémoire & persistante du profil utilisateur (par id ou vendorCode)
+    const matchIdx = isRegisterMode ? -1 : users.findIndex(u => u.id === userSession.id || (userSession.vendorCode && u.vendorCode === userSession.vendorCode));
     if (matchIdx >= 0) {
       users[matchIdx] = { ...users[matchIdx], ...userSession };
     } else {
