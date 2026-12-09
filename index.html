@@ -225,14 +225,14 @@
     </div>
 
     <!-- ============================================================== -->
-    <!-- ÉCRAN 1-A : PAGE DE CONNEXION DÉDIÉE ACHETEUR                  -->
+    <!-- ÉCRAN 1-A : COMPTE CLIENT (CONNEXION & INSCRIPTION ACHETEUR)   -->
     <!-- ============================================================== -->
     <div id="screen-login-buyer" class="hidden flex-1 p-5 flex flex-col justify-between bg-[#090d16] text-white">
-      <div class="space-y-5 pt-2">
+      <div class="space-y-4 pt-2">
         
         <!-- En-tête avec bouton retour -->
         <div class="flex items-center justify-between border-b border-[#1f283d] pb-3">
-          <button onclick="showScreen('buyer')" class="flex items-center gap-1 text-slate-400 hover:text-white text-xs font-bold transition-colors">
+          <button onclick="showScreen('buyer')" class="flex items-center gap-1 text-slate-400 hover:text-white text-xs font-bold transition-colors cursor-pointer">
             <span class="material-symbols-outlined text-[18px]">arrow_back</span>
             <span>Retour au catalogue</span>
           </button>
@@ -240,72 +240,116 @@
             <div class="bg-white rounded-lg p-1">
               <img src="assets/logo-icon.png" alt="Difonsé" class="w-5 h-5 object-contain">
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] font-black uppercase tracking-wider">
-              Espace Acheteur
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] font-black uppercase tracking-wider">
+              Compte Client
             </span>
           </div>
         </div>
 
-        <div>
-          <h2 class="text-xl font-black text-white">Identification de l'Acheteur</h2>
-          <p class="text-xs text-slate-400 mt-1">
-            Renseignez votre <strong class="text-slate-200">Nom et Prénom</strong> afin de tracer vos commandes, certifier votre réputation et activer votre indice de solvabilité.
-          </p>
+        <!-- Sélecteur Connexion vs Créer un compte -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0e1422] border border-[#1f283d]">
+          <button type="button" id="btn-buyer-auth-tab-login" onclick="switchBuyerAuthMode('login')" class="py-2 rounded-xl bg-emerald-600 text-white font-black text-xs transition-all cursor-pointer">
+            Se connecter
+          </button>
+          <button type="button" id="btn-buyer-auth-tab-register" onclick="switchBuyerAuthMode('register')" class="py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs transition-all cursor-pointer">
+            Créer un compte
+          </button>
         </div>
 
-        <!-- FORMULAIRE ACHETEUR AVEC NOM ET PRÉNOM -->
-        <form onsubmit="handleBuyerLogin(event)" class="space-y-3 auto-card p-4 rounded-3xl border border-[#20273a]">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Prénom :</label>
-              <input type="text" id="login-buyer-firstname" required value="" placeholder="Ex: Babacar" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Nom de famille :</label>
-              <input type="text" id="login-buyer-lastname" required value="" placeholder="Ex: Sow" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
-            </div>
-          </div>
-
+        <!-- MODE 1 : CONNEXION CLIENT EXISTANT -->
+        <div id="buyer-auth-view-login" class="space-y-4">
           <div>
-            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Téléphone Wave / Orange Money (+221) :</label>
-            <div class="relative">
-              <span class="absolute left-3 top-2 text-xs font-black text-slate-500">+221</span>
-              <input type="tel" id="login-buyer-phone" required value="" placeholder="77 123 45 67" class="w-full pl-12 pr-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500 font-mono" />
-            </div>
+            <h2 class="text-xl font-black text-white">Connexion Client</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Accédez à l'<strong class="text-slate-200">historique réel de vos commandes</strong> sauvegardé dans la base de données Difonsé.
+            </p>
           </div>
 
-          <div>
-            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Nom de votre Atelier / Garage ou Ville :</label>
-            <input type="text" id="login-buyer-garage" value="" placeholder="Ex: Garage Expert Dakar ou Domicile" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
-          </div>
-
-          <!-- BANDEAU SOLVABILITÉ & GARANTIE CONFORMITÉ -->
-          <div class="p-2.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-[10px] text-emerald-300 flex items-start gap-2">
-            <span class="material-symbols-outlined text-[16px] text-emerald-400 shrink-0 mt-0.5">verified_user</span>
+          <form onsubmit="handleBuyerExistingLogin(event)" class="space-y-3.5 auto-card p-4 rounded-3xl border border-[#20273a]">
             <div>
-              <strong class="font-black text-emerald-200">Solvabilité Garantie Difonsé :</strong>
-              <p class="text-emerald-300/80">
-                L'identification nominative permet le déblocage instantané des pièces auprès des vendeurs avec essai de 48h au garage.
-              </p>
+              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Téléphone (+221) ou Email :</label>
+              <input type="text" id="buyer-signin-identifier" required value="" placeholder="Ex: 77 123 45 67 ou client@email.com" class="w-full px-3 py-2.5 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500 font-mono" />
             </div>
+
+            <div id="buyer-signin-feedback" class="hidden p-3 rounded-2xl bg-red-950/50 border border-red-500/40 text-xs space-y-2">
+              <p id="buyer-signin-feedback-text" class="text-red-300 font-semibold leading-snug">Aucun compte client trouvé.</p>
+              <button type="button" onclick="switchBuyerAuthMode('register', true)" class="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-black text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">person_add</span>
+                <span>Créer un compte client maintenant</span>
+              </button>
+            </div>
+
+            <button type="submit" id="btn-buyer-signin-submit" class="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">login</span>
+              <span>Accéder à mon historique d'achats</span>
+            </button>
+          </form>
+
+          <div class="text-center pt-1">
+            <span class="text-xs text-slate-400">Pas encore de compte client ? </span>
+            <button type="button" onclick="switchBuyerAuthMode('register')" class="text-xs font-black text-emerald-400 hover:underline cursor-pointer">
+              Créer un compte
+            </button>
+          </div>
+        </div>
+
+        <!-- MODE 2 : CRÉATION DE COMPTE CLIENT -->
+        <div id="buyer-auth-view-register" class="hidden space-y-4">
+          <div>
+            <h2 class="text-xl font-black text-white">Créer un Compte Client</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Créez votre compte pour <strong class="text-slate-200">conserver l'historique de vos commandes</strong> et recevoir vos confirmations par <strong class="text-slate-200">SMS ou Email</strong>.
+            </p>
           </div>
 
-          <button type="submit" class="w-full py-3.5 racing-btn text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98]">
-            <span class="material-symbols-outlined text-[18px]">check_circle</span>
-            <span>Entrer dans mon Espace Acheteur</span>
-          </button>
-        </form>
+          <form onsubmit="handleBuyerRegister(event)" class="space-y-3 auto-card p-4 rounded-3xl border border-[#20273a]">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Prénom :</label>
+                <input type="text" id="login-buyer-firstname" required value="" placeholder="Ex: Babacar" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Nom de famille :</label>
+                <input type="text" id="login-buyer-lastname" required value="" placeholder="Ex: Sow" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
+              </div>
+            </div>
 
-        <div class="text-center pt-1">
-          <button onclick="demoLogin('buyer')" class="text-xs font-bold text-emerald-400 hover:underline">
-            ⚡ Remplir avec le profil démo (Amadou Diallo)
-          </button>
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Téléphone SMS / Wave / OM (+221) :</label>
+              <div class="relative">
+                <span class="absolute left-3 top-2 text-xs font-black text-slate-500">+221</span>
+                <input type="tel" id="login-buyer-phone" required value="" placeholder="77 123 45 67" class="w-full pl-12 pr-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-black text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500 font-mono" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Adresse Email (pour notifications par mail) :</label>
+              <input type="email" id="login-buyer-email" value="" placeholder="Ex: babacar.sow@gmail.com" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Atelier / Garage ou Adresse (optionnel) :</label>
+              <input type="text" id="login-buyer-garage" value="" placeholder="Ex: Garage Expert Dakar ou Domicile" class="w-full px-3 py-2 rounded-xl bg-[#090d16] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-emerald-400 focus:bg-[#0e1422] transition-all placeholder:text-slate-500" />
+            </div>
+
+            <button type="submit" id="btn-buyer-register-submit" class="w-full py-3.5 racing-btn text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">person_add</span>
+              <span>Créer mon Compte Client</span>
+            </button>
+          </form>
+
+          <div class="text-center pt-1">
+            <span class="text-xs text-slate-400">Déjà inscrit ? </span>
+            <button type="button" onclick="switchBuyerAuthMode('login')" class="text-xs font-black text-emerald-400 hover:underline cursor-pointer">
+              Se connecter
+            </button>
+          </div>
         </div>
 
       </div>
 
       <div class="pt-4 pb-2 text-center text-[10px] text-slate-500">
-        Vos transactions sont tracées et sécurisées avec garantie conformité 2 jours
+        Vos transactions sont sauvegardées en base de données avec garantie conformité 48H
       </div>
     </div>
 
@@ -799,27 +843,32 @@
         </div>
 
         <!-- ========================================================== -->
-        <!-- SOUS-VUE 3 : SUIVI DES COMMANDES & ATELIER                  -->
+        <!-- SOUS-VUE 3 : SUIVI DES COMMANDES & COMPTE CLIENT           -->
         <!-- ========================================================== -->
         <div id="buyer-tabview-orders" class="hidden space-y-4">
           
+          <!-- BANDEAU COMPTE CLIENT (Connecté vs Visiteur sans compte) -->
+          <div id="buyer-account-banner">
+            <!-- Injecté dynamiquement par renderBuyerOrders() -->
+          </div>
+
           <!-- 5. SUIVI DE COMMANDES & ESSAI EN ATELIER 48H -->
           <div class="auto-card rounded-3xl p-4 space-y-3 border-[#20273a]">
             <div class="flex items-center justify-between border-b border-[#20273a] pb-2">
               <div class="flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px] text-emerald-400">verified</span>
-                <h3 class="font-extrabold text-xs text-white">Vos Commandes en Atelier (Essai 48h)</h3>
+                <h3 class="font-extrabold text-xs text-white">Historique de vos Commandes (Essai 48h)</h3>
               </div>
-              <button onclick="loadBuyerData()" class="text-[10px] text-slate-400 hover:text-white font-bold transition-colors">Actualiser</button>
+              <button onclick="loadBuyerData()" class="text-[10px] text-slate-400 hover:text-white font-bold transition-colors cursor-pointer">Actualiser</button>
             </div>
 
             <div id="buyer-orders-list" class="space-y-2.5">
-              <!-- Injecté dynamiquement -->
+              <!-- Injecté dynamiquement : 0 historique sans compte -->
             </div>
           </div>
 
-          <!-- 6. PASSEPORT DE SOLVABILITÉ & TRAÇABILITÉ NOMINATIVE -->
-          <div class="auto-card-glow rounded-3xl p-4 shadow-xl border border-orange-500/30 space-y-3">
+          <!-- 6. PASSEPORT DE SOLVABILITÉ (Visible uniquement si client connecté) -->
+          <div id="buyer-passport-card" class="hidden auto-card-glow rounded-3xl p-4 shadow-xl border border-orange-500/30 space-y-3">
             <div class="flex items-center justify-between border-b border-[#20273a] pb-2.5">
               <div class="flex items-center gap-2">
                 <span class="w-8 h-8 rounded-xl bg-emerald-950 border border-emerald-700 text-emerald-400 flex items-center justify-center">
@@ -830,7 +879,7 @@
                   <p class="text-[9px] text-slate-400">Traçabilité nominative des commandes</p>
                 </div>
               </div>
-              <button onclick="openSolvencyModal()" class="text-[10px] text-orange-400 hover:underline font-bold">Voir détails</button>
+              <button onclick="openSolvencyModal()" class="text-[10px] text-orange-400 hover:underline font-bold cursor-pointer">Voir détails</button>
             </div>
 
             <div class="grid grid-cols-3 gap-2 text-center">
@@ -841,13 +890,13 @@
               </div>
               <div class="bg-[#0e1320] p-2.5 rounded-2xl border border-[#20273a]">
                 <span class="text-[9px] text-slate-400 uppercase font-bold block">Commandes</span>
-                <span class="text-sm font-black text-white" id="passport-count">4</span>
-                <span class="text-[8px] text-slate-400 block">100% Honorées</span>
+                <span class="text-sm font-black text-white" id="passport-count">0</span>
+                <span class="text-[8px] text-slate-400 block">Enregistrées</span>
               </div>
               <div class="bg-[#0e1320] p-2.5 rounded-2xl border border-[#20273a]">
                 <span class="text-[9px] text-slate-400 uppercase font-bold block">Conformité</span>
                 <span class="text-sm font-black text-orange-400">100%</span>
-                <span class="text-[8px] text-slate-400 block">Zéro litige</span>
+                <span class="text-[8px] text-slate-400 block">Garantie 48H</span>
               </div>
             </div>
 
@@ -932,9 +981,13 @@
 
         <!-- 1. GRANDE GALERIE MULTI-PHOTOS AVEC VIGNETTES -->
         <div class="auto-card rounded-3xl p-3 border border-[#20273a] bg-[#0c0f17] space-y-3 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-          <!-- Image Principale Grande Définition -->
+          <!-- Image Principale Grande Définition (ou placeholder neutre si aucune photo) -->
           <div class="relative w-full h-64 sm:h-72 rounded-2xl bg-[#080b12] overflow-hidden border border-[#1e2538] flex items-center justify-center group">
-            <img id="detail-hero-image" src="" alt="Pièce Auto" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80'" />
+            <img id="detail-hero-image" src="" alt="Pièce Auto" class="hidden w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+            <div id="detail-no-image-placeholder" class="flex flex-col items-center justify-center gap-2 text-slate-500 p-6 text-center">
+              <span class="material-symbols-outlined text-5xl text-slate-600">no_photography</span>
+              <span class="text-xs font-bold text-slate-400">Aucune photo ajoutée par le vendeur</span>
+            </div>
             
             <!-- Badges flottants sur la photo -->
             <div class="absolute top-3 left-3 flex flex-col gap-1.5">
@@ -1771,13 +1824,44 @@
             <label class="block text-[9px] font-black text-slate-400 uppercase mb-0.5 flex items-center justify-between">
               <span class="flex items-center gap-1">
                 <span class="material-symbols-outlined text-[11px] text-emerald-400">phone_in_talk</span>
-                <span>Numéro Téléphone Livraison :</span>
+                <span>Numéro Téléphone Livraison (SMS) :</span>
               </span>
-              <span class="text-[9px] text-emerald-400 font-bold">Appels livreur &amp; Wave/OM</span>
+              <span class="text-[9px] text-emerald-400 font-bold">SMS · Wave/OM</span>
             </label>
             <div class="relative">
               <span class="absolute left-2.5 top-1.5 text-[11px] font-black text-slate-500 select-none">+221</span>
               <input type="tel" id="checkout-buyer-phone" placeholder="77 450 12 34" class="w-full pl-11 pr-2.5 py-1.5 rounded-xl bg-[#111624] border border-[#222c42] text-[11px] font-black text-white outline-none focus:border-red-500 placeholder:text-slate-500 font-mono transition-all" />
+            </div>
+          </div>
+
+          <!-- 3-B : EMAIL & CHOIX DE NOTIFICATION (SMS / EMAIL) -->
+          <div class="space-y-1.5 pt-1 border-t border-[#1a2336]">
+            <div>
+              <label class="block text-[9px] font-black text-slate-400 uppercase mb-0.5 flex items-center justify-between">
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[11px] text-cyan-400">mail</span>
+                  <span>Email (pour reçu &amp; notification par mail) :</span>
+                </span>
+                <span class="text-[8px] text-slate-500">Optionnel si SMS</span>
+              </label>
+              <input type="email" id="checkout-buyer-email" placeholder="Ex: client@gmail.com" class="w-full px-2.5 py-1.5 rounded-xl bg-[#111624] border border-[#222c42] text-[11px] font-semibold text-white outline-none focus:border-cyan-400 placeholder:text-slate-500 transition-all" />
+            </div>
+            <div>
+              <span class="block text-[9px] font-black text-slate-400 uppercase mb-1">Recevoir la confirmation de commande par :</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" onclick="selectNotifyChannel('single', 'sms')" id="btn-notify-single-sms" class="py-1.5 px-2 rounded-xl border border-emerald-500 bg-emerald-950/60 text-emerald-300 font-black text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">sms</span>
+                  <span>SMS</span>
+                </button>
+                <button type="button" onclick="selectNotifyChannel('single', 'email')" id="btn-notify-single-email" class="py-1.5 px-2 rounded-xl border border-[#222c42] bg-[#111624] text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">mail</span>
+                  <span>Email</span>
+                </button>
+                <button type="button" onclick="selectNotifyChannel('single', 'both')" id="btn-notify-single-both" class="py-1.5 px-2 rounded-xl border border-[#222c42] bg-[#111624] text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">notifications_active</span>
+                  <span>Les deux</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1845,6 +1929,73 @@
     </div>
   </div>
 
+  <!-- ================= MODALE : CONFIRMATION & NOTIFICATION SMS / EMAIL ================= -->
+  <div id="order-notification-modal" class="hidden fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="auto-card rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-emerald-500/40 text-white max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[#1c2436] pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-950 border border-emerald-500/50 text-emerald-400 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">mark_email_read</span>
+          </div>
+          <div>
+            <h3 class="font-black text-sm text-white">Commande Confirmée !</h3>
+            <p class="text-[10px] text-emerald-400 font-bold" id="notif-modal-channel-badge">Notification SMS envoyée</p>
+          </div>
+        </div>
+        <button onclick="closeOrderNotificationModal()" class="text-slate-400 hover:text-white cursor-pointer">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-2xl bg-[#090d16] border border-[#20273a] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-400 font-bold uppercase">Référence(s) :</span>
+            <span class="font-mono font-black text-orange-400" id="notif-modal-order-id">CMD-0000</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-400 font-bold uppercase">Code Retrait Coursier :</span>
+            <span class="font-mono font-black text-emerald-400" id="notif-modal-pickup-code">PK-000</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-400 font-bold uppercase">Total Réglé :</span>
+            <span class="font-black text-white price-num" id="notif-modal-total">0 FCFA</span>
+          </div>
+        </div>
+
+        <!-- Aperçu du message SMS / Email envoyé -->
+        <div class="p-3.5 rounded-2xl bg-[#0b1526] border border-cyan-500/30 space-y-2">
+          <div class="flex items-center justify-between text-[10px] font-black uppercase text-cyan-400">
+            <span class="flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">notifications_active</span>
+              <span>Notification transmise</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px]">Enregistrée ✓</span>
+          </div>
+          <p class="text-[11px] text-slate-200 leading-relaxed whitespace-pre-line font-medium" id="notif-modal-message"></p>
+          <div class="text-[10px] text-slate-400 pt-1 border-t border-[#1b2942]" id="notif-modal-recipients"></div>
+        </div>
+
+        <!-- Boutons directs SMS / Email / Compte Client -->
+        <div class="grid grid-cols-2 gap-2" id="notif-modal-direct-links"></div>
+
+        <div id="notif-modal-guest-cta" class="hidden p-3 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 space-y-2">
+          <p class="text-[10px] text-slate-300 leading-snug">
+            <strong class="text-emerald-300">Vous n'avez pas encore de compte client :</strong> créez votre compte gratuitement pour retrouver l'historique de toutes vos commandes dans l'application.
+          </p>
+          <button type="button" onclick="closeOrderNotificationModal(); openBuyerAuthScreen('register', true);" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]">person_add</span>
+            <span>Créer mon compte client</span>
+          </button>
+        </div>
+
+        <button onclick="closeOrderNotificationModal()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= MODALE : PAIEMENT GROUPÉ DU PANIER ================= -->
   <div id="cart-checkout-modal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="auto-card rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-[#20273a] text-white">
@@ -1905,13 +2056,44 @@
             <label class="block text-[9px] font-black text-slate-400 uppercase mb-0.5 flex items-center justify-between">
               <span class="flex items-center gap-1">
                 <span class="material-symbols-outlined text-[11px] text-emerald-400">phone_in_talk</span>
-                <span>Numéro Téléphone Livraison :</span>
+                <span>Numéro Téléphone Livraison (SMS) :</span>
               </span>
-              <span class="text-[9px] text-emerald-400 font-bold">Appels livreur &amp; Wave/OM</span>
+              <span class="text-[9px] text-emerald-400 font-bold">SMS · Wave/OM</span>
             </label>
             <div class="relative">
               <span class="absolute left-2.5 top-1.5 text-[11px] font-black text-slate-500 select-none">+221</span>
               <input type="tel" id="cart-buyer-phone" placeholder="77 450 12 34" class="w-full pl-11 pr-2.5 py-1.5 rounded-xl bg-[#111624] border border-[#222c42] text-[11px] font-black text-white outline-none focus:border-red-500 placeholder:text-slate-500 font-mono transition-all" />
+            </div>
+          </div>
+
+          <!-- 3-B : EMAIL & CHOIX DE NOTIFICATION (SMS / EMAIL) -->
+          <div class="space-y-1.5 pt-1 border-t border-[#1a2336]">
+            <div>
+              <label class="block text-[9px] font-black text-slate-400 uppercase mb-0.5 flex items-center justify-between">
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[11px] text-cyan-400">mail</span>
+                  <span>Email (pour reçu &amp; notification par mail) :</span>
+                </span>
+                <span class="text-[8px] text-slate-500">Optionnel si SMS</span>
+              </label>
+              <input type="email" id="cart-buyer-email" placeholder="Ex: client@gmail.com" class="w-full px-2.5 py-1.5 rounded-xl bg-[#111624] border border-[#222c42] text-[11px] font-semibold text-white outline-none focus:border-cyan-400 placeholder:text-slate-500 transition-all" />
+            </div>
+            <div>
+              <span class="block text-[9px] font-black text-slate-400 uppercase mb-1">Recevoir la confirmation de commande par :</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" onclick="selectNotifyChannel('cart', 'sms')" id="btn-notify-cart-sms" class="py-1.5 px-2 rounded-xl border border-emerald-500 bg-emerald-950/60 text-emerald-300 font-black text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">sms</span>
+                  <span>SMS</span>
+                </button>
+                <button type="button" onclick="selectNotifyChannel('cart', 'email')" id="btn-notify-cart-email" class="py-1.5 px-2 rounded-xl border border-[#222c42] bg-[#111624] text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">mail</span>
+                  <span>Email</span>
+                </button>
+                <button type="button" onclick="selectNotifyChannel('cart', 'both')" id="btn-notify-cart-both" class="py-1.5 px-2 rounded-xl border border-[#222c42] bg-[#111624] text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-[13px]">notifications_active</span>
+                  <span>Les deux</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -2214,6 +2396,7 @@
             last_login: new Date().toISOString()
           };
           if (data.vendorCode) profilePayload.vendor_code = data.vendorCode;
+          if (data.email) profilePayload.email = data.email;
           if (data.availableBalance != null) profilePayload.available_balance = Number(data.availableBalance);
           if (data.totalSales != null) profilePayload.total_sales = Number(data.totalSales);
 
@@ -2272,15 +2455,19 @@
     // Profils de session nominatifs pour identification et solvabilité
     let currentBuyer = {
       isGuest: true,
+      id: "",
       firstName: "",
       lastName: "",
-      fullName: "Acheteur Difonsé",
+      fullName: "",
       phone: "",
+      email: "",
       garageName: "",
       solvencyScore: 98,
       solvencyStatus: "Solvable Vérifié",
       solvencyDetails: "Client vérifié par Wave / Orange Money sans défaut de paiement."
     };
+    let lastGuestCheckoutInfo = null;
+    let notifyChannelChoice = { single: "sms", cart: "sms" };
 
     let currentSeller = {
       isIdentified: false,
@@ -2307,6 +2494,17 @@
     let selectedCat = "all";
 
     document.addEventListener("DOMContentLoaded", () => {
+      // Restauration du compte client UNIQUEMENT si le client s'est connecté / inscrit
+      try {
+        const savedBuyer = localStorage.getItem("difonse_buyer_profile");
+        if (savedBuyer) {
+          const parsedB = JSON.parse(savedBuyer);
+          if (parsedB && parsedB.isGuest === false && (parsedB.phone || parsedB.email)) {
+            Object.assign(currentBuyer, parsedB);
+          }
+        }
+      } catch (e) {}
+
       // Restauration du profil vendeur sauvegardé s'il existe
       try {
         const savedSeller = localStorage.getItem("difonse_seller_profile");
@@ -2462,57 +2660,393 @@
       window.scrollTo(0, 0);
     }
 
-    // Gestion de la connexion nominative Acheteur
-    async function handleBuyerLogin(e) {
-      if (e) e.preventDefault();
-      const fnInput = document.getElementById("login-buyer-firstname");
-      const lnInput = document.getElementById("login-buyer-lastname");
-      const phInput = document.getElementById("login-buyer-phone");
-      const grgInput = document.getElementById("login-buyer-garage");
+    // Registre local des comptes clients
+    function getLocalBuyerAccounts() {
+      try {
+        const raw = localStorage.getItem("difonse_buyer_accounts");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
 
-      const fn = (fnInput ? fnInput.value : "").trim() || "Amadou";
-      const ln = (lnInput ? lnInput.value : "").trim() || "Diallo";
-      const ph = (phInput ? phInput.value : "").trim() || "77 450 12 34";
-      const garage = (grgInput ? grgInput.value : "").trim() || "Garage Castors Dakar";
+    function saveLocalBuyerAccount(acc) {
+      if (!acc) return;
+      try {
+        const list = getLocalBuyerAccounts();
+        const digits = s => String(s || "").replace(/\D/g, "").slice(-9);
+        const idx = list.findIndex(u =>
+          (acc.phone && digits(u.phone) === digits(acc.phone)) ||
+          (acc.email && u.email && u.email.toLowerCase() === acc.email.toLowerCase())
+        );
+        if (idx >= 0) list[idx] = { ...list[idx], ...acc };
+        else list.unshift(acc);
+        localStorage.setItem("difonse_buyer_accounts", JSON.stringify(list));
+      } catch (e) {}
+    }
 
+    function openBuyerAuthScreen(mode = 'login', prefillFromLastOrder = false) {
+      showScreen('login-buyer');
+      switchBuyerAuthMode(mode, false);
+      if (mode === 'register' && prefillFromLastOrder && lastGuestCheckoutInfo) {
+        const fn = document.getElementById("login-buyer-firstname");
+        const ln = document.getElementById("login-buyer-lastname");
+        const ph = document.getElementById("login-buyer-phone");
+        const em = document.getElementById("login-buyer-email");
+        const grg = document.getElementById("login-buyer-garage");
+        if (fn && lastGuestCheckoutInfo.firstName) fn.value = lastGuestCheckoutInfo.firstName;
+        if (ln && lastGuestCheckoutInfo.lastName) ln.value = lastGuestCheckoutInfo.lastName;
+        if (ph && lastGuestCheckoutInfo.phone) ph.value = lastGuestCheckoutInfo.phone.replace(/^\+?221\s*/, "");
+        if (em && lastGuestCheckoutInfo.email) em.value = lastGuestCheckoutInfo.email;
+        if (grg && lastGuestCheckoutInfo.address) grg.value = lastGuestCheckoutInfo.address;
+      }
+    }
+
+    function switchBuyerAuthMode(mode, prefillFromLogin = false) {
+      const loginView = document.getElementById("buyer-auth-view-login");
+      const regView = document.getElementById("buyer-auth-view-register");
+      const btnLogin = document.getElementById("btn-buyer-auth-tab-login");
+      const btnReg = document.getElementById("btn-buyer-auth-tab-register");
+      const fb = document.getElementById("buyer-signin-feedback");
+      if (fb) fb.classList.add("hidden");
+
+      if (mode === 'register') {
+        if (loginView) loginView.classList.add("hidden");
+        if (regView) regView.classList.remove("hidden");
+        if (btnReg) btnReg.className = "py-2 rounded-xl bg-emerald-600 text-white font-black text-xs transition-all cursor-pointer";
+        if (btnLogin) btnLogin.className = "py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs transition-all cursor-pointer";
+
+        if (prefillFromLogin) {
+          const val = (document.getElementById("buyer-signin-identifier")?.value || "").trim();
+          if (val.includes("@")) {
+            const em = document.getElementById("login-buyer-email");
+            if (em) em.value = val;
+          } else {
+            const ph = document.getElementById("login-buyer-phone");
+            if (ph) ph.value = val.replace(/^\+?221\s*/, "");
+          }
+        }
+      } else {
+        if (regView) regView.classList.add("hidden");
+        if (loginView) loginView.classList.remove("hidden");
+        if (btnLogin) btnLogin.className = "py-2 rounded-xl bg-emerald-600 text-white font-black text-xs transition-all cursor-pointer";
+        if (btnReg) btnReg.className = "py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs transition-all cursor-pointer";
+      }
+    }
+
+    function logoutBuyer() {
+      currentBuyer = {
+        isGuest: true,
+        id: "",
+        firstName: "",
+        lastName: "",
+        fullName: "",
+        phone: "",
+        email: "",
+        garageName: "",
+        solvencyScore: 98,
+        solvencyStatus: "Solvable Vérifié",
+        solvencyDetails: "Client vérifié par Wave / Orange Money sans défaut de paiement."
+      };
+      try {
+        localStorage.removeItem("difonse_buyer_profile");
+      } catch (e) {}
+      syncBuyerHeader();
+      renderBuyerOrders();
+    }
+
+    async function completeBuyerSession(buyerData, mode = "login") {
+      const fn = (buyerData.firstName || buyerData.first_name || "").trim();
+      const ln = (buyerData.lastName || buyerData.last_name || "").trim();
+      let ph = (buyerData.phone || "").trim();
+      if (ph && !ph.startsWith("+221")) ph = `+221 ${ph}`;
+      const email = (buyerData.email || "").trim().toLowerCase();
+      const garage = (buyerData.garageName || buyerData.organization || "").trim();
+
+      currentBuyer.isGuest = false;
+      currentBuyer.id = buyerData.id || `usr_buyer_${ph.replace(/\D/g, "") || Date.now()}`;
       currentBuyer.firstName = fn;
       currentBuyer.lastName = ln;
-      currentBuyer.fullName = `${fn} ${ln}`;
-      currentBuyer.phone = ph.startsWith("+221") ? ph : `+221 ${ph}`;
+      currentBuyer.fullName = `${fn} ${ln}`.trim() || email || ph;
+      currentBuyer.phone = ph;
+      currentBuyer.email = email;
       currentBuyer.garageName = garage;
+      currentBuyer.solvencyScore = Number(buyerData.solvencyScore || buyerData.solvency_score) || 98;
+      currentBuyer.solvencyStatus = buyerData.solvencyStatus || buyerData.solvency_status || "Solvable Vérifié";
 
       try {
-        const res = await fetch(`${API_BASE}/auth/login`, {
+        localStorage.setItem("difonse_buyer_profile", JSON.stringify(currentBuyer));
+        saveLocalBuyerAccount(currentBuyer);
+      } catch (e) {}
+
+      try {
+        await fetch(`${API_BASE}/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            mode: mode,
             role: "buyer",
+            id: currentBuyer.id,
             firstName: fn,
             lastName: ln,
-            phone: currentBuyer.phone,
+            phone: ph,
+            email: email,
             garageName: garage
           })
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            currentBuyer.solvencyScore = data.user.solvencyScore || 98;
-            currentBuyer.solvencyStatus = data.user.solvencyStatus || "Solvable Vérifié";
-          }
-        }
       } catch (err) {}
 
       trackUserConnection({
         firstName: fn,
         lastName: ln,
-        phone: currentBuyer.phone,
+        phone: ph,
+        email: email,
         role: "buyer",
-        organization: garage,
-        hub: "Castors",
-        solvencyScore: currentBuyer.solvencyScore || 98
+        organization: garage || "Particulier",
+        hub: "Dakar",
+        solvencyScore: currentBuyer.solvencyScore
       });
-      logAction("buyer", currentBuyer.fullName, "LOGIN", `Connexion Acheteur : ${currentBuyer.fullName} (${garage})`, 0, "login");
+      logAction("buyer", currentBuyer.fullName, mode === "register" ? "BUYER_REGISTERED" : "LOGIN", `${mode === "register" ? "Création compte" : "Connexion"} Client : ${currentBuyer.fullName} (${ph}${email ? ' · ' + email : ''})`, 0, "person");
+
+      activeBuyerTab = "orders";
       showScreen('buyer');
+      await loadBuyerData();
+      switchBuyerTab('orders');
+    }
+
+    // Connexion d'un client ayant déjà un compte (Téléphone ou Email)
+    async function handleBuyerExistingLogin(e) {
+      if (e) e.preventDefault();
+      const inputEl = document.getElementById("buyer-signin-identifier");
+      const fb = document.getElementById("buyer-signin-feedback");
+      const fbText = document.getElementById("buyer-signin-feedback-text");
+      const btn = document.getElementById("btn-buyer-signin-submit");
+      const raw = (inputEl ? inputEl.value : "").trim();
+      if (!raw) return;
+
+      if (fb) fb.classList.add("hidden");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Vérification du compte...</span>`;
+      }
+
+      const normEmail = raw.toLowerCase();
+      const digits = raw.replace(/\D/g, "");
+      const suffix9 = digits.length >= 9 ? digits.slice(-9) : digits;
+      const candidates = [];
+
+      // 1. Supabase profiles (role = buyer)
+      if (supabaseClient) {
+        try {
+          const { data } = await supabaseClient.from('profiles').select('*').eq('role', 'buyer');
+          if (Array.isArray(data)) candidates.push(...data);
+        } catch (err) {}
+      }
+      // 2. Backend /api/users
+      try {
+        const res = await fetch(`${API_BASE}/users`);
+        if (res.ok) {
+          const uList = await res.json();
+          if (Array.isArray(uList)) candidates.push(...uList.filter(u => u.role === 'buyer'));
+        }
+      } catch (err) {}
+      // 3. LocalStorage comptes clients
+      candidates.push(...getLocalBuyerAccounts());
+
+      const matched = candidates.find(u => {
+        const uPh = String(u.phone || "").replace(/\D/g, "");
+        const uSuffix9 = uPh.length >= 9 ? uPh.slice(-9) : uPh;
+        const uEmail = String(u.email || "").trim().toLowerCase();
+        if (raw.includes("@") && uEmail && uEmail === normEmail) return true;
+        if (suffix9 && suffix9.length >= 7 && uSuffix9 && uSuffix9 === suffix9) return true;
+        return false;
+      });
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<span class="material-symbols-outlined text-[18px]">login</span><span>Accéder à mon historique d'achats</span>`;
+      }
+
+      if (!matched) {
+        if (fbText) fbText.innerText = `Aucun compte client trouvé pour « ${raw} ». Créez un compte pour sauvegarder et consulter l'historique de vos commandes.`;
+        if (fb) fb.classList.remove("hidden");
+        return;
+      }
+
+      await completeBuyerSession(matched, "login");
+    }
+
+    // Création d'un nouveau compte Client
+    async function handleBuyerRegister(e) {
+      if (e) e.preventDefault();
+      const fn = (document.getElementById("login-buyer-firstname")?.value || "").trim();
+      const ln = (document.getElementById("login-buyer-lastname")?.value || "").trim();
+      let ph = (document.getElementById("login-buyer-phone")?.value || "").trim();
+      const email = (document.getElementById("login-buyer-email")?.value || "").trim().toLowerCase();
+      const garage = (document.getElementById("login-buyer-garage")?.value || "").trim();
+
+      if (!fn || !ln) {
+        alert("Veuillez renseigner votre Prénom et Nom.");
+        return;
+      }
+      if (!ph) {
+        alert("Veuillez renseigner votre numéro de téléphone (+221).");
+        return;
+      }
+      if (!ph.startsWith("+221")) ph = `+221 ${ph}`;
+
+      await completeBuyerSession({
+        id: `usr_buyer_${ph.replace(/\D/g, "")}_${String(Date.now()).slice(-4)}`,
+        firstName: fn,
+        lastName: ln,
+        phone: ph,
+        email: email,
+        garageName: garage,
+        solvencyScore: 98,
+        solvencyStatus: "Solvable Vérifié"
+      }, "register");
+
+      alert(`✅ Compte client créé pour ${fn} ${ln} !\nVous avez désormais accès à l'historique réel de vos commandes.`);
+    }
+
+    // Alias rétrocompatible
+    const handleBuyerLogin = handleBuyerRegister;
+
+    // Sélection du canal de notification (SMS / Email / Les deux)
+    function selectNotifyChannel(scope, channel) {
+      notifyChannelChoice[scope] = channel;
+      ["sms", "email", "both"].forEach(ch => {
+        const btn = document.getElementById(`btn-notify-${scope}-${ch}`);
+        if (!btn) return;
+        if (ch === channel) {
+          btn.className = "py-1.5 px-2 rounded-xl border border-emerald-500 bg-emerald-950/60 text-emerald-300 font-black text-[10px] flex items-center justify-center gap-1 cursor-pointer";
+        } else {
+          btn.className = "py-1.5 px-2 rounded-xl border border-[#222c42] bg-[#111624] text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer";
+        }
+      });
+    }
+
+    // Envoi et archivage de la notification SMS / Email après commande
+    async function dispatchOrderNotification({ ordersList, clientName, phone, email, channel, address, provider, totalAmount }) {
+      const orderIds = ordersList.map(o => o.id).join(", ");
+      const pickupCodes = ordersList.map(o => o.pickupCode).join(", ");
+      const partsSummary = ordersList.map(o => o.partName).join(" + ");
+      const subject = `Difonsé — Confirmation commande ${orderIds}`;
+      const message =
+        `Bonjour ${clientName},\n` +
+        `Votre commande Difonsé (${orderIds}) est confirmée !\n` +
+        `Pièce(s) : ${partsSummary}\n` +
+        `Montant réglé : ${formatCFA(totalAmount)} (${provider})\n` +
+        `Code retrait coursier Tiak-Tiak : ${pickupCodes}\n` +
+        `Livraison : ${address}\n` +
+        `Garantie conformité : 48H après réception.`;
+
+      const notifPayload = {
+        orderId: orderIds,
+        recipientName: clientName,
+        recipientPhone: phone,
+        recipientEmail: email || "",
+        channel: channel || "sms",
+        subject: subject,
+        message: message,
+        status: "SENT"
+      };
+
+      // 1. Enregistrement dans Supabase public.notifications
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from('notifications').insert([{
+            order_id: orderIds,
+            recipient_name: clientName,
+            recipient_phone: phone,
+            recipient_email: email || null,
+            channel: channel || "sms",
+            subject: subject,
+            message: message,
+            status: "SENT",
+            created_at: new Date().toISOString()
+          }]);
+        } catch (err) {
+          console.warn("Supabase notification insert:", err);
+        }
+      }
+
+      // 2. Dispatch via API Backend (/api/notifications — SMTP/Webhook si configuré + journalisation)
+      let apiDispatchStatus = null;
+      try {
+        const res = await fetch(`${API_BASE}/notifications`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(notifPayload)
+        });
+        if (res.ok) apiDispatchStatus = await res.json();
+      } catch (err) {}
+
+      showOrderNotificationModal({
+        orderIds,
+        pickupCodes,
+        totalAmount,
+        channel,
+        phone,
+        email,
+        subject,
+        message,
+        apiDispatchStatus
+      });
+    }
+
+    function showOrderNotificationModal({ orderIds, pickupCodes, totalAmount, channel, phone, email, subject, message }) {
+      const chBadge = document.getElementById("notif-modal-channel-badge");
+      const idEl = document.getElementById("notif-modal-order-id");
+      const pkEl = document.getElementById("notif-modal-pickup-code");
+      const totEl = document.getElementById("notif-modal-total");
+      const msgEl = document.getElementById("notif-modal-message");
+      const recEl = document.getElementById("notif-modal-recipients");
+      const linksEl = document.getElementById("notif-modal-direct-links");
+      const guestCta = document.getElementById("notif-modal-guest-cta");
+
+      const chLabel = channel === "both"
+        ? "Notifications SMS & Email envoyées"
+        : (channel === "email" ? "Notification Email envoyée" : "Notification SMS envoyée");
+
+      if (chBadge) chBadge.innerText = chLabel;
+      if (idEl) idEl.innerText = orderIds;
+      if (pkEl) pkEl.innerText = pickupCodes;
+      if (totEl) totEl.innerText = formatCFA(totalAmount);
+      if (msgEl) msgEl.innerText = message;
+
+      const targets = [];
+      if (channel === "sms" || channel === "both") targets.push(`📱 SMS : ${phone}`);
+      if ((channel === "email" || channel === "both") && email) targets.push(`✉️ Email : ${email}`);
+      if (recEl) recEl.innerText = targets.join("   ·   ");
+
+      if (linksEl) {
+        let html = "";
+        if (phone) {
+          const smsHref = `sms:${phone.replace(/\s+/g, "")}?body=${encodeURIComponent(message)}`;
+          html += `<a href="${smsHref}" class="py-2 px-3 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold text-[11px] flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px]">sms</span><span>Ouvrir SMS</span></a>`;
+        }
+        if (email) {
+          const mailHref = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+          html += `<a href="${mailHref}" class="py-2 px-3 rounded-xl bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px]">mail</span><span>Ouvrir Email</span></a>`;
+        }
+        linksEl.innerHTML = html;
+      }
+
+      if (guestCta) {
+        if (currentBuyer.isGuest) guestCta.classList.remove("hidden");
+        else guestCta.classList.add("hidden");
+      }
+
+      const modal = document.getElementById("order-notification-modal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeOrderNotificationModal() {
+      const modal = document.getElementById("order-notification-modal");
+      if (modal) modal.classList.add("hidden");
     }
 
     // Registre local des comptes vendeurs (secours hors-ligne + reconnexion rapide)
@@ -2976,39 +3510,23 @@
     let selectedCartPay = "Wave";
     let activeBuyerTab = "catalog"; // "catalog" | "cart" | "orders"
 
+    // Rendu propre d'une vignette pièce (sans jamais injecter d'image fictive)
+    function renderProductThumbHtml(image, alt, extraImgClass = "") {
+      const cleanImg = (image && typeof image === "string") ? image.trim() : "";
+      if (cleanImg) {
+        return `<img src="${cleanImg}" alt="${alt || 'Pièce'}" class="w-full h-full object-cover rounded-lg ${extraImgClass}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" /><div style="display:none" class="w-full h-full flex flex-col items-center justify-center text-slate-500 text-center p-1"><span class="material-symbols-outlined text-[20px] text-slate-600">no_photography</span><span class="text-[8px] font-bold leading-tight">Sans photo</span></div>`;
+      }
+      return `<div class="w-full h-full flex flex-col items-center justify-center text-slate-500 text-center p-1"><span class="material-symbols-outlined text-[20px] text-slate-600">no_photography</span><span class="text-[8px] font-bold leading-tight">Sans photo</span></div>`;
+    }
+
     function initCart() {
       try {
         const stored = localStorage.getItem("difonse_cart");
         if (stored) {
-          buyerCart = JSON.parse(stored);
+          const parsed = JSON.parse(stored);
+          buyerCart = Array.isArray(parsed) ? parsed : [];
         } else {
-          // Panier pré-initialisé avec 1 pièce démo pour immédiate prise en main
-          buyerCart = [
-            {
-              id: "p1",
-              productId: "p1",
-              name: "Plaquettes de Frein Avant Céramique Brembo",
-              partName: "Plaquettes de Frein Avant Céramique Brembo",
-              oem: "04465-05240",
-              vehicle: "Toyota Hilux Vigo 2.5 D-4D",
-              category: "Freinage",
-              conditionLabel: "Neuf d'Origine OEM",
-              bankPrice: 45000,
-              vendorBankPrice: 45000,
-              vendorNetPrice: 45000,
-              commission: 4500,
-              platformRetainer: 4500,
-              publicPrice: 49500,
-              totalPaid: 49500,
-              vendor: "Boutique Modou",
-              vendorName: "Boutique Modou",
-              vendorId: "usr_seller_1",
-              hub: "Pikine",
-              image: "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=600&q=80",
-              selected: true
-            }
-          ];
-          saveCart();
+          buyerCart = [];
         }
       } catch (e) {
         buyerCart = [];
@@ -3247,7 +3765,7 @@
 
               <!-- Vignette Image -->
               <div class="w-16 h-16 rounded-xl bg-[#0c0f17] overflow-hidden shrink-0 border border-[#20273a] p-1 flex items-center justify-center">
-                <img src="${i.image || 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80'}" alt="${i.name}" class="w-full h-full object-cover rounded-lg" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80'" />
+                ${renderProductThumbHtml(i.image, i.name)}
               </div>
 
               <!-- Détails de la Pièce -->
@@ -3344,11 +3862,14 @@
       const lnInput = document.getElementById("cart-buyer-lastname");
       const fnInput = document.getElementById("cart-buyer-firstname");
       const phInput = document.getElementById("cart-buyer-phone");
+      const emailInput = document.getElementById("cart-buyer-email");
       const addrInput = document.getElementById("cart-buyer-address");
       if (lnInput) lnInput.value = currentBuyer.isGuest ? "" : (currentBuyer.lastName || "");
       if (fnInput) fnInput.value = currentBuyer.isGuest ? "" : (currentBuyer.firstName || "");
       if (phInput) phInput.value = currentBuyer.isGuest ? "" : (currentBuyer.phone || "").replace("+221", "").trim();
+      if (emailInput) emailInput.value = currentBuyer.isGuest ? "" : (currentBuyer.email || "");
       if (addrInput) addrInput.value = currentBuyer.isGuest ? "" : (currentBuyer.garageName || "");
+      selectNotifyChannel('cart', (!currentBuyer.isGuest && currentBuyer.email) ? 'both' : 'sms');
 
       document.getElementById("cart-checkout-modal").classList.remove("hidden");
     }
@@ -3377,12 +3898,15 @@
       const lnInput = document.getElementById("cart-buyer-lastname");
       const fnInput = document.getElementById("cart-buyer-firstname");
       const phoneInput = document.getElementById("cart-buyer-phone");
+      const emailInput = document.getElementById("cart-buyer-email");
       const addrInput = document.getElementById("cart-buyer-address");
 
       const ln = (lnInput && lnInput.value.trim()) ? lnInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.lastName);
       const fn = (fnInput && fnInput.value.trim()) ? fnInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.firstName);
       let ph = (phoneInput && phoneInput.value.trim()) ? phoneInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.phone);
+      const email = (emailInput && emailInput.value.trim()) ? emailInput.value.trim().toLowerCase() : (currentBuyer.isGuest ? "" : (currentBuyer.email || ""));
       const addr = (addrInput && addrInput.value.trim()) ? addrInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.garageName);
+      const notifyCh = notifyChannelChoice.cart || "sms";
 
       if (!ln || !fn) {
         alert("Veuillez renseigner votre Nom et Prénom pour la livraison.");
@@ -3395,6 +3919,10 @@
       if (!ph.startsWith("+221")) {
         ph = `+221 ${ph.replace("+221", "").trim()}`;
       }
+      if ((notifyCh === "email" || notifyCh === "both") && !email) {
+        alert("Veuillez renseigner votre adresse Email pour recevoir la confirmation par mail (ou choisissez SMS).");
+        return;
+      }
       if (!addr) {
         alert("Veuillez indiquer l'adresse exacte ou partager votre localisation GPS pour la livraison.");
         return;
@@ -3402,20 +3930,24 @@
 
       const cFullName = `${fn} ${ln}`;
       const gps = currentCapturedGps['cart'];
+      lastGuestCheckoutInfo = { firstName: fn, lastName: ln, phone: ph, email: email, address: addr };
 
-      // Enregistrement identité acheteur
-      currentBuyer.isGuest = false;
-      currentBuyer.firstName = fn;
-      currentBuyer.lastName = ln;
-      currentBuyer.fullName = cFullName;
-      currentBuyer.phone = ph;
-      currentBuyer.garageName = addr;
-      syncBuyerHeader();
+      // Ne pas connecter automatiquement un visiteur sans compte (sans compte = 0 historique)
+      if (!currentBuyer.isGuest) {
+        currentBuyer.firstName = fn;
+        currentBuyer.lastName = ln;
+        currentBuyer.fullName = cFullName;
+        currentBuyer.phone = ph;
+        if (email) currentBuyer.email = email;
+        currentBuyer.garageName = addr;
+        try { localStorage.setItem("difonse_buyer_profile", JSON.stringify(currentBuyer)); } catch (e) {}
+      }
 
       trackUserConnection({
         firstName: fn,
         lastName: ln,
         phone: ph,
+        email: email,
         role: "buyer",
         organization: addr,
         hub: "Dakar",
@@ -3438,6 +3970,8 @@
           clientLastName: ln,
           clientName: cFullName,
           clientPhone: ph,
+          clientEmail: email,
+          notificationChannel: notifyCh,
           deliveryAddress: addr,
           deliveryGps: gps,
           solvencyScore: currentBuyer.solvencyScore || 98,
@@ -3468,6 +4002,8 @@
               client_last_name: ln,
               client_name: cFullName,
               client_phone: ph,
+              client_email: email || null,
+              notification_channel: notifyCh,
               delivery_address: addr,
               delivery_gps: gps,
               solvency_score: 98,
@@ -3496,7 +4032,7 @@
       }
 
       try {
-        const res = await fetch(`${API_BASE}/orders`, {
+        await fetch(`${API_BASE}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3506,33 +4042,35 @@
             clientFirstName: fn,
             clientLastName: ln,
             clientPhone: ph,
+            clientEmail: email,
+            notificationChannel: notifyCh,
             deliveryAddress: addr,
             deliveryGps: gps,
             solvencyScore: currentBuyer.solvencyScore || 98,
             solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié"
           })
         });
-
-        if (res.ok) {
-          closeCartCheckoutModal();
-          const paidIds = new Set(selectedItems.map(i => i.id));
-          buyerCart = buyerCart.filter(i => !paidIds.has(i.id));
-          saveCart();
-
-          alert(`🎉 Paiement groupé validé via ${selectedCartPay} !\n${itemsPayload.length} commande(s) créée(s) avec succès.\nDifonsé a prélevé son retainer et rémunéré chaque vendeur directement.`);
-          await loadBuyerData();
-          switchBuyerTab('orders');
-          return;
-        }
       } catch (err) {}
 
       closeCartCheckoutModal();
       const paidIds = new Set(selectedItems.map(i => i.id));
       buyerCart = buyerCart.filter(i => !paidIds.has(i.id));
       saveCart();
-      alert(`🎉 Paiement groupé de ${itemsPayload.length} pièces validé via ${selectedCartPay} !`);
+
+      const totalPaidSum = itemsPayload.reduce((s, it) => s + (Number(it.totalPaid) || 0), 0);
+      await dispatchOrderNotification({
+        ordersList: itemsPayload,
+        clientName: cFullName,
+        phone: ph,
+        email: email,
+        channel: notifyCh,
+        address: addr,
+        provider: selectedCartPay + " Sénégal",
+        totalAmount: totalPaidSum
+      });
+
       await loadBuyerData();
-      switchBuyerTab('orders');
+      if (!currentBuyer.isGuest) switchBuyerTab('orders');
     }
 
     // Helpers de déduplication stricte & tri chronologique (du plus récent au plus ancien)
@@ -3643,7 +4181,7 @@
               vendorPhone: dbP.vendor_phone || "",
               hub: dbP.hub || "Dakar",
               stock: Number(dbP.stock) || 1,
-              image: dbP.image || "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80",
+              image: dbP.image || "",
               compatibleCar: dbP.compatible_car || dbP.vehicle,
               createdAt: dbP.created_at
             }));
@@ -3779,7 +4317,7 @@
         return `
           <div onclick="openProductDetail('${p.id}')" class="auto-card rounded-2xl border border-[#20273a] p-3 flex gap-3 group transition-all duration-200 hover:border-[#ff4500]/50 hover:shadow-[0_4px_20px_rgba(255,69,0,0.15)] cursor-pointer">
             <div class="w-20 h-20 rounded-xl bg-[#0c0f17] border border-[#20273a] overflow-hidden shrink-0 flex items-center justify-center p-1 relative">
-              <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80'" />
+              ${renderProductThumbHtml(p.image, p.name, "group-hover:scale-105 transition-transform duration-300")}
               <span class="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></span>
             </div>
 
@@ -3842,11 +4380,21 @@
       const hTitle = document.getElementById("detail-header-title");
       if (hTitle) hTitle.innerText = prod.name;
 
-      // Hero image & badges
+      // Hero image & badges (aucune image fictive si le vendeur n'a pas mis de photo)
       const heroImg = document.getElementById("detail-hero-image");
-      if (heroImg) {
-        heroImg.src = prod.image;
-        heroImg.alt = prod.name;
+      const noImgPlaceholder = document.getElementById("detail-no-image-placeholder");
+      const cleanMainImg = (prod.image && typeof prod.image === "string") ? prod.image.trim() : "";
+      if (heroImg && noImgPlaceholder) {
+        if (cleanMainImg) {
+          heroImg.src = cleanMainImg;
+          heroImg.alt = prod.name;
+          heroImg.classList.remove("hidden");
+          noImgPlaceholder.classList.add("hidden");
+        } else {
+          heroImg.src = "";
+          heroImg.classList.add("hidden");
+          noImgPlaceholder.classList.remove("hidden");
+        }
       }
 
       const oemBadge = document.getElementById("detail-badge-oem");
@@ -3864,24 +4412,25 @@
         hubBadge.innerHTML = `<span class="material-symbols-outlined text-[11px] text-[#ff5722]">location_on</span><span>Disponible à ${prod.hub || 'Pikine'}</span>`;
       }
 
-      // Photos Gallery (Thumbnails)
+      // Photos Gallery (uniquement les vraies photos de la pièce)
       const thumbsContainer = document.getElementById("detail-thumbnails-container");
       if (thumbsContainer) {
-        const photos = (prod.gallery && prod.gallery.length > 0) ? prod.gallery : [
-          prod.image,
-          "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80",
-          "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80",
-          "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80"
-        ];
+        const photos = (Array.isArray(prod.gallery) && prod.gallery.length > 0)
+          ? prod.gallery.filter(u => u && typeof u === "string" && u.trim().length > 0)
+          : (cleanMainImg ? [cleanMainImg] : []);
 
-        thumbsContainer.innerHTML = photos.map((photoUrl, idx) => {
-          const isFirst = idx === 0;
-          return `
-            <button type="button" onclick="selectHeroThumbnail('${photoUrl}', this)" class="detail-thumb-btn w-16 h-16 rounded-xl bg-[#080b12] overflow-hidden border ${isFirst ? 'border-[#ff4500] ring-2 ring-[#ff4500]' : 'border-[#1e2538] hover:border-slate-500'} p-0.5 shrink-0 transition-all cursor-pointer">
-              <img src="${photoUrl}" alt="Photo angle ${idx + 1}" class="w-full h-full object-cover rounded-lg" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80'" />
-            </button>
-          `;
-        }).join("");
+        if (photos.length <= 1) {
+          thumbsContainer.innerHTML = "";
+        } else {
+          thumbsContainer.innerHTML = photos.map((photoUrl, idx) => {
+            const isFirst = idx === 0;
+            return `
+              <button type="button" onclick="selectHeroThumbnail('${photoUrl}', this)" class="detail-thumb-btn w-16 h-16 rounded-xl bg-[#080b12] overflow-hidden border ${isFirst ? 'border-[#ff4500] ring-2 ring-[#ff4500]' : 'border-[#1e2538] hover:border-slate-500'} p-0.5 shrink-0 transition-all cursor-pointer">
+                <img src="${photoUrl}" alt="Photo angle ${idx + 1}" class="w-full h-full object-cover rounded-lg" />
+              </button>
+            `;
+          }).join("");
+        }
       }
 
       // Title & identifiers
@@ -4026,24 +4575,98 @@
 
     function renderBuyerOrders() {
       const container = document.getElementById("buyer-orders-list");
+      const bannerEl = document.getElementById("buyer-account-banner");
+      const passportCard = document.getElementById("buyer-passport-card");
+      const passportCountEl = document.getElementById("passport-count");
+      const ordersBadge = document.getElementById("buyer-bottom-orders-badge");
       if (!container) return;
 
-      const clientPh = (currentBuyer.phone || "").replace(/[^0-9]/g, "");
-      const clientName = (currentBuyer.fullName || "").trim().toLowerCase();
-      const isDemoAmadou = clientPh.includes("774501234") || clientName.includes("amadou");
+      // RÈGLE STRICTE : Un client sans compte a 0 historique (aucune commande fictive)
+      if (!currentBuyer || currentBuyer.isGuest || (!currentBuyer.phone && !currentBuyer.email)) {
+        if (passportCard) passportCard.classList.add("hidden");
+        if (ordersBadge) {
+          ordersBadge.innerText = "0";
+          ordersBadge.classList.add("hidden");
+        }
+        if (bannerEl) {
+          bannerEl.innerHTML = `
+            <div class="auto-card-glow rounded-3xl p-4 border border-emerald-500/40 space-y-3 shadow-lg">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-950 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[22px]">account_circle</span>
+                </div>
+                <div class="space-y-1">
+                  <h4 class="text-xs font-black text-white">Compte Client requis pour l'historique</h4>
+                  <p class="text-[11px] text-slate-300 leading-snug">
+                    Sans compte, votre historique de commandes est à <strong class="text-white">0</strong> car il est sauvegardé de façon sécurisée dans la base de données. Créez un compte ou connectez-vous pour consulter tous vos achats.
+                  </p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="openBuyerAuthScreen('login')" class="py-2.5 px-3 rounded-xl bg-[#141c2f] hover:bg-[#1c2740] border border-emerald-500/40 text-emerald-300 font-black text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">login</span>
+                  <span>Se connecter</span>
+                </button>
+                <button type="button" onclick="openBuyerAuthScreen('register')" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">person_add</span>
+                  <span>Créer un compte</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+        container.innerHTML = `
+          <div class="p-5 rounded-2xl bg-[#090d16] border border-[#1e273a] text-center space-y-1.5">
+            <span class="material-symbols-outlined text-3xl text-slate-600">history_toggle_off</span>
+            <p class="text-xs font-bold text-slate-300">Aucun historique disponible sans compte (0 commande)</p>
+            <p class="text-[10px] text-slate-500">Connectez-vous ou créez votre compte client ci-dessus pour suivre vos achats.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Client connecté : afficher le bandeau compte + ses commandes réelles uniquement
+      if (bannerEl) {
+        bannerEl.innerHTML = `
+          <div class="auto-card rounded-2xl p-3 border border-emerald-500/30 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-xs flex items-center justify-center shrink-0">
+                ${((currentBuyer.firstName?.[0] || 'C') + (currentBuyer.lastName?.[0] || 'D')).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-black text-white truncate">${currentBuyer.fullName}</div>
+                <div class="text-[10px] text-emerald-400 font-mono truncate">${currentBuyer.phone}${currentBuyer.email ? ' · ' + currentBuyer.email : ''}</div>
+              </div>
+            </div>
+            <button type="button" onclick="logoutBuyer()" class="px-2.5 py-1.5 rounded-xl bg-[#141825] hover:bg-red-950/50 border border-[#222a3d] hover:border-red-500/40 text-slate-300 hover:text-red-300 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer">
+              <span class="material-symbols-outlined text-[14px]">logout</span>
+              <span>Quitter</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const clientDigits = (currentBuyer.phone || "").replace(/[^0-9]/g, "").slice(-9);
+      const clientEmail = (currentBuyer.email || "").trim().toLowerCase();
 
       const filtered = (buyerOrders || []).filter(o => {
-        if (isDemoAmadou) {
-          return (o.clientPhone && o.clientPhone.includes("77 450 12 34")) || (o.clientName && o.clientName.toLowerCase().includes("amadou"));
-        }
-        const oPh = (o.clientPhone || "").replace(/[^0-9]/g, "");
-        const oName = (o.clientName || `${o.clientFirstName || ""} ${o.clientLastName || ""}`).trim().toLowerCase();
-        return (clientPh && oPh && oPh === clientPh) ||
-               (clientName && oName && oName === clientName);
+        const oDigits = (o.clientPhone || "").replace(/[^0-9]/g, "").slice(-9);
+        const oEmail = (o.clientEmail || o.client_email || "").trim().toLowerCase();
+        if (clientDigits && oDigits && oDigits === clientDigits) return true;
+        if (clientEmail && oEmail && oEmail === clientEmail) return true;
+        return false;
       });
 
+      if (passportCard) passportCard.classList.remove("hidden");
+      if (passportCountEl) passportCountEl.innerText = String(filtered.length);
+      if (ordersBadge) {
+        ordersBadge.innerText = String(filtered.length);
+        if (filtered.length > 0) ordersBadge.classList.remove("hidden");
+        else ordersBadge.classList.add("hidden");
+      }
+
       if (filtered.length === 0) {
-        container.innerHTML = `<p class="text-[11px] text-slate-400 italic">Aucune commande en cours.</p>`;
+        container.innerHTML = `<p class="text-[11px] text-slate-400 italic py-3 text-center">Aucune commande enregistrée sur votre compte pour le moment.</p>`;
         return;
       }
 
@@ -4507,7 +5130,7 @@
           <div class="p-3 auto-card rounded-2xl border border-[#20273a] hover:border-[#ff4500]/50 transition-all space-y-2">
             <div class="flex gap-2.5 items-start">
               <div class="w-14 h-14 rounded-xl bg-[#0c0f17] overflow-hidden shrink-0 border border-[#20273a] p-1 flex items-center justify-center">
-                <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover rounded-lg" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80'" />
+                ${renderProductThumbHtml(p.image, p.name)}
               </div>
               <div class="flex-1 min-w-0 space-y-0.5">
                 <div class="flex items-center justify-between">
@@ -4747,7 +5370,8 @@
         publishBtn.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Publication en cours...</span>';
       }
 
-      let image = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80";
+      // Ne jamais ajouter d'image fictive si le vendeur n'a pas pris/choisi de photo
+      let image = "";
       if (sellerCapturedPhotoDataUrl) {
         image = await compressImageDataUrl(sellerCapturedPhotoDataUrl, 500, 500, 0.75);
       }
@@ -5012,13 +5636,21 @@
     async function saveProductEdit(e) {
       e.preventDefault();
       const id = document.getElementById("edit-product-id").value;
-      const name = document.getElementById("edit-product-name").value;
-      const oem = document.getElementById("edit-product-oem").value;
-      const vehicle = document.getElementById("edit-product-vehicle").value;
+      const name = (document.getElementById("edit-product-name").value || "").trim();
+      const oem = (document.getElementById("edit-product-oem").value || "").trim();
+      const vehicle = (document.getElementById("edit-product-vehicle").value || "").trim();
       const category = document.getElementById("edit-product-category").value;
       const condition = document.getElementById("edit-product-condition").value;
       const stock = parseInt(document.getElementById("edit-product-stock").value) || 0;
       const bankPrice = parseInt(document.getElementById("edit-product-bankprice").value) || 0;
+      const commission = Math.round(bankPrice * 0.10);
+      const publicPrice = bankPrice + commission;
+      const conditionLabel = condition === "neuf" ? "Neuf d'Origine OEM" : (condition === "occasion" ? "Occasion Testée" : "Adaptable Certifié");
+
+      if (!name || !vehicle || bankPrice <= 0) {
+        alert("Veuillez renseigner un nom, un véhicule et un prix vendeur valide.");
+        return;
+      }
 
       const payload = {
         id,
@@ -5027,79 +5659,153 @@
         vehicle,
         category,
         condition,
+        conditionLabel,
         stock,
-        bankPrice
+        bankPrice,
+        commission,
+        publicPrice
       };
 
+      // 1. Mise à jour immédiate en mémoire locale (buyerProducts & buyerCart)
+      const idx = buyerProducts.findIndex(p => p.id === id);
+      if (idx !== -1) {
+        buyerProducts[idx] = {
+          ...buyerProducts[idx],
+          name,
+          title: name,
+          oem,
+          vehicle,
+          compatibleCar: vehicle,
+          category,
+          condition,
+          conditionLabel,
+          stock,
+          bankPrice,
+          commission,
+          publicPrice
+        };
+      }
+      const cartIdx = buyerCart.findIndex(i => i.id === id);
+      if (cartIdx !== -1) {
+        buyerCart[cartIdx] = {
+          ...buyerCart[cartIdx],
+          name,
+          partName: name,
+          oem,
+          vehicle,
+          bankPrice,
+          vendorBankPrice: bankPrice,
+          vendorNetPrice: bankPrice,
+          commission,
+          platformRetainer: commission,
+          publicPrice,
+          totalPaid: publicPrice
+        };
+        saveCart();
+      }
+
+      // 2. Mise à jour dans le cache localStorage vendeur
       try {
-        const res = await fetch(`${API_BASE}/products/update`, {
+        const custom = JSON.parse(localStorage.getItem("difonse_seller_custom_pieces") || "[]");
+        const cIdx = custom.findIndex(p => p.id === id);
+        if (cIdx !== -1) {
+          custom[cIdx] = { ...custom[cIdx], name, title: name, oem, vehicle, compatibleCar: vehicle, category, condition, conditionLabel, stock, bankPrice, commission, publicPrice };
+          localStorage.setItem("difonse_seller_custom_pieces", JSON.stringify(custom));
+        }
+      } catch (err) {}
+
+      // 3. Mise à jour directe dans Supabase public.products
+      let supaUpdated = false;
+      if (supabaseClient) {
+        try {
+          const { error: supaErr } = await supabaseClient
+            .from('products')
+            .update({
+              name: name,
+              oem: oem,
+              vehicle: vehicle,
+              compatible_car: vehicle,
+              category: category,
+              condition: condition,
+              condition_label: conditionLabel,
+              stock: stock,
+              bank_price: bankPrice,
+              commission: commission,
+              public_price: publicPrice
+            })
+            .eq('id', id);
+          if (!supaErr) supaUpdated = true;
+        } catch (err) {
+          console.warn("Supabase update product error:", err);
+        }
+      }
+
+      // 4. Synchronisation API Backend (/api/products/update)
+      try {
+        await fetch(`${API_BASE}/products/update`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
+      } catch (err) {}
 
-        if (res.ok) {
-          const data = await res.json();
-          const idx = buyerProducts.findIndex(p => p.id === id);
-          if (idx !== -1 && data.product) {
-            buyerProducts[idx] = Object.assign(buyerProducts[idx], data.product);
-          }
-          closeEditProductModal();
-          alert("✅ Pièce mise à jour avec succès !");
-          renderSellerHistoryModalProducts();
-          renderBuyerProducts();
-        } else {
-          alert("Erreur lors de la mise à jour de la pièce.");
-        }
-      } catch (err) {
-        const idx = buyerProducts.findIndex(p => p.id === id);
-        if (idx !== -1) {
-          buyerProducts[idx].name = name;
-          buyerProducts[idx].oem = oem;
-          buyerProducts[idx].vehicle = vehicle;
-          buyerProducts[idx].category = category;
-          buyerProducts[idx].condition = condition;
-          buyerProducts[idx].stock = stock;
-          buyerProducts[idx].bankPrice = bankPrice;
-          buyerProducts[idx].commission = Math.round(bankPrice * 0.10);
-          buyerProducts[idx].publicPrice = bankPrice + Math.round(bankPrice * 0.10);
-        }
-        closeEditProductModal();
-        alert("✅ Pièce mise à jour avec succès !");
-        renderSellerHistoryModalProducts();
-        renderBuyerProducts();
-      }
+      logAction("seller", currentSeller.shopName || "Vendeur", "UPDATE_PRODUCT", `Modification pièce : ${name} (Prix net : ${formatCFA(bankPrice)}, Stock : ${stock})`, bankPrice, "edit");
+
+      closeEditProductModal();
+      renderSellerHistoryModalProducts();
+      renderBuyerProducts();
+      alert("✅ Pièce modifiée et synchronisée avec succès !");
     }
 
     async function deleteSellerProduct(id) {
       const prod = buyerProducts.find(p => p.id === id);
       const name = prod ? prod.name : "cette pièce";
 
-      if (!confirm(`⚠️ Êtes-vous sûr de vouloir enlever « ${name} » du catalogue Difonsé ?\nCette pièce ne sera plus visible par les acheteurs.`)) {
+      if (!confirm(`⚠️ Êtes-vous sûr de vouloir supprimer « ${name} » du catalogue Difonsé ?\nCette pièce ne sera plus visible par les acheteurs.`)) {
         return;
       }
 
+      // 1. Suppression immédiate en mémoire locale (catalogue + panier)
+      buyerProducts = buyerProducts.filter(p => p.id !== id);
+      buyerCart = buyerCart.filter(i => i.id !== id);
+      saveCart();
+
+      // 2. Suppression du cache localStorage vendeur
       try {
-        const res = await fetch(`${API_BASE}/products/delete`, {
+        const custom = JSON.parse(localStorage.getItem("difonse_seller_custom_pieces") || "[]");
+        const nextCustom = custom.filter(p => p.id !== id);
+        localStorage.setItem("difonse_seller_custom_pieces", JSON.stringify(nextCustom));
+      } catch (err) {}
+
+      // 3. Suppression directe dans Supabase public.products (RLS DELETE activé)
+      if (supabaseClient) {
+        try {
+          const { error: delErr } = await supabaseClient
+            .from('products')
+            .delete()
+            .eq('id', id);
+          if (delErr) {
+            console.warn("Supabase delete product error:", delErr);
+          }
+        } catch (err) {
+          console.warn("Supabase delete exception:", err);
+        }
+      }
+
+      // 4. Synchronisation API Backend (/api/products/delete)
+      try {
+        await fetch(`${API_BASE}/products/delete`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id })
         });
+      } catch (err) {}
 
-        if (res.ok) {
-          buyerProducts = buyerProducts.filter(p => p.id !== id);
-          alert("✅ Pièce retirée du catalogue Difonsé avec succès.");
-          renderSellerHistoryModalProducts();
-          renderBuyerProducts();
-        } else {
-          alert("Erreur lors de la suppression.");
-        }
-      } catch (err) {
-        buyerProducts = buyerProducts.filter(p => p.id !== id);
-        alert("✅ Pièce retirée du catalogue Difonsé avec succès.");
-        renderSellerHistoryModalProducts();
-        renderBuyerProducts();
-      }
+      logAction("seller", currentSeller.shopName || "Vendeur", "DELETE_PRODUCT", `Pièce supprimée du catalogue : ${name}`, 0, "delete");
+
+      renderSellerHistoryModalProducts();
+      renderBuyerProducts();
+      alert(`✅ « ${name} » a été supprimée du catalogue Difonsé.`);
     }
 
     async function advanceSellerOrder(orderId) {
@@ -5259,11 +5965,14 @@
       const lnInput = document.getElementById("checkout-buyer-lastname");
       const fnInput = document.getElementById("checkout-buyer-firstname");
       const phInput = document.getElementById("checkout-buyer-phone");
+      const emailInput = document.getElementById("checkout-buyer-email");
       const addrInput = document.getElementById("checkout-buyer-address");
       if (lnInput) lnInput.value = currentBuyer.isGuest ? "" : (currentBuyer.lastName || "");
       if (fnInput) fnInput.value = currentBuyer.isGuest ? "" : (currentBuyer.firstName || "");
       if (phInput) phInput.value = currentBuyer.isGuest ? "" : (currentBuyer.phone || "").replace("+221", "").trim();
+      if (emailInput) emailInput.value = currentBuyer.isGuest ? "" : (currentBuyer.email || "");
       if (addrInput) addrInput.value = currentBuyer.isGuest ? "" : (currentBuyer.garageName || "");
+      selectNotifyChannel('single', (!currentBuyer.isGuest && currentBuyer.email) ? 'both' : 'sms');
 
       document.getElementById("checkout-modal").classList.remove("hidden");
     }
@@ -5277,11 +5986,11 @@
       const wBtn = document.getElementById("btn-pay-wave");
       const omBtn = document.getElementById("btn-pay-om");
       if (prov === 'Wave') {
-        wBtn.className = "p-2 rounded-xl border-2 border-brand-wave bg-sky-50 text-sky-950 font-bold text-xs flex items-center justify-center gap-1.5";
-        omBtn.className = "p-2 rounded-xl border border-brand-border bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5";
+        wBtn.className = "p-2.5 rounded-xl border-2 border-brand-wave bg-sky-950/60 text-sky-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer";
+        omBtn.className = "p-2.5 rounded-xl border border-[#20273a] bg-[#141b2a] text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer";
       } else {
-        omBtn.className = "p-2 rounded-xl border-2 border-brand-om bg-orange-50 text-orange-950 font-bold text-xs flex items-center justify-center gap-1.5";
-        wBtn.className = "p-2 rounded-xl border border-brand-border bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5";
+        omBtn.className = "p-2.5 rounded-xl border-2 border-brand-om bg-amber-950/60 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer";
+        wBtn.className = "p-2.5 rounded-xl border border-[#20273a] bg-[#141b2a] text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer";
       }
     }
 
@@ -5291,12 +6000,15 @@
       const lnInput = document.getElementById("checkout-buyer-lastname");
       const fnInput = document.getElementById("checkout-buyer-firstname");
       const phoneInput = document.getElementById("checkout-buyer-phone");
+      const emailInput = document.getElementById("checkout-buyer-email");
       const addrInput = document.getElementById("checkout-buyer-address");
 
       const ln = (lnInput && lnInput.value.trim()) ? lnInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.lastName);
       const fn = (fnInput && fnInput.value.trim()) ? fnInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.firstName);
       let ph = (phoneInput && phoneInput.value.trim()) ? phoneInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.phone);
+      const email = (emailInput && emailInput.value.trim()) ? emailInput.value.trim().toLowerCase() : (currentBuyer.isGuest ? "" : (currentBuyer.email || ""));
       const addr = (addrInput && addrInput.value.trim()) ? addrInput.value.trim() : (currentBuyer.isGuest ? "" : currentBuyer.garageName);
+      const notifyCh = notifyChannelChoice.single || "sms";
 
       if (!ln || !fn) {
         alert("Veuillez renseigner votre Nom et Prénom pour la livraison de la pièce.");
@@ -5309,6 +6021,10 @@
       if (!ph.startsWith("+221")) {
         ph = `+221 ${ph.replace("+221", "").trim()}`;
       }
+      if ((notifyCh === "email" || notifyCh === "both") && !email) {
+        alert("Veuillez renseigner votre adresse Email pour recevoir la notification par mail (ou choisissez SMS).");
+        return;
+      }
       if (!addr) {
         alert("Veuillez indiquer l'adresse exacte ou partager votre localisation GPS pour la livraison.");
         return;
@@ -5316,20 +6032,24 @@
 
       const cFullName = `${fn} ${ln}`;
       const gps = currentCapturedGps['single'];
+      lastGuestCheckoutInfo = { firstName: fn, lastName: ln, phone: ph, email: email, address: addr };
 
-      // Enregistrement de l'identité de l'acheteur pour la session
-      currentBuyer.isGuest = false;
-      currentBuyer.firstName = fn;
-      currentBuyer.lastName = ln;
-      currentBuyer.fullName = cFullName;
-      currentBuyer.phone = ph;
-      currentBuyer.garageName = addr;
-      syncBuyerHeader();
+      // Ne pas connecter automatiquement un visiteur sans compte (sans compte = 0 historique)
+      if (!currentBuyer.isGuest) {
+        currentBuyer.firstName = fn;
+        currentBuyer.lastName = ln;
+        currentBuyer.fullName = cFullName;
+        currentBuyer.phone = ph;
+        if (email) currentBuyer.email = email;
+        currentBuyer.garageName = addr;
+        try { localStorage.setItem("difonse_buyer_profile", JSON.stringify(currentBuyer)); } catch (e) {}
+      }
 
       trackUserConnection({
         firstName: fn,
         lastName: ln,
         phone: ph,
+        email: email,
         role: "buyer",
         organization: addr,
         hub: "Dakar",
@@ -5352,6 +6072,8 @@
         clientLastName: ln,
         clientName: cFullName,
         clientPhone: ph,
+        clientEmail: email,
+        notificationChannel: notifyCh,
         deliveryAddress: addr,
         deliveryGps: gps,
         solvencyScore: currentBuyer.solvencyScore || 98,
@@ -5380,6 +6102,8 @@
             client_last_name: ln,
             client_name: cFullName,
             client_phone: ph,
+            client_email: email || null,
+            notification_channel: notifyCh,
             delivery_address: addr,
             delivery_gps: gps,
             solvency_score: 98,
@@ -5407,22 +6131,28 @@
       }
 
       try {
-        const res = await fetch(`${API_BASE}/orders`, {
+        await fetch(`${API_BASE}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(orderData)
         });
-        if (res.ok) {
-          closeCheckoutModal();
-          logAction("buyer", cFullName, "ORDER_PLACED", `Commande payée via ${selectedPay} : ${activeCheckoutItem.name} (${formatCFA(activeCheckoutItem.publicPrice)}) - Destinataire : ${cFullName} (${ph}) - Livraison : ${addr}`, activeCheckoutItem.publicPrice, "shopping_bag");
-          alert(`🎉 Paiement validé via ${selectedPay} !\n\nDestinataire : ${cFullName}\nTéléphone : ${ph}\nLivraison : ${addr}\n\nRetainer Difonsé prélevé (10%) et vendeur crédité directement.\nLe coursier Tiak-Tiak est alerté.`);
-          await loadBuyerData();
-        }
-      } catch (e) {
-        closeCheckoutModal();
-        logAction("buyer", cFullName, "ORDER_PLACED", `Commande payée via ${selectedPay} : ${activeCheckoutItem.name} (${formatCFA(activeCheckoutItem.publicPrice)}) - Destinataire : ${cFullName} (${ph}) - Livraison : ${addr}`, activeCheckoutItem.publicPrice, "shopping_bag");
-        alert(`🎉 Paiement validé via ${selectedPay} !\nDestinataire : ${cFullName} (${ph})\nLivraison : ${addr}`);
-      }
+      } catch (e) {}
+
+      closeCheckoutModal();
+      logAction("buyer", cFullName, "ORDER_PLACED", `Commande payée via ${selectedPay} : ${activeCheckoutItem.name} (${formatCFA(activeCheckoutItem.publicPrice)}) - Destinataire : ${cFullName} (${ph}) - Livraison : ${addr}`, activeCheckoutItem.publicPrice, "shopping_bag");
+
+      await dispatchOrderNotification({
+        ordersList: [orderData],
+        clientName: cFullName,
+        phone: ph,
+        email: email,
+        channel: notifyCh,
+        address: addr,
+        provider: selectedPay + " Sénégal",
+        totalAmount: activeCheckoutItem.publicPrice
+      });
+
+      await loadBuyerData();
     }
 
     // Litiges

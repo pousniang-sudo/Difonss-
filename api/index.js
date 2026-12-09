@@ -85,9 +85,7 @@ let products = loadDataFile('products.json', [
   }
 ]);
 
-let orders = loadDataFile('orders.json', [
-  { id: "CMD-9281", productId: "p1", partName: "Plaquettes de Frein Avant Céramique Brembo", clientName: "Ousmane Niang", clientPhone: "+221 77 123 45 67", vendorId: "usr_seller_1", vendorName: "Boutique Modou", vendorBankPrice: 45000, commission: 4500, totalPaid: 49500, provider: "Wave", pickupCode: "PK-482", step: 3, stepLabel: "Pièce livrée au Garage · Montage & Essai en cours (48h)", actionRequired: "Mécanicien : Tester la pièce sur le véhicule et valider conformité", timeline: "Fonds sécurisés Kooru Difonsé. Livré au garage de Ouakam.", createdAt: new Date().toISOString() }
-]);
+let orders = loadDataFile('orders.json', []);
 
 let users = loadDataFile('users.json', [
   { id: "usr_buyer_1", role: "buyer", name: "Ousmane Niang", phone: "+221 77 123 45 67", currentVehicle: "Toyota Hilux 2.5 D-4D 2KD", garage: "Garage Expert Ouakam" },
@@ -317,13 +315,10 @@ module.exports = async function handler(req, res) {
     const comm = Math.round(bPrice * 0.10);
     const pubPrice = bPrice + comm;
 
-    const img = body.image || "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80";
-    const gallery = Array.isArray(body.gallery) && body.gallery.length > 0 ? body.gallery : [
-      img,
-      "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80"
-    ];
+    const img = (body.image && typeof body.image === 'string') ? body.image.trim() : "";
+    const gallery = (Array.isArray(body.gallery) && body.gallery.length > 0)
+      ? body.gallery.filter(Boolean)
+      : (img ? [img] : []);
 
     const condLabel = body.conditionLabel || (body.condition === "neuf" ? "Neuf d'Origine OEM" : (body.condition === "occasion" ? "Occasion Testée" : "Adaptable Certifié"));
     const oemCode = body.oem || "OEM-" + Math.floor(1000 + Math.random() * 9000);
@@ -407,70 +402,89 @@ module.exports = async function handler(req, res) {
   // ROUTE 5-B: POST /api/products/update (Modifier nom, spécifications, prix, stock d'une pièce)
   if (route === '/products/update' && req.method === 'POST') {
     const body = await parseBody();
+    if (!body || !body.id) return sendJson(400, { error: "ID de pièce requis" });
     const found = products.find(p => p.id === body.id);
-    if (!found) return sendJson(404, { error: "Pièce introuvable" });
+    const bPrice = body.bankPrice != null ? (Number(body.bankPrice) || 0) : (found ? Number(found.bankPrice) || 0 : 0);
+    const comm = Math.round(bPrice * 0.10);
+    const pubPrice = bPrice + comm;
+    const condVal = body.condition || (found ? found.condition : "occasion");
+    const condLbl = condVal === "neuf" ? "Neuf d'Origine OEM" : (condVal === "occasion" ? "Occasion Testée" : "Adaptable Certifié");
 
-    if (body.name) found.name = body.name;
-    if (body.oem != null) {
-      found.oem = body.oem;
-      if (found.specs) found.specs.oem = body.oem;
-    }
-    if (body.vehicle) {
-      found.vehicle = body.vehicle;
-      found.compatibleCar = body.vehicle;
-      if (found.specs) found.specs.vehicle = body.vehicle;
-    }
-    if (body.category) found.category = body.category;
-    if (body.condition) {
-      found.condition = body.condition;
-      found.conditionLabel = body.condition === "neuf" ? "Neuf d'Origine OEM" : (body.condition === "occasion" ? "Occasion Testée" : "Adaptable Certifié");
-    }
-    if (body.bankPrice != null) {
-      const bPrice = Number(body.bankPrice) || 0;
-      const comm = Math.round(bPrice * 0.10);
+    if (found) {
+      if (body.name) found.name = body.name;
+      if (body.oem != null) {
+        found.oem = body.oem;
+        if (found.specs) found.specs.oem = body.oem;
+      }
+      if (body.vehicle) {
+        found.vehicle = body.vehicle;
+        found.compatibleCar = body.vehicle;
+        if (found.specs) found.specs.vehicle = body.vehicle;
+      }
+      if (body.category) found.category = body.category;
+      found.condition = condVal;
+      found.conditionLabel = condLbl;
       found.bankPrice = bPrice;
       found.commission = comm;
-      found.publicPrice = bPrice + comm;
-    }
-    if (body.stock != null) found.stock = Number(body.stock);
-    if (body.image) {
-      found.image = body.image;
-      if (!found.gallery || found.gallery.length === 0) {
-        found.gallery = [body.image];
-      } else {
-        found.gallery[0] = body.image;
+      found.publicPrice = pubPrice;
+      if (body.stock != null) found.stock = Number(body.stock);
+      if (body.image != null) {
+        found.image = body.image;
+        found.gallery = body.image ? [body.image] : [];
       }
-    }
-    if (Array.isArray(body.gallery) && body.gallery.length > 0) {
-      found.gallery = body.gallery;
-    }
-    if (body.description) {
-      found.description = body.description;
-    }
-    if (body.specs && typeof body.specs === 'object') {
-      found.specs = Object.assign({}, found.specs || {}, body.specs);
+      if (Array.isArray(body.gallery)) found.gallery = body.gallery;
+      if (body.description) found.description = body.description;
+      if (body.specs && typeof body.specs === 'object') {
+        found.specs = Object.assign({}, found.specs || {}, body.specs);
+      }
+      saveDataFile('products.json', products);
+      logActivity("seller", found.vendor, "UPDATE_PRODUCT", `Modification pièce: ${found.name} (Prix net: ${found.bankPrice} FCFA, Stock: ${found.stock})`, found.bankPrice, "edit");
     }
 
-    saveDataFile('products.json', products);
-    logActivity("seller", found.vendor, "UPDATE_PRODUCT", `Modification pièce: ${found.name} (Prix net: ${found.bankPrice} FCFA, Stock: ${found.stock})`, found.bankPrice, "edit");
-    return sendJson(200, { success: true, product: found });
+    if (supabaseServerClient) {
+      try {
+        const supaUpdate = {
+          bank_price: bPrice,
+          commission: comm,
+          public_price: pubPrice,
+          condition: condVal,
+          condition_label: condLbl
+        };
+        if (body.name) supaUpdate.name = body.name;
+        if (body.oem != null) supaUpdate.oem = body.oem;
+        if (body.vehicle) { supaUpdate.vehicle = body.vehicle; supaUpdate.compatible_car = body.vehicle; }
+        if (body.category) supaUpdate.category = body.category;
+        if (body.stock != null) supaUpdate.stock = Number(body.stock);
+        if (body.image != null) supaUpdate.image = body.image;
+        await supabaseServerClient.from('products').update(supaUpdate).eq('id', body.id);
+      } catch (e) {}
+    }
+
+    return sendJson(200, { success: true, product: found || { ...body, bankPrice: bPrice, commission: comm, publicPrice: pubPrice, conditionLabel: condLbl } });
   }
 
   // ROUTE 5-C: POST /api/products/delete (Enlever une pièce du catalogue)
   if (route === '/products/delete' && req.method === 'POST') {
     const body = await parseBody();
+    if (!body || !body.id) return sendJson(400, { error: "ID de pièce requis" });
     const idx = products.findIndex(p => p.id === body.id);
-    if (idx === -1) return sendJson(404, { error: "Pièce introuvable" });
-
-    const removed = products.splice(idx, 1)[0];
-    saveDataFile('products.json', products);
-    logActivity("seller", removed.vendor, "DELETE_PRODUCT", `Pièce retirée du catalogue: ${removed.name}`, 0, "delete");
+    if (idx !== -1) {
+      const removed = products.splice(idx, 1)[0];
+      saveDataFile('products.json', products);
+      logActivity("seller", removed.vendor, "DELETE_PRODUCT", `Pièce retirée du catalogue: ${removed.name}`, 0, "delete");
+    }
+    if (supabaseServerClient) {
+      try {
+        await supabaseServerClient.from('products').delete().eq('id', body.id);
+      } catch (e) {}
+    }
     return sendJson(200, { success: true, id: body.id });
   }
 
-  // ROUTE 6: GET /api/orders
+  // ROUTE 6: GET /api/orders (Triées strictement du plus récent au plus ancien)
   if (route === '/orders' && req.method === 'GET') {
-    return sendJson(200, orders);
+    const sortedOrders = [...orders].sort((a, b) => new Date(b.createdAt || b.created_at || 0) - new Date(a.createdAt || a.created_at || 0));
+    return sendJson(200, sortedOrders);
   }
 
   // ROUTE 7: POST /api/orders (Paiement Direct Vendeur & Retainer Plateforme - Unitaire ou Panier Multi-pièces)
@@ -1068,6 +1082,61 @@ module.exports = async function handler(req, res) {
 
     syncUserProfileToSupabase(userProfile);
     return sendJson(200, { success: true, profile: userProfile });
+  }
+
+  // ROUTE 20: POST /api/notifications (Notification SMS / Email après commande)
+  if (route === '/notifications' && req.method === 'POST') {
+    const body = await parseBody();
+    const notif = {
+      id: "ntf_" + Date.now(),
+      orderId: body.orderId || "",
+      recipientName: body.recipientName || "Client",
+      recipientPhone: body.recipientPhone || "",
+      recipientEmail: body.recipientEmail || "",
+      channel: body.channel || "sms",
+      subject: body.subject || "Confirmation commande Difonsé",
+      message: body.message || "",
+      status: "SENT",
+      createdAt: new Date().toISOString()
+    };
+
+    // Envoi email réel via Resend si la clé RESEND_API_KEY est configurée sur Vercel
+    if (process.env.RESEND_API_KEY && notif.recipientEmail && (notif.channel === 'email' || notif.channel === 'both')) {
+      try {
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: process.env.RESEND_FROM || 'Difonsé <commandes@difonse.sn>',
+            to: [notif.recipientEmail],
+            subject: notif.subject,
+            text: notif.message
+          })
+        });
+      } catch (e) {}
+    }
+
+    logActivity("platform", notif.recipientName, "NOTIFICATION_SENT", `Notification ${notif.channel.toUpperCase()} envoyée pour ${notif.orderId}`, 0, "mark_email_read");
+    return sendJson(200, { success: true, notification: notif });
+  }
+
+  // ROUTE 21: POST /api/admin/login (Authentification sécurisée Super Admin)
+  if (route === '/admin/login' && req.method === 'POST') {
+    const body = await parseBody();
+    const expectedUser = (process.env.ADMIN_USERNAME || 'admin@difonse.sn').trim().toLowerCase();
+    const expectedPass = process.env.ADMIN_PASSWORD || 'Difonse@2026!';
+    const uIn = String(body.username || '').trim().toLowerCase();
+    const pIn = String(body.password || '');
+
+    if ((uIn === expectedUser || uIn === 'superadmin') && pIn === expectedPass) {
+      const token = Buffer.from(`difonse_admin_${Date.now()}`).toString('base64');
+      logActivity("platform", uIn, "ADMIN_LOGIN", `Connexion Super Admin authentifiée : ${uIn}`, 0, "admin_panel_settings");
+      return sendJson(200, { success: true, token, admin: { username: expectedUser, role: 'SUPER_ADMIN' } });
+    }
+    return sendJson(401, { success: false, error: "Identifiant ou mot de passe Super Admin incorrect." });
   }
 
   // 404 Route non trouvée

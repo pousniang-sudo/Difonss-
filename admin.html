@@ -64,6 +64,66 @@
 </head>
 <body class="h-full flex flex-col antialiased selection:bg-admin-accent selection:text-slate-900">
 
+  <!-- ================= PORTAIL D'AUTHENTIFICATION SUPER ADMIN ================= -->
+  <div id="admin-auth-gate" class="fixed inset-0 z-[200] bg-[#070b18] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-admin-card border border-admin-border rounded-3xl p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.75)] space-y-6">
+      <div class="text-center space-y-3">
+        <div class="inline-flex h-14 px-4 bg-white rounded-2xl items-center justify-center border border-slate-600 shadow-md">
+          <img src="assets/logo.png" alt="Logo Difonsé" class="h-9 w-auto object-contain">
+        </div>
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 text-[10px] font-black uppercase tracking-wider">
+            <span class="material-symbols-outlined text-[13px]">lock</span>
+            <span>Accès Restreint · Supervision DG</span>
+          </div>
+          <h1 class="text-xl font-black text-white tracking-tight">Connexion Super Admin</h1>
+          <p class="text-xs text-slate-400">
+            Veuillez vous authentifier pour accéder au Back-End Difonsé, aux transactions et aux profils utilisateurs.
+          </p>
+        </div>
+      </div>
+
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label for="admin-login-username" class="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Identifiant Administrateur (Email) :</label>
+          <div class="relative">
+            <span class="material-symbols-outlined text-[18px] text-slate-500 absolute left-3 top-2.5">admin_panel_settings</span>
+            <input type="text" id="admin-login-username" required autocomplete="username" placeholder="admin@difonse.sn" class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-admin-accent focus:ring-1 focus:ring-admin-accent transition-all placeholder:text-slate-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="admin-login-password" class="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Mot de passe :</label>
+          <div class="relative">
+            <span class="material-symbols-outlined text-[18px] text-slate-500 absolute left-3 top-2.5">key</span>
+            <input type="password" id="admin-login-password" required autocomplete="current-password" placeholder="••••••••••••" class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-admin-accent focus:ring-1 focus:ring-admin-accent transition-all placeholder:text-slate-500" />
+          </div>
+        </div>
+
+        <div id="admin-login-error" class="hidden p-3 rounded-xl bg-red-950/70 border border-red-500/50 text-red-300 text-xs font-bold flex items-center gap-2">
+          <span class="material-symbols-outlined text-[16px] text-red-400 shrink-0">error</span>
+          <span id="admin-login-error-text">Identifiant ou mot de passe incorrect.</span>
+        </div>
+
+        <button type="submit" id="btn-admin-login-submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">verified_user</span>
+          <span>Déverrouiller le Back-End</span>
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-admin-border/60 flex items-center justify-between text-[11px] text-slate-500">
+        <a href="/" class="hover:text-slate-300 flex items-center gap-1 font-bold">
+          <span class="material-symbols-outlined text-[14px]">arrow_back</span>
+          <span>Retour au catalogue</span>
+        </a>
+        <span class="font-mono text-[10px]">Difonsé Sécurité</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APPLICATION BACK-END PROTÉGÉE ================= -->
+  <div id="admin-protected-app" class="hidden flex-1 flex flex-col">
+
   <!-- ================= TOP ADMIN BAR ================= -->
   <header class="bg-admin-card/95 backdrop-blur-md border-b border-admin-border sticky top-0 z-50 shadow-lg">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-2.5 space-y-3">
@@ -95,6 +155,10 @@
           <button onclick="loadAllAdminData(); loadSupabaseProfilesAndTrackingData();" title="Rafraîchir toutes les données" class="px-3 py-2 rounded-xl bg-admin-bg hover:bg-admin-cardLight border border-admin-border text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap cursor-pointer">
             <span class="material-symbols-outlined text-[17px] text-admin-accent">refresh</span>
             <span class="hidden sm:inline">Actualiser</span>
+          </button>
+          <button onclick="logoutAdmin()" title="Déconnexion Super Admin" class="px-3 py-2 rounded-xl bg-red-950/70 hover:bg-red-900 border border-red-700/60 text-red-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap cursor-pointer">
+            <span class="material-symbols-outlined text-[17px]">logout</span>
+            <span class="hidden sm:inline">Déconnexion</span>
           </button>
         </div>
       </div>
@@ -569,6 +633,7 @@
 
     </div>
   </main>
+  </div><!-- Fin #admin-protected-app -->
 
   <!-- ================= LOGIQUE JAVASCRIPT DU BACK-END ================= -->
   <script>
@@ -1021,13 +1086,122 @@
     let adminActivities = [];
     let adminDisputes = [];
     let adminPayouts = [];
+    let adminPollingStarted = false;
 
-    document.addEventListener("DOMContentLoaded", () => {
+    const ADMIN_FALLBACK_USERS = ["admin@difonse.sn", "superadmin"];
+    const ADMIN_FALLBACK_HASH = "b529dd9e46d86b6f1dd121ae31e4eff5400d51e4fe7a2f46d834237c9fe5b349";
+
+    async function sha256Hex(str) {
+      const buf = new TextEncoder().encode(str);
+      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function unlockAdminDashboard() {
+      const gate = document.getElementById("admin-auth-gate");
+      const app = document.getElementById("admin-protected-app");
+      if (gate) gate.classList.add("hidden");
+      if (app) app.classList.remove("hidden");
+
       loadAllAdminData();
       loadSupabaseProfilesAndTrackingData();
-      // Auto-refresh fluide pour un suivi en temps réel des actions et profils sans surcharge
-      setInterval(loadAllAdminData, 4000);
-      setInterval(loadSupabaseProfilesAndTrackingData, 5000);
+
+      if (!adminPollingStarted) {
+        adminPollingStarted = true;
+        setInterval(loadAllAdminData, 4000);
+        setInterval(loadSupabaseProfilesAndTrackingData, 5000);
+      }
+    }
+
+    async function handleAdminLogin(e) {
+      if (e) e.preventDefault();
+      const userEl = document.getElementById("admin-login-username");
+      const passEl = document.getElementById("admin-login-password");
+      const errBox = document.getElementById("admin-login-error");
+      const errText = document.getElementById("admin-login-error-text");
+      const btn = document.getElementById("btn-admin-login-submit");
+
+      const username = (userEl ? userEl.value : "").trim().toLowerCase();
+      const password = passEl ? passEl.value : "";
+
+      if (errBox) errBox.classList.add("hidden");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Vérification...</span>`;
+      }
+
+      let authenticated = false;
+      let token = "";
+
+      // 1. Vérification côté serveur (/api/admin/login)
+      try {
+        const res = await fetch(`${API_BASE}/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.success) {
+            authenticated = true;
+            token = data.token || ("adm_" + Date.now());
+          }
+        } else if (res.status === 401) {
+          authenticated = false;
+        } else {
+          // Fallback SHA-256 uniquement si l'API est indisponible (hébergement statique pur)
+          const h = await sha256Hex(password);
+          if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
+            authenticated = true;
+            token = "adm_static_" + Date.now();
+          }
+        }
+      } catch (err) {
+        const h = await sha256Hex(password);
+        if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
+          authenticated = true;
+          token = "adm_static_" + Date.now();
+        }
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<span class="material-symbols-outlined text-[18px]">verified_user</span><span>Déverrouiller le Back-End</span>`;
+      }
+
+      if (!authenticated) {
+        if (errText) errText.innerText = "Identifiant ou mot de passe Super Admin incorrect.";
+        if (errBox) errBox.classList.remove("hidden");
+        if (passEl) passEl.value = "";
+        return;
+      }
+
+      try {
+        sessionStorage.setItem("difonse_admin_auth_token", token);
+        sessionStorage.setItem("difonse_admin_user", username);
+      } catch (err) {}
+
+      unlockAdminDashboard();
+    }
+
+    function logoutAdmin() {
+      try {
+        sessionStorage.removeItem("difonse_admin_auth_token");
+        sessionStorage.removeItem("difonse_admin_user");
+      } catch (err) {}
+      const gate = document.getElementById("admin-auth-gate");
+      const app = document.getElementById("admin-protected-app");
+      const passEl = document.getElementById("admin-login-password");
+      if (passEl) passEl.value = "";
+      if (app) app.classList.add("hidden");
+      if (gate) gate.classList.remove("hidden");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const existingToken = sessionStorage.getItem("difonse_admin_auth_token");
+      if (existingToken) {
+        unlockAdminDashboard();
+      }
     });
 
     function switchAdminTab(tab) {
@@ -1110,6 +1284,7 @@
 
       for (const o of sorted) {
         const id = String(o.id || "");
+        if (id === "CMD-9281") continue; // Ignorer l'ancienne commande démo fictive
         if (id && seenIds.has(id)) continue;
 
         const oTime = getAdminTimestampMs(o);
@@ -1335,14 +1510,16 @@
 
       const filter = document.getElementById("filter-transactions-status").value;
 
-      const filteredOrders = adminOrders.filter(o => {
-        if (filter === "ALL") return true;
-        if (filter === "GUARANTEE") return o.step === 2 || o.step === 3;
-        if (filter === "CONFIRMED") return o.step === 4;
-        if (filter === "RETURNED") return o.step === 5 || o.status === "RETURNED_REFUNDED" || o.status === "CANCELLED";
-        if (filter === "DISPUTE") return o.step >= 5;
-        return true;
-      });
+      const filteredOrders = [...adminOrders]
+        .filter(o => {
+          if (filter === "ALL") return true;
+          if (filter === "GUARANTEE") return o.step === 2 || o.step === 3;
+          if (filter === "CONFIRMED") return o.step === 4;
+          if (filter === "RETURNED") return o.step === 5 || o.status === "RETURNED_REFUNDED" || o.status === "CANCELLED";
+          if (filter === "DISPUTE") return o.step >= 5;
+          return true;
+        })
+        .sort((a, b) => getAdminTimestampMs(b) - getAdminTimestampMs(a));
 
       if (filteredOrders.length === 0) {
         tbody.innerHTML = `<tr><td colspan="10" class="text-center py-6 text-slate-500 italic">Aucune transaction enregistrée.</td></tr>`;
@@ -1712,7 +1889,14 @@
       const prod = adminProducts.find(p => p.id === order.productId);
       const partImg = document.getElementById("modal-order-part-image");
       if (partImg) {
-        partImg.src = (prod && prod.image) || 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80';
+        const realImg = (prod && prod.image && String(prod.image).trim()) ? String(prod.image).trim() : "";
+        if (realImg) {
+          partImg.src = realImg;
+          partImg.classList.remove("hidden");
+        } else {
+          partImg.src = "";
+          partImg.classList.add("hidden");
+        }
       }
 
       const partVeh = document.getElementById("modal-order-part-vehicle");
@@ -2116,8 +2300,8 @@
             <tr class="hover:bg-slate-800/40">
               <td class="py-2.5 px-3">
                 <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-lg bg-[#0e121d] border border-[#20273a] overflow-hidden shrink-0">
-                    <img src="${p.image || ''}" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80'" />
+                  <div class="w-8 h-8 rounded-lg bg-[#0e121d] border border-[#20273a] overflow-hidden shrink-0 flex items-center justify-center">
+                    ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover" />` : `<span class="material-symbols-outlined text-[15px] text-slate-600">no_photography</span>`}
                   </div>
                   <div>
                     <span class="font-extrabold text-white block truncate max-w-[200px]">${p.name}</span>

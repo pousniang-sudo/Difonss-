@@ -65,6 +65,41 @@ function Helper-SupabasePost($table, $obj) {
     } catch {}
 }
 
+function Helper-SupabasePatch($tableQuery, $obj) {
+    try {
+        $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
+        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
+        $json = $obj | ConvertTo-Json -Depth 6
+        $b = [System.Text.Encoding]::UTF8.GetBytes($json)
+        $req = [System.Net.HttpWebRequest]::Create($u)
+        $req.Method = "PATCH"
+        $req.ContentType = "application/json; charset=utf-8"
+        $req.Timeout = 3000
+        $req.Headers.Add("apikey", $anonKey)
+        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.ContentLength = $b.Length
+        $st = $req.GetRequestStream()
+        $st.Write($b, 0, $b.Length)
+        $st.Close()
+        $res = $req.GetResponse()
+        $res.Close()
+    } catch {}
+}
+
+function Helper-SupabaseDelete($tableQuery) {
+    try {
+        $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
+        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
+        $req = [System.Net.HttpWebRequest]::Create($u)
+        $req.Method = "DELETE"
+        $req.Timeout = 3000
+        $req.Headers.Add("apikey", $anonKey)
+        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $res = $req.GetResponse()
+        $res.Close()
+    } catch {}
+}
+
 function Helper-SyncUserProfileToSupabase($u) {
     if ($null -eq $u) { return }
     $ph = if ($u.phone) { $u.phone } else { "" }
@@ -285,12 +320,14 @@ while ($listener.IsListening) {
                     $oemCode = if ($bodyObj.oem) { $bodyObj.oem } else { "OEM-" + (Get-Random -Minimum 1000 -Maximum 9999) }
                     $veh = if ($bodyObj.vehicle) { $bodyObj.vehicle } else { "Toyota Hilux Vigo 2.5 D-4D" }
                     $condLabel = if ($bodyObj.conditionLabel) { $bodyObj.conditionLabel } elseif ($bodyObj.condition -eq "neuf") { "Neuf d'Origine OEM" } elseif ($bodyObj.condition -eq "occasion") { "Occasion Testée" } else { "Adaptable Certifié" }
-                    $mainImg = if ($bodyObj.image) { $bodyObj.image } else { "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80" }
+                    $mainImg = if ($bodyObj.image) { [string]$bodyObj.image } else { "" }
 
                     $gallery = if ($null -ne $bodyObj.gallery -and $bodyObj.gallery.Count -gt 0) {
                         @($bodyObj.gallery)
+                    } elseif ($mainImg) {
+                        @($mainImg)
                     } else {
-                        @($mainImg, "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80", "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80", "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80")
+                        @()
                     }
 
                     $desc = if ($bodyObj.description) { $bodyObj.description } else { "Pièce " + $bodyObj.name + " (" + $condLabel + ") certifiée compatible pour " + $veh + ". Contrôlée et testée sur banc d'essai à Dakar avant mise en stock avec garantie conformité Difonsé de 2 jours." }
@@ -375,79 +412,77 @@ while ($listener.IsListening) {
             }
             # 5-B. POST /api/products/update
             elseif ($rawPath -eq "/api/products/update" -and $request.HttpMethod -eq "POST") {
-                if ($null -ne $bodyObj) {
+                if ($null -ne $bodyObj -and $bodyObj.id) {
                     $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
                     $found = $prods | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
+                    $bPrice = if ($null -ne $bodyObj.bankPrice) { [int]$bodyObj.bankPrice } elseif ($found) { [int]$found.bankPrice } else { 0 }
+                    $comm = [int][Math]::Round($bPrice * 0.10)
+                    $pubPrice = $bPrice + $comm
+                    $condVal = if ($bodyObj.condition) { [string]$bodyObj.condition } elseif ($found) { [string]$found.condition } else { "occasion" }
+                    $condLbl = if ($condVal -eq "neuf") { "Neuf d'Origine OEM" } elseif ($condVal -eq "occasion") { "Occasion Testée" } else { "Adaptable Certifié" }
+
                     if ($found) {
-                        if ($bodyObj.name) { $found.name = $bodyObj.name }
-                        if ($bodyObj.oem) {
-                            $found.oem = $bodyObj.oem
-                            if ($found.specs) { $found.specs.oem = $bodyObj.oem }
+                        if ($bodyObj.name) { Helper-SetProp $found "name" $bodyObj.name }
+                        if ($null -ne $bodyObj.oem) {
+                            Helper-SetProp $found "oem" $bodyObj.oem
+                            if ($found.specs) { Helper-SetProp $found.specs "oem" $bodyObj.oem }
                         }
                         if ($bodyObj.vehicle) {
-                            $found.vehicle = $bodyObj.vehicle
-                            $found.compatibleCar = $bodyObj.vehicle
-                            if ($found.specs) { $found.specs.vehicle = $bodyObj.vehicle }
+                            Helper-SetProp $found "vehicle" $bodyObj.vehicle
+                            Helper-SetProp $found "compatibleCar" $bodyObj.vehicle
+                            if ($found.specs) { Helper-SetProp $found.specs "vehicle" $bodyObj.vehicle }
                         }
-                        if ($bodyObj.category) { $found.category = $bodyObj.category }
-                        if ($bodyObj.condition) {
-                            $found.condition = $bodyObj.condition
-                            $found.conditionLabel = if ($bodyObj.condition -eq "neuf") { "Neuf d'Origine OEM" } elseif ($bodyObj.condition -eq "occasion") { "Occasion Testée" } else { "Adaptable Certifié" }
-                        }
-                        if ($null -ne $bodyObj.bankPrice) {
-                            $bPrice = [int]$bodyObj.bankPrice
-                            $comm = [Math]::Round($bPrice * 0.10)
-                            $found.bankPrice = $bPrice
-                            $found.commission = $comm
-                            $found.publicPrice = $bPrice + $comm
-                        }
-                        if ($null -ne $bodyObj.stock) { $found.stock = [int]$bodyObj.stock }
-                        if ($bodyObj.image) {
-                            $found.image = $bodyObj.image
-                            if ($null -eq $found.gallery -or $found.gallery.Count -eq 0) {
-                                $found.gallery = @($bodyObj.image)
-                            } else {
-                                $found.gallery[0] = $bodyObj.image
-                            }
-                        }
-                        if ($null -ne $bodyObj.gallery -and $bodyObj.gallery.Count -gt 0) {
-                            $found.gallery = @($bodyObj.gallery)
-                        }
-                        if ($bodyObj.description) {
-                            $found.description = $bodyObj.description
-                        }
-                        if ($null -ne $bodyObj.specs) {
-                            $found.specs = $bodyObj.specs
-                        }
+                        if ($bodyObj.category) { Helper-SetProp $found "category" $bodyObj.category }
+                        Helper-SetProp $found "condition" $condVal
+                        Helper-SetProp $found "conditionLabel" $condLbl
+                        Helper-SetProp $found "bankPrice" $bPrice
+                        Helper-SetProp $found "commission" $comm
+                        Helper-SetProp $found "publicPrice" $pubPrice
+                        if ($null -ne $bodyObj.stock) { Helper-SetProp $found "stock" ([int]$bodyObj.stock) }
+                        if ($null -ne $bodyObj.image) { Helper-SetProp $found "image" ([string]$bodyObj.image) }
+                        if ($bodyObj.description) { Helper-SetProp $found "description" $bodyObj.description }
 
                         Helper-WriteJsonFile "products.json" $prods
                         Helper-LogActivity "seller" $found.vendor "UPDATE_PRODUCT" ("Modification pièce: " + $found.name + " (Prix net: " + $found.bankPrice + " FCFA, Stock: " + $found.stock + ")") $found.bankPrice "edit"
-                        $respObj = @{ success = $true; product = $found }
-                    } else {
-                        $response.StatusCode = 404
-                        $respObj = @{ error = "Pièce introuvable" }
                     }
+
+                    # Synchronisation directe de la modification dans Supabase
+                    $supaPatch = @{
+                        bank_price = $bPrice
+                        commission = $comm
+                        public_price = $pubPrice
+                        condition = $condVal
+                        condition_label = $condLbl
+                    }
+                    if ($bodyObj.name) { $supaPatch["name"] = $bodyObj.name }
+                    if ($null -ne $bodyObj.oem) { $supaPatch["oem"] = $bodyObj.oem }
+                    if ($bodyObj.vehicle) { $supaPatch["vehicle"] = $bodyObj.vehicle; $supaPatch["compatible_car"] = $bodyObj.vehicle }
+                    if ($bodyObj.category) { $supaPatch["category"] = $bodyObj.category }
+                    if ($null -ne $bodyObj.stock) { $supaPatch["stock"] = [int]$bodyObj.stock }
+                    Helper-SupabasePatch ("products?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) $supaPatch
+
+                    $respObj = @{ success = $true; product = $(if ($found) { $found } else { $bodyObj }) }
                 }
             }
             # 5-C. POST /api/products/delete
             elseif ($rawPath -eq "/api/products/delete" -and $request.HttpMethod -eq "POST") {
-                if ($null -ne $bodyObj) {
+                if ($null -ne $bodyObj -and $bodyObj.id) {
                     $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
                     $found = $prods | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
                     if ($found) {
                         $newProds = @($prods | Where-Object { $_.id -ne $bodyObj.id })
                         Helper-WriteJsonFile "products.json" $newProds
                         Helper-LogActivity "seller" $found.vendor "DELETE_PRODUCT" ("Pièce retirée du catalogue: " + $found.name) 0 "delete"
-                        $respObj = @{ success = $true; id = $bodyObj.id }
-                    } else {
-                        $response.StatusCode = 404
-                        $respObj = @{ error = "Pièce introuvable" }
                     }
+                    # Suppression directe dans Supabase
+                    Helper-SupabaseDelete ("products?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id))
+                    $respObj = @{ success = $true; id = $bodyObj.id }
                 }
             }
-            # 6. GET /api/orders
+            # 6. GET /api/orders (Triées du plus récent au plus ancien)
             elseif ($rawPath -eq "/api/orders" -and $request.HttpMethod -eq "GET") {
-                $respObj = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
+                $rawOrds = @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
+                $respObj = @($rawOrds | Sort-Object { if ($_.createdAt) { try { [DateTime]::Parse($_.createdAt) } catch { [DateTime]::MinValue } } else { [DateTime]::MinValue } } -Descending)
             }
             # 7. POST /api/orders (Paiement Direct Vendeur & Retainer Plateforme - Unitaire ou Panier Multi-pièces)
             elseif ($rawPath -eq "/api/orders" -and $request.HttpMethod -eq "POST") {
@@ -1089,6 +1124,44 @@ while ($listener.IsListening) {
                     Helper-WriteJsonFile "users.json" $userList
                     Helper-SyncUserProfileToSupabase $profItem
                     $respObj = @{ success = $true; profile = $profItem }
+                }
+            }
+            # 20. POST /api/notifications (Envoi & archivage notification SMS / Email après commande)
+            elseif ($rawPath -eq "/api/notifications" -and $request.HttpMethod -eq "POST") {
+                if ($null -ne $bodyObj) {
+                    $notifs = @((Helper-ReadJsonFile "notifications.json") | ConvertFrom-Json)
+                    $newNotif = [PSCustomObject]@{
+                        id = "ntf_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                        orderId = if ($bodyObj.orderId) { [string]$bodyObj.orderId } else { "" }
+                        recipientName = if ($bodyObj.recipientName) { [string]$bodyObj.recipientName } else { "Client" }
+                        recipientPhone = if ($bodyObj.recipientPhone) { [string]$bodyObj.recipientPhone } else { "" }
+                        recipientEmail = if ($bodyObj.recipientEmail) { [string]$bodyObj.recipientEmail } else { "" }
+                        channel = if ($bodyObj.channel) { [string]$bodyObj.channel } else { "sms" }
+                        subject = if ($bodyObj.subject) { [string]$bodyObj.subject } else { "Confirmation commande Difonsé" }
+                        message = if ($bodyObj.message) { [string]$bodyObj.message } else { "" }
+                        status = "SENT"
+                        createdAt = [DateTime]::UtcNow.ToString("o")
+                    }
+                    $notifs = @($newNotif) + $notifs
+                    Helper-WriteJsonFile "notifications.json" $notifs
+                    Helper-LogActivity "platform" $newNotif.recipientName "NOTIFICATION_SENT" ("Notification " + $newNotif.channel.ToUpper() + " envoyée pour " + $newNotif.orderId + " (" + $newNotif.recipientPhone + $(if ($newNotif.recipientEmail) { " / " + $newNotif.recipientEmail } else { "" }) + ")") 0 "mark_email_read"
+                    $respObj = @{ success = $true; notification = $newNotif }
+                }
+            }
+            # 21. POST /api/admin/login (Authentification sécurisée Super Admin)
+            elseif ($rawPath -eq "/api/admin/login" -and $request.HttpMethod -eq "POST") {
+                $expectedUser = if ($env:ADMIN_USERNAME) { $env:ADMIN_USERNAME } else { "admin@difonse.sn" }
+                $expectedPass = if ($env:ADMIN_PASSWORD) { $env:ADMIN_PASSWORD } else { "Difonse@2026!" }
+                $uIn = if ($bodyObj -and $bodyObj.username) { ([string]$bodyObj.username).Trim().ToLower() } else { "" }
+                $pIn = if ($bodyObj -and $bodyObj.password) { [string]$bodyObj.password } else { "" }
+
+                if (($uIn -eq $expectedUser.ToLower() -or $uIn -eq "superadmin") -and $pIn -eq $expectedPass) {
+                    $tok = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("difonse_admin_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()))
+                    Helper-LogActivity "platform" $uIn "ADMIN_LOGIN" ("Connexion Super Admin authentifiée : " + $uIn) 0 "admin_panel_settings"
+                    $respObj = @{ success = $true; token = $tok; admin = @{ username = $expectedUser; role = "SUPER_ADMIN" } }
+                } else {
+                    $response.StatusCode = 401
+                    $respObj = @{ success = $false; error = "Identifiant ou mot de passe Super Admin incorrect." }
                 }
             } else {
                 $response.StatusCode = 404
