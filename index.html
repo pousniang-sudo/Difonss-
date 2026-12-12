@@ -645,30 +645,7 @@
         <!-- ========================================================== -->
         <div id="buyer-tabview-catalog" class="space-y-4">
 
-          <!-- 1. CARTE VÉHICULE ACTIF (MON GARAGE) -->
-          <div class="auto-card p-4 rounded-3xl space-y-2.5 relative overflow-hidden group">
-            <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
-            <div class="flex justify-between items-center text-[11px]">
-              <div class="flex items-center gap-1.5 text-slate-400 font-bold">
-                <span class="text-xs">🚗</span>
-                <span class="uppercase tracking-wider text-[10px]">Véhicule Actif</span>
-              </div>
-              <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                ✓ 100% Compatible Garanti
-              </span>
-            </div>
-            <div class="flex items-center gap-3.5">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#1a2032] to-[#0f1422] border border-[#252f44] flex items-center justify-center text-2xl shadow-inner shrink-0">
-                🚙
-              </div>
-              <div>
-                <h3 class="font-extrabold text-sm text-white" id="buyer-active-vehicle">Toyota Hilux Vigo 2.5 D-4D</h3>
-                <p class="text-[10px] text-slate-400 font-mono mt-0.5">Moteur 2KD-FTV · Plaque DK-8492-BC</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. BANDEAU HÉROS : TROUVER PAR PHOTO OU VOCAL WOLOF EN GRAND -->
+          <!-- 1. BANDEAU HÉROS : TROUVER PAR PHOTO OU VOCAL WOLOF EN GRAND -->
           <div class="auto-card-glow rounded-3xl p-4 text-white shadow-xl space-y-3 relative overflow-hidden">
             <div class="flex items-center justify-between">
               <div>
@@ -717,11 +694,17 @@
             </div>
           </div>
 
-          <!-- 3. BARRE DE RECHERCHE & FILTRES RAPIDES (STYLE RIVET AUTO) -->
+          <!-- 2. BARRE DE RECHERCHE PAR PIÈCE, MODÈLE DE VÉHICULE & ANNÉE -->
           <div class="auto-card p-3 rounded-2xl space-y-2.5 border-[#20273a]">
-            <div class="relative">
-              <span class="absolute left-3 top-2.5 material-symbols-outlined text-[18px] text-slate-500">search</span>
-              <input type="text" id="buyer-search" onkeyup="filterBuyerProducts()" placeholder="Chercher plaquette, alternateur, turbo..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 min-w-0">
+                <span class="absolute left-3 top-2.5 material-symbols-outlined text-[18px] text-slate-500">search</span>
+                <input type="text" id="buyer-search" oninput="filterBuyerProducts()" placeholder="Pièce ou modèle (ex: Hilux, Alternateur...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
+              </div>
+              <div class="relative w-24 shrink-0">
+                <span class="absolute left-2.5 top-2.5 material-symbols-outlined text-[15px] text-slate-500">calendar_today</span>
+                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-8 pr-2 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
+              </div>
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto text-[10px] font-bold text-slate-400 pt-0.5">
@@ -1314,19 +1297,24 @@
               <input type="text" id="seller-piece-name" required placeholder="Ex: Alternateur 150A Original, Injecteur..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0a0d14] border-2 border-[#1e273a] font-extrabold text-sm text-white outline-none focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] transition-all" />
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Véhicule compatible :</label>
-                <input type="text" id="seller-piece-car" required placeholder="Ex: Toyota Hilux" class="w-full px-3 py-2 rounded-xl bg-[#0a0d14] border border-[#1e273a] font-bold text-xs text-white outline-none focus:border-[#ff4500] transition-all" />
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Modèle du véhicule :</label>
+                <input type="text" id="seller-piece-car" required placeholder="Ex: Toyota Hilux, Peugeot 308" class="w-full px-3 py-2 rounded-xl bg-[#0a0d14] border border-[#1e273a] font-bold text-xs text-white outline-none focus:border-[#ff4500] transition-all" />
               </div>
               <div>
-                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">État de la pièce :</label>
-                <select id="seller-piece-condition" class="w-full px-2.5 py-2 rounded-xl bg-[#0a0d14] border border-[#1e273a] font-bold text-xs text-white outline-none focus:border-[#ff4500] transition-all">
-                  <option value="occasion">Occasion Testée</option>
-                  <option value="neuf">Neuf d'Origine OEM</option>
-                  <option value="adaptable">Adaptable Certifié</option>
-                </select>
+                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Année :</label>
+                <input type="text" id="seller-piece-year" required placeholder="Ex: 2015" class="w-full px-2.5 py-2 rounded-xl bg-[#0a0d14] border border-[#1e273a] font-bold text-xs text-white font-mono outline-none focus:border-[#ff4500] transition-all" />
               </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">État de la pièce :</label>
+              <select id="seller-piece-condition" class="w-full px-2.5 py-2 rounded-xl bg-[#0a0d14] border border-[#1e273a] font-bold text-xs text-white outline-none focus:border-[#ff4500] transition-all">
+                <option value="occasion">Occasion Testée</option>
+                <option value="neuf">Neuf d'Origine OEM</option>
+                <option value="adaptable">Adaptable Certifié</option>
+              </select>
             </div>
 
             <!-- CALCULATEUR EN DIRECT EN GRAND -->
@@ -4284,34 +4272,58 @@
 
     function renderBuyerProducts() {
       const qInput = document.getElementById("buyer-search");
+      const yearInput = document.getElementById("buyer-search-year");
       const q = (qInput ? qInput.value : "").toLowerCase().trim();
+      const yQuery = (yearInput ? yearInput.value : "").replace(/[^0-9]/g, "").trim();
       const container = document.getElementById("buyer-products-list");
       if (!container) return;
 
       const norm = str => String(str || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
       const normCat = norm(selectedCat);
+      const qTokens = q ? norm(q).split(/\s+/).filter(Boolean) : [];
+
+      const matchesYear = (p, yrStr) => {
+        if (!yrStr) return true;
+        const haystack = `${p.vehicle || ''} ${p.compatibleCar || ''} ${p.years || ''} ${(p.specs && p.specs.years) || ''} ${p.name || ''}`;
+        if (haystack.includes(yrStr)) return true;
+        if (yrStr.length === 4) {
+          const yrNum = parseInt(yrStr, 10);
+          const rangeRegex = /(\d{4})\s*[-–/]\s*(\d{4})/g;
+          let m;
+          while ((m = rangeRegex.exec(haystack)) !== null) {
+            const startY = parseInt(m[1], 10);
+            const endY = parseInt(m[2], 10);
+            if (yrNum >= startY && yrNum <= endY) return true;
+          }
+        }
+        return false;
+      };
 
       const filtered = buyerProducts.filter(p => {
         const pName = norm(p.name || p.title || 'Pièce');
         const pOem = norm(p.oem || '');
         const pVeh = norm(p.vehicle || p.compatibleCar || '');
+        const pYears = norm(p.years || (p.specs && p.specs.years) || '');
         const pCat = norm(p.category || '');
+        const fullText = `${pName} ${pOem} ${pVeh} ${pYears}`;
 
-        const matchQ = !q || pName.includes(q) || pOem.includes(q) || pVeh.includes(q);
+        const matchQ = qTokens.length === 0 || qTokens.every(tok => fullText.includes(tok));
+        const matchYear = matchesYear(p, yQuery);
         const matchCat = normCat === "all" || pCat === normCat || (normCat === "electricite" && pCat.includes("electr")) || (normCat === "freinage" && pCat.includes("frein")) || (normCat === "moteur" && pCat.includes("moteur")) || (normCat === "suspension" && pCat.includes("suspens"));
 
-        return matchQ && matchCat;
+        return matchQ && matchYear && matchCat;
       });
 
       document.getElementById("buyer-items-count").innerText = `${filtered.length} pièce${filtered.length > 1 ? 's' : ''}`;
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 border border-[#20273a]">Aucune pièce trouvée pour ce véhicule.</div>`;
+        container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 border border-[#20273a]">Aucune pièce trouvée pour ce modèle ou cette année.</div>`;
         return;
       }
 
       container.innerHTML = filtered.map(p => {
         const isInCart = buyerCart.some(i => i.id === p.id);
+        const vehLabel = p.vehicle || p.compatibleCar || "";
 
         return `
           <div onclick="openProductDetail('${p.id}')" class="auto-card rounded-2xl border border-[#20273a] p-3 flex gap-3 group transition-all duration-200 hover:border-[#ff4500]/50 hover:shadow-[0_4px_20px_rgba(255,69,0,0.15)] cursor-pointer">
@@ -4326,18 +4338,15 @@
                   <span class="text-slate-400 font-mono">OEM: ${p.oem || 'N/A'}</span>
                   <span class="text-emerald-400 flex items-center gap-0.5 font-black">
                     <span class="material-symbols-outlined text-[11px]">verified</span>
-                    100% Compatible
+                    Garantie 48H
                   </span>
                 </div>
                 <h3 class="font-bold text-xs text-white leading-snug line-clamp-1 group-hover:text-orange-400 transition-colors">${p.name}</h3>
+                ${vehLabel ? `<p class="text-[10px] text-cyan-300 font-bold truncate flex items-center gap-1"><span class="material-symbols-outlined text-[11px] text-cyan-400">directions_car</span><span class="truncate">${vehLabel}</span></p>` : ''}
                 <p class="text-[10px] text-slate-400 flex items-center gap-1">
                   <span class="material-symbols-outlined text-[11px] text-[#ff5714]">location_on</span>
-                  <span>${p.hub} · ${p.vendor}</span>
+                  <span class="truncate">${p.hub} · ${p.vendor}</span>
                 </p>
-                <div class="text-[9px] text-orange-400 font-bold flex items-center gap-0.5 pt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">visibility</span>
-                  <span>Détails techniques &amp; photos</span>
-                </div>
               </div>
 
               <div class="pt-2 flex items-center justify-between border-t border-[#1c2436] gap-1.5 mt-1" onclick="event.stopPropagation()">
@@ -5346,7 +5355,8 @@
     async function handleSellerHeroAddPiece(e) {
       if (e) e.preventDefault();
       const name = (document.getElementById("seller-piece-name").value || "").trim();
-      const vehicle = (document.getElementById("seller-piece-car").value || "").trim();
+      const carModel = (document.getElementById("seller-piece-car").value || "").trim();
+      const carYear = (document.getElementById("seller-piece-year")?.value || "").trim();
       const condition = document.getElementById("seller-piece-condition").value;
       const bankPrice = parseInt(document.getElementById("seller-bank-price").value) || 0;
 
@@ -5354,14 +5364,20 @@
         alert("Veuillez indiquer le nom de la pièce.");
         return;
       }
-      if (!vehicle) {
-        alert("Veuillez indiquer le véhicule compatible.");
+      if (!carModel) {
+        alert("Veuillez indiquer le modèle du véhicule compatible.");
+        return;
+      }
+      if (!carYear) {
+        alert("Veuillez préciser l'année du véhicule (ex: 2015 ou 2012-2016).");
         return;
       }
       if (bankPrice <= 500) {
         alert("Veuillez saisir un prix vendeur valide (supérieur à 500 FCFA).");
         return;
       }
+
+      const vehicle = carModel.includes(carYear) ? carModel : `${carModel} (${carYear})`;
 
       const publishBtn = document.getElementById("btn-seller-publish");
       if (publishBtn) {
@@ -5390,6 +5406,7 @@
         name,
         oem: oemCode,
         vehicle,
+        years: carYear,
         category: "moteur",
         condition,
         conditionLabel: condLabel,
@@ -5579,6 +5596,8 @@
       if (feedbackBox) feedbackBox.classList.add("hidden");
       const searchInput = document.getElementById("buyer-search");
       if (searchInput) searchInput.value = "";
+      const yearInput = document.getElementById("buyer-search-year");
+      if (yearInput) yearInput.value = "";
       filterBuyerProducts();
     }
 
