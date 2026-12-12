@@ -608,30 +608,29 @@
     <div id="screen-buyer" class="flex-1 flex flex-col bg-[#090d16] text-white pb-20">
       
       <!-- Top App Bar Acheteur Simplifiée & Épurée -->
-      <header class="bg-[#0c0f17]/95 backdrop-blur-md border-b border-[#1c2436] px-3.5 sm:px-4 py-2.5 sticky top-7 z-40 shadow-md flex items-center justify-between">
-        <!-- Écriteau Catalogue -->
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-[#141825] border border-[#222a3d] flex items-center justify-center text-orange-500 shadow-sm shrink-0">
-            <span class="material-symbols-outlined text-[19px]">menu_book</span>
+      <header class="bg-[#0c0f17]/95 backdrop-blur-md border-b border-[#1c2436] px-3 sm:px-4 py-2.5 sticky top-7 z-40 shadow-md flex items-center justify-between gap-2">
+        <!-- Logo Officiel Difonsé (identique au Back-End) + Écriteau Catalogue -->
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="h-9 px-2 bg-white rounded-xl flex items-center justify-center border border-slate-600 shadow-sm shrink-0">
+            <img src="assets/logo.png" alt="Logo Difonsé" class="h-6 w-auto object-contain">
           </div>
-          <div>
-            <h1 class="text-xs sm:text-sm font-black text-white tracking-tight flex items-center gap-1.5">
+          <div class="min-w-0">
+            <h1 class="text-xs sm:text-sm font-black text-white tracking-tight leading-tight truncate">
               <span id="buyer-header-name">Catalogue</span>
-              <span class="text-[10px] text-slate-400 font-normal">de pièces &amp; services</span>
             </h1>
-            <p class="text-[10px] text-emerald-400 flex items-center gap-1 font-semibold" id="buyer-header-garage">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Pièces Certifiées · Garantie 48H</span>
+            <p class="text-[9px] sm:text-[10px] text-emerald-400 flex items-center gap-1 font-semibold truncate" id="buyer-header-garage">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+              <span class="truncate">Pièces · Garantie 48H</span>
             </p>
           </div>
         </div>
 
         <!-- Seul et unique bouton Espace Vendeur (+ Aide vocale Wolof) -->
-        <div class="flex items-center gap-2">
-          <button onclick="playWolofAudio('buyer')" title="Aide vocale Wolof" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-amber-400 transition-colors">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="playWolofAudio('buyer')" title="Aide vocale Wolof" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-amber-400 transition-colors cursor-pointer shrink-0">
             <span class="material-symbols-outlined text-[17px]">volume_up</span>
           </button>
-          <button onclick="goToSellerPortal()" class="px-3.5 py-1.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border border-orange-400/40">
+          <button onclick="goToSellerPortal()" class="px-3 py-1.5 bg-gradient-to-r from-[#ff4500] to-[#e63900] hover:brightness-110 text-white font-black text-[11px] sm:text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border border-orange-400/40 whitespace-nowrap">
             <span class="material-symbols-outlined text-[16px]">storefront</span>
             <span>Espace Vendeur</span>
           </button>
