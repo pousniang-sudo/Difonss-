@@ -1943,17 +1943,15 @@ while ($listener.IsListening) {
             elseif ($rawPath -eq "/api/lexicon/export-csv" -and $request.HttpMethod -eq "GET") {
                 $ds = Voice-LoadDataset
                 $lines = New-Object System.Collections.ArrayList
-                [void]$lines.Add("code;category_id;canonical_name;variants_fr;variants_wo;variants_autre")
+                [void]$lines.Add("id;categorie;nom_canonique;synonymes_et_variantes")
                 foreach ($t in @($ds.partTerms)) {
                     $vVal = @($t.variants | Where-Object { -not $_.status -or $_.status -eq 'VALIDEE' })
-                    $vFr = (@($vVal | Where-Object { $_.language -eq 'FR' } | ForEach-Object { $_.text }) -join '|')
-                    $vWo = (@($vVal | Where-Object { $_.language -eq 'WO' } | ForEach-Object { $_.text }) -join '|')
-                    $vAu = (@($vVal | Where-Object { $_.language -eq 'AUTRE' } | ForEach-Object { $_.text }) -join '|')
-                    [void]$lines.Add("$($t.code);$($t.category_id);$($t.canonical_name);$vFr;$vWo;$vAu")
+                    $syn = (@($vVal | ForEach-Object { $_.text }) -join '|')
+                    [void]$lines.Add("$($t.code);$($t.category_id);$($t.canonical_name);$syn")
                 }
                 $csvOut = ($lines -join "`n")
                 $response.ContentType = "text/csv; charset=utf-8"
-                $response.AddHeader("Content-Disposition", 'attachment; filename="difonse-lexique-pieces-export.csv"')
+                $response.AddHeader("Content-Disposition", 'attachment; filename="difonse-lexique-pieces-v1.csv"')
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($csvOut)
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
@@ -1962,11 +1960,13 @@ while ($listener.IsListening) {
             }
             # 29. POST /api/lexicon/import-csv
             elseif ($rawPath -eq "/api/lexicon/import-csv" -and $request.HttpMethod -eq "POST") {
+                $script:VoiceDatasetCache = $null
                 $csvText = if ($bodyObj -and $bodyObj.csv) { ([string]$bodyObj.csv).Trim() } else { "" }
                 $termsCount = 0; $varsCount = 0
                 foreach ($line in ($csvText -split "`r?`n")) {
                     $l = $line.Trim()
-                    if ([string]::IsNullOrWhiteSpace($l) -or $l.StartsWith("code;")) { continue }
+                    $lowL = $l.ToLower()
+                    if ([string]::IsNullOrWhiteSpace($l) -or $lowL.StartsWith("code;") -or $lowL.StartsWith("id;")) { continue }
                     $cols = $l.Split(';')
                     if ($cols.Count -lt 3) { continue }
                     $code = $cols[0].Trim(); $cat = $cols[1].Trim(); $cname = $cols[2].Trim()

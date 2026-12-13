@@ -1686,30 +1686,31 @@ module.exports = async function handler(req, res) {
     return sendJson(200, { success: true, variant: saved });
   }
 
-  // ROUTE 28: GET /api/lexicon/export-csv (§5.3 Export CSV format ; et |)
+  // ROUTE 28: GET /api/lexicon/export-csv (§5.3 Export CSV format officiel id;categorie;nom_canonique;synonymes_et_variantes)
   if (route === '/lexicon/export-csv' && req.method === 'GET') {
     const { partTerms } = await loadLexiconDataset();
-    const lines = ['code;category_id;canonical_name;variants_fr;variants_wo;variants_autre'];
+    const lines = ['id;categorie;nom_canonique;synonymes_et_variantes'];
     partTerms.forEach(t => {
       const vars = (t.variants || []).filter(v => (v.status || 'VALIDEE') === 'VALIDEE');
-      const vFr = vars.filter(v => v.language === 'FR').map(v => v.text).join('|');
-      const vWo = vars.filter(v => v.language === 'WO').map(v => v.text).join('|');
-      const vAu = vars.filter(v => v.language === 'AUTRE').map(v => v.text).join('|');
-      lines.push(`${t.code};${t.category_id || ''};${t.canonical_name || ''};${vFr};${vWo};${vAu}`);
+      const syn = vars.map(v => v.text).join('|');
+      lines.push(`${t.code};${t.category_id || ''};${t.canonical_name || ''};${syn}`);
     });
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="difonse-lexique-pieces-export.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="difonse-lexique-pieces-v1.csv"');
     return res.end(lines.join('\n'));
   }
 
-  // ROUTE 29: POST /api/lexicon/import-csv (§5.3 Import CSV format ; et |)
+  // ROUTE 29: POST /api/lexicon/import-csv (§5.3 Import CSV format ; et | — supporte 4 colonnes officielles ou 6 colonnes)
   if (route === '/lexicon/import-csv' && req.method === 'POST') {
     const body = await parseBody();
     const csvText = String(body.csv || '').trim();
     if (!csvText) return sendJson(400, { error: "Contenu CSV vide." });
 
-    const lines = csvText.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('code;'));
+    const lines = csvText.split(/\r?\n/).filter(l => {
+      const low = l.trim().toLowerCase();
+      return low && !low.startsWith('code;') && !low.startsWith('id;');
+    });
     let termsImported = 0;
     let variantsImported = 0;
 
