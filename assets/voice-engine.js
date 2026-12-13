@@ -485,8 +485,8 @@
     };
   }
 
-  // Filtrage du catalogue produits à partir des critères vocaux extraits
-  function filterCatalogByVoiceCriteria(products, extraction) {
+  // Filtrage intelligent du catalogue produits à partir des critères vocaux + variantes du lexique
+  function filterCatalogByVoiceCriteria(products, extraction, lexiconTerms) {
     if (!Array.isArray(products) || !extraction) return [];
     const partLabel = extraction.part ? normalizeVoiceText(extraction.part.label) : '';
     const partNoStop = stripFrenchStopwords(partLabel);
@@ -496,26 +496,58 @@
     const model = extraction.vehicle && extraction.vehicle.model ? normalizeVoiceText(extraction.vehicle.model) : '';
     const year = extraction.vehicle && extraction.vehicle.year ? String(extraction.vehicle.year) : '';
 
-    return products.filter(p => {
-      const pName = normalizeVoiceText(p.name || p.title || '');
-      const pVeh = normalizeVoiceText(`${p.vehicle || ''} ${p.compatibleCar || ''} ${p.years || ''} ${(p.specs && p.specs.years) || ''}`);
+    // Construire tous les mots-clés associés à la pièce (nom canonique + variantes validées du lexique)
+    const partKeywords = new Set();
+    const addTokens = (txt) => {
+      const n = stripFrenchStopwords(normalizeVoiceText(txt));
+      if (!n) return;
+      if (n.length >= 3) partKeywords.add(n);
+      n.split(' ').forEach(t => {
+        if (t.length >= 4) {
+          partKeywords.add(t);
+          if (t.endsWith('s') && t.length >= 5) partKeywords.add(t.slice(0, -1));
+        }
+      });
+    };
+    if (partLabel) addTokens(partLabel);
+    if (extraction.part && extraction.part.matchedVariantText) addTokens(extraction.part.matchedVariantText);
+    if (Array.isArray(lexiconTerms) && (partId || partCode)) {
+      const termObj = lexiconTerms.find(t => (partId && String(t.id) === String(partId)) || (partCode && t.code === partCode));
+      if (termObj && Array.isArray(termObj.variants)) {
+        termObj.variants.forEach(v => {
+          if (!v.status || v.status === 'VALIDEE') addTokens(v.text);
+        });
+      }
+    }
+    const kwList = Array.from(partKeywords);
 
-      let partMatch = true;
+    const scored = [];
+    for (const p of products) {
+      const pName = normalizeVoiceText(p.name || p.title || '');
+      const pOem = normalizeVoiceText(p.oem || '');
+      const pVeh = normalizeVoiceText(`${p.vehicle || ''} ${p.compatibleCar || ''} ${p.compatible_car || ''} ${p.years || ''} ${(p.specs && p.specs.years) || ''}`);
+      const pFull = `${pName} ${pOem}`;
+
+      let partMatch = !partLabel;
       if (partLabel) {
-        const directTermLink = (partId && p.partTermId && String(p.partTermId) === String(partId)) ||
-                               (partCode && p.partTermCode && p.partTermCode === partCode);
-        const tokens = partNoStop.split(' ').filter(t => t.length >= 3);
-        const textMatch = tokens.length > 0
-          ? tokens.some(t => pName.includes(t))
-          : pName.includes(partLabel);
+        const directTermLink =
+          (partId && (String(p.partTermId || p.part_term_id || '') === String(partId))) ||
+          (partCode && ((p.partTermCode || p.part_term_code) === partCode));
+        const textMatch = kwList.length > 0
+          ? kwList.some(kw => pFull.includes(kw))
+          : pFull.includes(partNoStop || partLabel);
         partMatch = directTermLink || textMatch;
       }
 
+      if (!partMatch) continue;
+
       let vehicleMatch = true;
-      if (model) {
-        vehicleMatch = pVeh.includes(model) || (brand && pVeh.includes(brand));
-      } else if (brand) {
-        vehicleMatch = pVeh.includes(brand);
+      let vehicleStrict = false;
+      if (model || brand) {
+        const hasModel = model ? pVeh.includes(model) : false;
+        const hasBrand = brand ? pVeh.includes(brand) : false;
+        vehicleMatch = hasModel || hasBrand;
+        vehicleStrict = hasModel || (!model && hasBrand);
       }
 
       let yearMatch = true;
@@ -528,14 +560,34 @@
           if (m) {
             yearMatch = yrNum >= parseInt(m[1], 10) && yrNum <= parseInt(m[2], 10);
           } else {
-            // Si le produit n'a pas d'année précisée, on le garde comme candidat compatible
             yearMatch = !/\b(19\d\d|20\d\d)\b/.test(pVeh);
           }
         }
       }
 
-      return partMatch && vehicleMatch && yearMatch;
+      let rank = 1;
+      let matchLevel = 'part_only';
+      if (vehicleStrict && yearMatch) {
+        rank = 3;
+        matchLevel = 'exact';
+      } else if (vehicleMatch) {
+        rank = 2;
+        matchLevel = 'part_vehicle';
+      }
+
+      scored.push({
+        ...p,
+        _voiceMatchLevel: matchLevel,
+        _voiceRank: rank
+      });
+    }
+
+    scored.sort((a, b) => {
+      if (b._voiceRank !== a._voiceRank) return b._voiceRank - a._voiceRank;
+      return (Number(b.stock) || 0) - (Number(a.stock) || 0);
     });
+
+    return scored;
   }
 
   return {

@@ -684,14 +684,14 @@
                 </div>
               </label>
 
-              <!-- 2. VOCAL WOLOF GRAND FORMAT -->
+              <!-- 2. RECHERCHE VOCALE CATALOGUE GRAND FORMAT -->
               <button type="button" onclick="startBuyerVoiceSearch()" id="btn-buyer-voice-search" class="p-3.5 rounded-2xl bg-[#0d111c]/80 hover:bg-[#131929] border-2 border-orange-500/80 text-center flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-md">
                 <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ff4500] to-amber-500 text-white flex items-center justify-center shadow-[0_4px_15px_rgba(255,69,0,0.35)]" id="buyer-voice-icon-box">
                   <span class="material-symbols-outlined text-[24px]" id="buyer-voice-icon">mic</span>
                 </div>
                 <div>
-                  <span class="text-xs font-black text-white block" id="buyer-voice-label">2. Demande Vocale</span>
-                  <span class="text-[9px] text-orange-300 font-bold block" id="buyer-voice-sub">Waxal ci Wolof</span>
+                  <span class="text-xs font-black text-white block" id="buyer-voice-label">2. Recherche Vocale</span>
+                  <span class="text-[9px] text-orange-300 font-bold block" id="buyer-voice-sub">Trouver &amp; acheter</span>
                 </div>
               </button>
             </div>
@@ -925,9 +925,9 @@
           <span id="buyer-bottom-orders-badge" class="hidden absolute -top-1 right-3 bg-amber-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-sm">0</span>
           <span>Commandes</span>
         </button>
-        <button onclick="openSosModal('voice')" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
+        <button onclick="openVoiceSearchModal()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">mic</span>
-          <span>SOS Wolof</span>
+          <span>Vocal</span>
         </button>
         <button onclick="goToSellerPortal()" class="flex flex-col items-center gap-0.5 text-orange-400 hover:text-orange-300 font-black transition-colors cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">store</span>
@@ -1431,17 +1431,13 @@
         </button>
       </div>
 
-      <!-- Bascule Sous-onglet Historique / Pièces / Demandes Vocales -->
-      <div class="flex items-center gap-1 bg-[#0a0d14] p-1 rounded-2xl text-[11px] font-black border border-[#1e273a]">
-        <button type="button" onclick="switchSellerHistoryTab('orders')" id="btn-subtab-history-orders" class="flex-1 py-2 px-1.5 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black">
-          5 Ventes
+      <!-- Bascule Sous-onglet Historique / Pièces -->
+      <div class="flex items-center gap-1.5 bg-[#0a0d14] p-1 rounded-2xl text-xs font-black border border-[#1e273a]">
+        <button type="button" onclick="switchSellerHistoryTab('orders')" id="btn-subtab-history-orders" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black">
+          5 Dernières Ventes
         </button>
-        <button type="button" onclick="switchSellerHistoryTab('pieces')" id="btn-subtab-history-pieces" class="flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold">
+        <button type="button" onclick="switchSellerHistoryTab('pieces')" id="btn-subtab-history-pieces" class="flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold">
           Mes Pièces (<span id="seller-history-pieces-count">0</span>)
-        </button>
-        <button type="button" onclick="switchSellerHistoryTab('demands')" id="btn-subtab-history-demands" class="flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold flex items-center justify-center gap-1">
-          <span class="material-symbols-outlined text-[13px] text-orange-400">mic</span>
-          <span>Vocaux (<span id="seller-voice-demands-count">0</span>)</span>
         </button>
       </div>
 
@@ -1463,17 +1459,6 @@
           <button type="button" onclick="closeSellerHistoryModal(); window.scrollTo({top:0, behavior:'smooth'})" class="text-[10px] text-orange-400 font-black hover:underline">+ Mettre en vente</button>
         </div>
         <div id="seller-history-products-list" class="space-y-2">
-          <!-- Injecté dynamiquement -->
-        </div>
-      </div>
-
-      <!-- VUE SOUS-ONGLET 3 : DEMANDES VOCALES ACHETEURS (§1 étape 6 & §7) -->
-      <div id="seller-history-tabview-demands" class="hidden space-y-2.5">
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
-          <span class="font-bold text-slate-300">Messages vocaux clients à écouter :</span>
-          <span class="text-[9px] bg-orange-950/80 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded-full font-black">Wolof / FR</span>
-        </div>
-        <div id="seller-voice-demands-list" class="space-y-2.5">
           <!-- Injecté dynamiquement -->
         </div>
       </div>
@@ -2278,19 +2263,19 @@
         <div class="p-4 rounded-2xl bg-[#0b101d] border border-orange-500/40 space-y-2.5">
           <div class="flex items-center gap-2 text-orange-400 font-black text-xs">
             <span class="material-symbols-outlined text-[18px]">shield_lock</span>
-            <span>Confidentialité de votre message vocal</span>
+            <span>Confidentialité de votre recherche vocale</span>
           </div>
           <p class="text-xs text-slate-200 leading-relaxed font-semibold">
-            « Votre message vocal est utilisé pour trouver votre pièce et améliorer le service. »
+            « Votre message vocal est utilisé uniquement pour trouver automatiquement la pièce disponible dans le catalogue Difonsé et améliorer le service. »
           </p>
           <p class="text-[11px] text-slate-400 leading-relaxed">
-            Les audios sont conservés <strong>90 jours</strong> maximum puis supprimés automatiquement. Ils sont accessibles uniquement aux administrateurs, sauf si vous choisissez de joindre votre vocal à une demande de pièce destinée aux vendeurs.
+            Aucun message vocal n'est envoyé aux vendeurs : la plateforme identifie votre pièce, vérifie sa disponibilité en stock et vous permet d'acheter directement. Les audios sont conservés 90 jours max côté administration puis supprimés automatiquement.
           </p>
         </div>
         <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-[#0e1423] border border-[#24304a] cursor-pointer">
           <input type="checkbox" id="voice-consent-checkbox" class="mt-0.5 w-4 h-4 accent-[#ff4500] rounded cursor-pointer" />
           <span class="text-xs text-slate-200 font-bold leading-snug">
-            J'accepte que mon message vocal soit utilisé pour identifier ma pièce et améliorer le lexique Difonsé.
+            J'accepte l'utilisation de mon message vocal pour rechercher automatiquement ma pièce dans le catalogue.
           </span>
         </label>
         <button type="button" onclick="acceptVoiceConsent()" class="racing-btn w-full py-3 rounded-2xl text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
@@ -2299,7 +2284,7 @@
         </button>
       </div>
 
-      <!-- ÉTAPE 1 : ENREGISTREMENT VOCAL (20s max + Onde animée + Mode simulé) -->
+      <!-- ÉTAPE 1 : ENREGISTREMENT VOCAL EN DIRECT (20s max + Transcription Live + Onde) -->
       <div id="voice-step-record" class="hidden space-y-4">
         <div class="text-center space-y-3 py-2">
           <!-- Bouton micro principal (Appui simple Start/Stop) -->
@@ -2323,11 +2308,16 @@
             <div class="voice-wave-bar" style="animation-delay:0.40s"></div>
           </div>
 
+          <!-- Aperçu de la reconnaissance vocale en direct -->
+          <div id="voice-live-transcript-box" class="hidden p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-200 font-bold italic">
+            <span id="voice-live-transcript-text">Écoute en cours… parlez clairement.</span>
+          </div>
+
           <!-- Compteur 20 secondes max (§1 & §8 #7) -->
           <div class="space-y-1">
             <div id="voice-rec-timer" class="font-mono text-lg font-black text-white tracking-wider">00:00 / 00:20</div>
             <p id="voice-rec-hint" class="text-[11px] text-slate-400">
-              Appuyez sur le micro, dites votre pièce et véhicule, puis appuyez sur <strong>Stop</strong> (arrêt auto à 20s).
+              Appuyez sur le micro, dites la pièce et le véhicule (ex : <em>« plaquettes de frein Corolla 2010 »</em>), puis appuyez sur <strong>Stop</strong>.
             </p>
           </div>
 
@@ -2336,23 +2326,24 @@
           </div>
         </div>
 
-        <!-- Mode Démo / Simulé ASR_MODE=simulated (§3) -->
+        <!-- Saisie rapide / Test vocal sans micro (fallback) -->
         <div class="p-3.5 rounded-2xl bg-[#0a0e18] border border-[#222d44] space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">science</span>
-              <span>Mode Simulé / Dictée Directe (ASR)</span>
+              <span class="material-symbols-outlined text-[14px]">keyboard</span>
+              <span>Ou saisir / tester une phrase vocale</span>
             </span>
-            <span class="text-[9px] font-mono text-slate-500">ASR_MODE=simulated</span>
+            <span class="text-[9px] font-mono text-slate-500">Catalogue auto</span>
           </div>
           <div class="flex gap-1.5">
-            <input type="text" id="voice-simulated-input" placeholder="Ex: dama soxla plaquettes de frein pour Corolla 2010" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
+            <input type="text" id="voice-simulated-input" placeholder="Ex: dama soxla alternateur Hilux 2015" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
             <button type="button" onclick="runSimulatedVoiceSearch()" class="px-3.5 py-2 rounded-xl bg-[#ff4500] hover:bg-[#e63900] text-white font-black text-xs shrink-0 cursor-pointer flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px]">send</span>
-              <span>Tester</span>
+              <span class="material-symbols-outlined text-[15px]">search</span>
+              <span>Chercher</span>
             </button>
           </div>
           <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="fillAndRunSimulatedVoice('dama soxla alternateur pour Hilux')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Alternateur Hilux</button>
             <button type="button" onclick="fillAndRunSimulatedVoice('dama soxla plaquettes de frein pour Corolla 2010')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Plaquettes Corolla 2010</button>
             <button type="button" onclick="fillAndRunSimulatedVoice('amortiseur arrière')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Amortiseur arrière</button>
             <button type="button" onclick="fillAndRunSimulatedVoice('kit distribution 406')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Kit distribution 406</button>
@@ -2366,13 +2357,13 @@
           <span class="material-symbols-outlined text-[32px] text-[#ff4500] animate-spin">graphic_eq</span>
         </div>
         <div>
-          <h4 class="font-black text-base text-white">On cherche votre pièce…</h4>
-          <p class="text-xs text-slate-400 mt-1">Analyse vocale &amp; recherche dans le lexique Difonsé</p>
+          <h4 class="font-black text-base text-white">On cherche votre pièce dans le catalogue…</h4>
+          <p class="text-xs text-slate-400 mt-1">Identification de la pièce &amp; vérification de la disponibilité en stock</p>
         </div>
       </div>
 
-      <!-- ÉTAPE 3 : ÉCRAN DE CONFIRMATION AVEC PUCES MODIFIABLES (§1 étapes 4-5) -->
-      <div id="voice-step-confirm" class="hidden space-y-4">
+      <!-- ÉTAPE 3 : CONFIRMATION & PIÈCES DISPONIBLES À ACHETER DIRECTEMENT -->
+      <div id="voice-step-confirm" class="hidden space-y-3.5">
         <div class="p-3 rounded-2xl bg-[#0a0e18] border border-[#222d44] space-y-1">
           <div class="flex items-center justify-between text-[10px]">
             <span class="font-black uppercase text-slate-400">Ce que nous avons compris :</span>
@@ -2390,20 +2381,18 @@
           <div id="voice-alternatives-list" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- Puces modifiables : Pièce, Véhicule, Année (§1 étape 4) -->
-        <div class="space-y-2.5">
-          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Touchez une puce pour modifier :</span>
-
+        <!-- Puces modifiables : Pièce, Véhicule, Année -->
+        <div class="space-y-2">
           <!-- Puce Pièce -->
-          <div class="p-3 rounded-2xl bg-[#111727] border border-orange-500/40 space-y-2">
+          <div class="p-2.5 rounded-2xl bg-[#111727] border border-orange-500/40 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-black uppercase text-orange-400 flex items-center gap-1">
                 <span class="material-symbols-outlined text-[14px]">build</span>
-                <span>Pièce détectée</span>
+                <span>Pièce recherchée</span>
               </span>
               <button type="button" onclick="toggleVoicePartPicker()" class="text-[10px] font-black text-emerald-400 hover:underline cursor-pointer flex items-center gap-0.5">
                 <span class="material-symbols-outlined text-[13px]">edit</span>
-                <span>Corriger</span>
+                <span>Modifier</span>
               </button>
             </div>
             <button type="button" onclick="toggleVoicePartPicker()" id="voice-chip-part" class="w-full text-left px-3 py-2 rounded-xl bg-[#0a0e18] border border-[#24304a] hover:border-orange-400 font-black text-sm text-white flex items-center justify-between cursor-pointer">
@@ -2412,73 +2401,69 @@
             </button>
             <!-- Liste de suggestions du lexique pour corriger -->
             <div id="voice-part-picker-box" class="hidden space-y-2 pt-1">
-              <input type="text" id="voice-part-picker-search" oninput="renderVoicePartPickerList()" placeholder="Filtrer le lexique (100+ pièces)..." class="w-full px-3 py-1.5 rounded-xl bg-[#090d16] border border-emerald-500/40 text-xs font-bold text-white outline-none" />
+              <input type="text" id="voice-part-picker-search" oninput="renderVoicePartPickerList()" placeholder="Filtrer le lexique (100 pièces)..." class="w-full px-3 py-1.5 rounded-xl bg-[#090d16] border border-emerald-500/40 text-xs font-bold text-white outline-none" />
               <div id="voice-part-picker-list" class="max-h-36 overflow-y-auto space-y-1 pr-1"></div>
             </div>
           </div>
 
           <!-- Puces Véhicule & Année -->
           <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2 p-2.5 rounded-2xl bg-[#111727] border border-[#222d44]">
+            <div class="col-span-2 p-2 rounded-2xl bg-[#111727] border border-[#222d44]">
               <label class="text-[9px] font-black uppercase text-slate-400 block mb-1">Véhicule</label>
-              <input type="text" id="voice-chip-vehicle" placeholder="Ex: Toyota Corolla" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold text-white outline-none focus:border-[#ff4500]" />
+              <input type="text" id="voice-chip-vehicle" oninput="refreshVoiceCatalogMatches()" placeholder="Ex: Toyota Corolla" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold text-white outline-none focus:border-[#ff4500]" />
             </div>
-            <div class="p-2.5 rounded-2xl bg-[#111727] border border-[#222d44]">
+            <div class="p-2 rounded-2xl bg-[#111727] border border-[#222d44]">
               <label class="text-[9px] font-black uppercase text-slate-400 block mb-1">Année</label>
-              <input type="text" id="voice-chip-year" maxlength="4" inputmode="numeric" placeholder="2010" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold font-mono text-white outline-none focus:border-[#ff4500]" />
+              <input type="text" id="voice-chip-year" maxlength="4" inputmode="numeric" oninput="refreshVoiceCatalogMatches()" placeholder="2010" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold font-mono text-white outline-none focus:border-[#ff4500]" />
             </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 pt-1">
-          <button type="button" onclick="resetVoiceToRecord()" class="px-3.5 py-3 rounded-2xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-slate-300 font-bold text-xs cursor-pointer">
+        <!-- PIÈCES DISPONIBLES DANS LE CATALOGUE (ACHAT DIRECT SANS ÉCHANGE VENDEUR) -->
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">inventory_2</span>
+              <span>Disponibilité dans le catalogue Difonsé</span>
+            </span>
+            <span id="voice-matches-count-badge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40">0 pièce</span>
+          </div>
+          <div id="voice-matched-products-container" class="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+            <!-- Injecté dynamiquement par refreshVoiceCatalogMatches() -->
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1 border-t border-[#1c2436]">
+          <button type="button" onclick="resetVoiceToRecord()" class="px-3.5 py-2.5 rounded-2xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-slate-300 font-bold text-xs cursor-pointer">
             Réessayer
           </button>
-          <button type="button" onclick="confirmVoiceSearchAndFilter()" class="racing-btn flex-1 py-3 rounded-2xl text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-symbols-outlined text-[18px]">search</span>
-            <span id="voice-confirm-cta-label">Voir les résultats</span>
+          <button type="button" onclick="confirmVoiceSearchAndFilter()" class="flex-1 py-2.5 rounded-2xl bg-[#162036] hover:bg-[#1e2c4a] border border-orange-500/50 text-orange-300 hover:text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">filter_list</span>
+            <span id="voice-confirm-cta-label">Afficher dans le catalogue</span>
           </button>
         </div>
       </div>
 
-      <!-- ÉTAPE 4 : ÉCHEC DE RECONNAISSANCE (< 0,60 §1 étape 6 & §8 #4) -->
+      <!-- ÉTAPE 4 : ÉCHEC DE RECONNAISSANCE (< 0,60) — RÉESSAYER OU CHOISIR DANS LE LEXIQUE -->
       <div id="voice-step-failed" class="hidden space-y-4 py-1">
         <div class="p-4 rounded-2xl bg-red-950/35 border border-red-500/40 text-center space-y-2">
           <div class="w-12 h-12 mx-auto rounded-2xl bg-red-950 border border-red-500/50 text-red-400 flex items-center justify-center">
             <span class="material-symbols-outlined text-[26px]">mic_off</span>
           </div>
           <h4 class="font-black text-sm text-white">Nous n'avons pas bien compris.</h4>
-          <p class="text-[11px] text-slate-300" id="voice-failed-transcript">Aucune pièce reconnue avec assez de certitude.</p>
+          <p class="text-[11px] text-slate-300" id="voice-failed-transcript">Aucune pièce reconnue dans le vocal. Réessayez ou sélectionnez la pièce directement dans notre lexique.</p>
         </div>
 
         <div class="grid grid-cols-1 gap-2">
-          <button type="button" onclick="resetVoiceToRecord()" class="w-full py-3 rounded-2xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
-            <span class="material-symbols-outlined text-[18px] text-orange-400">replay</span>
-            <span>Réessayer</span>
+          <button type="button" onclick="resetVoiceToRecord()" class="racing-btn w-full py-3 rounded-2xl text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">mic</span>
+            <span>Réessayer au micro</span>
           </button>
-          <button type="button" onclick="openVoiceDemandForm()" class="racing-btn w-full py-3 rounded-2xl text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
-            <span class="material-symbols-outlined text-[18px]">campaign</span>
-            <span>Publier une demande avec ce vocal</span>
-          </button>
-          <button type="button" onclick="openManualLexiconCorrectionFromFail()" class="w-full py-2.5 rounded-xl bg-[#0c111d] hover:bg-[#141b2d] border border-emerald-500/30 text-emerald-400 font-bold text-[11px] cursor-pointer">
-            Ou choisir la pièce manuellement dans le lexique
+          <button type="button" onclick="openManualLexiconCorrectionFromFail()" class="w-full py-3 rounded-2xl bg-[#101829] hover:bg-[#172238] border border-emerald-500/50 text-emerald-300 font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">menu_book</span>
+            <span>Choisir la pièce dans le lexique (100 pièces)</span>
           </button>
         </div>
-
-        <!-- Formulaire Publier une demande avec le vocal joint -->
-        <form id="voice-demand-form" onsubmit="submitVoiceDemand(event)" class="hidden p-3.5 rounded-2xl bg-[#0a0e18] border border-orange-500/40 space-y-2.5 text-xs">
-          <div class="text-[11px] font-black text-orange-400 uppercase flex items-center gap-1">
-            <span class="material-symbols-outlined text-[15px]">record_voice_over</span>
-            <span>Les vendeurs pourront écouter votre vocal</span>
-          </div>
-          <div id="voice-demand-audio-preview" class="hidden"></div>
-          <input type="tel" id="voice-demand-phone" required placeholder="Votre téléphone (+221 77 ...)" class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-bold text-white outline-none focus:border-[#ff4500]" />
-          <input type="text" id="voice-demand-vehicle" placeholder="Véhicule et année (ex: Toyota Corolla 2010)" class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-bold text-white outline-none focus:border-[#ff4500]" />
-          <textarea id="voice-demand-notes" rows="2" placeholder="Précisions complémentaires (optionnel)..." class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-semibold text-white outline-none focus:border-[#ff4500]"></textarea>
-          <button type="submit" id="btn-submit-voice-demand" class="racing-btn w-full py-2.5 rounded-xl text-white font-black text-xs cursor-pointer">
-            Diffuser ma demande vocale aux vendeurs
-          </button>
-        </form>
       </div>
 
     </div>
@@ -5280,12 +5265,11 @@
       if (modalRetEl) modalRetEl.innerText = formatCFA(retainers);
     }
 
-    // MODALE : HISTORIQUE DE MES VENTES (5 DERNIÈRES TRANSACTIONS, PIÈCES & DEMANDES VOCALES)
+    // MODALE : HISTORIQUE DE MES VENTES (5 DERNIÈRES TRANSACTIONS & PIÈCES)
     function openSellerHistoryModal() {
       switchSellerHistoryTab('orders');
       renderSellerHistoryModalOrders();
       renderSellerHistoryModalProducts();
-      loadSellerVoiceDemands();
       const modal = document.getElementById("seller-history-modal");
       if (modal) modal.classList.remove("hidden");
     }
@@ -5298,65 +5282,25 @@
     function switchSellerHistoryTab(tab) {
       const ordersView = document.getElementById("seller-history-tabview-orders");
       const piecesView = document.getElementById("seller-history-tabview-pieces");
-      const demandsView = document.getElementById("seller-history-tabview-demands");
       const btnOrders = document.getElementById("btn-subtab-history-orders");
       const btnPieces = document.getElementById("btn-subtab-history-pieces");
-      const btnDemands = document.getElementById("btn-subtab-history-demands");
 
-      const activeCls = "flex-1 py-2 px-1.5 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black flex items-center justify-center gap-1";
-      const idleCls = "flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold flex items-center justify-center gap-1";
-
-      [ordersView, piecesView, demandsView].forEach(v => v && v.classList.add("hidden"));
-      [btnOrders, btnPieces, btnDemands].forEach(b => { if (b) b.className = idleCls; });
+      const activeCls = "flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black";
+      const idleCls = "flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold";
 
       if (tab === 'orders') {
         if (ordersView) ordersView.classList.remove("hidden");
+        if (piecesView) piecesView.classList.add("hidden");
         if (btnOrders) btnOrders.className = activeCls;
+        if (btnPieces) btnPieces.className = idleCls;
         renderSellerHistoryModalOrders();
-      } else if (tab === 'demands') {
-        if (demandsView) demandsView.classList.remove("hidden");
-        if (btnDemands) btnDemands.className = activeCls;
-        loadSellerVoiceDemands();
       } else {
+        if (ordersView) ordersView.classList.add("hidden");
         if (piecesView) piecesView.classList.remove("hidden");
+        if (btnOrders) btnOrders.className = idleCls;
         if (btnPieces) btnPieces.className = activeCls;
         renderSellerHistoryModalProducts();
       }
-    }
-
-    async function loadSellerVoiceDemands() {
-      const container = document.getElementById("seller-voice-demands-list");
-      const countEl = document.getElementById("seller-voice-demands-count");
-      try {
-        const res = await fetch(`${API_BASE}/voice-demands`);
-        const demands = res.ok ? await res.json() : [];
-        if (countEl) countEl.innerText = String(Array.isArray(demands) ? demands.length : 0);
-        if (!container) return;
-        if (!Array.isArray(demands) || demands.length === 0) {
-          container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 italic border border-[#20273a]">Aucune demande vocale client pour le moment.</div>`;
-          return;
-        }
-        container.innerHTML = demands.map(d => {
-          const dt = d.created_at ? new Date(d.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-          const audioHtml = d.audio_url
-            ? `<audio controls src="${d.audio_url}" class="w-full h-9 mt-2 rounded-lg"></audio>`
-            : `<div class="text-[10px] text-slate-500 italic mt-1">Demande textuelle / simulée (sans fichier audio)</div>`;
-          const telClean = (d.buyer_phone || '').replace(/[^0-9+]/g, '');
-          return `
-            <div class="p-3 rounded-2xl bg-[#0c101b] border border-[#24304a] space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="font-black text-xs text-white">${escapeHtml(d.buyer_name || 'Client')}</span>
-                <span class="text-[9px] text-slate-400 font-mono">${dt}</span>
-              </div>
-              ${(d.vehicle_label || d.vehicle_text) ? `<div class="text-[10px] text-orange-400 font-bold">🚗 ${escapeHtml(d.vehicle_label || d.vehicle_text)}</div>` : ''}
-              ${d.transcript ? `<p class="text-[11px] text-slate-200 italic">« ${escapeHtml(d.transcript)} »</p>` : ''}
-              ${(d.part_label || d.part_notes) ? `<p class="text-[10px] text-slate-400">${escapeHtml(d.part_label || d.part_notes)}</p>` : ''}
-              ${audioHtml}
-              ${telClean ? `<div class="pt-1 flex justify-end"><a href="tel:${telClean}" class="px-3 py-1 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 font-black text-[10px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">call</span><span>Appeler ${escapeHtml(d.buyer_phone)}</span></a></div>` : ''}
-            </div>
-          `;
-        }).join('');
-      } catch (e) {}
     }
 
     function renderSellerHistoryModalOrders() {
@@ -5874,13 +5818,16 @@
     }
 
     // =========================================================================
-    // MODULE RECHERCHE VOCALE DE PIÈCES (WOLOF / FRANÇAIS §1 - §7)
+    // MODULE RECHERCHE VOCALE CATALOGUE & ACHAT DIRECT (WOLOF / FR)
     // =========================================================================
     const MAX_VOICE_SECONDS = 20;
     let difonseLexiconTerms = [];
     let difonseVehicleModels = [];
     let voiceMediaRecorder = null;
     let voiceMediaStream = null;
+    let voiceLiveSpeechRec = null;
+    let voiceLiveCapturedText = "";
+    let voiceIsRecording = false;
     let voiceAudioChunks = [];
     let voiceRecordingStartAt = 0;
     let voiceTimerInterval = null;
@@ -5960,9 +5907,14 @@
     }
 
     function stopVoiceRecorderResources() {
+      voiceIsRecording = false;
       if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
+      if (voiceLiveSpeechRec) {
+        try { voiceLiveSpeechRec.onend = null; voiceLiveSpeechRec.stop(); } catch (e) {}
+        voiceLiveSpeechRec = null;
+      }
       if (voiceMediaRecorder && voiceMediaRecorder.state !== "inactive") {
-        try { voiceMediaRecorder.stop(); } catch (e) {}
+        try { voiceMediaRecorder.onstop = null; voiceMediaRecorder.stop(); } catch (e) {}
       }
       if (voiceMediaStream) {
         try { voiceMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
@@ -5973,6 +5925,7 @@
 
     function resetVoiceToRecord() {
       stopVoiceRecorderResources();
+      voiceLiveCapturedText = "";
       voiceLastAudioDataUrl = null;
       voiceLastDurationMs = 0;
       voiceLastApiResult = null;
@@ -5983,101 +5936,165 @@
       const lbl = document.getElementById("voice-rec-btn-label");
       const btn = document.getElementById("btn-voice-rec-toggle");
       const wave = document.getElementById("voice-waveform-box");
+      const liveBox = document.getElementById("voice-live-transcript-box");
+      const liveTxt = document.getElementById("voice-live-transcript-text");
       const timer = document.getElementById("voice-rec-timer");
       const prog = document.getElementById("voice-rec-progress");
-      const demForm = document.getElementById("voice-demand-form");
 
       if (icon) icon.innerText = "mic";
       if (lbl) lbl.innerText = "Parler";
       if (btn) btn.className = "w-24 h-24 rounded-full bg-gradient-to-br from-[#ff4500] to-[#e63900] text-white flex flex-col items-center justify-center shadow-[0_0_30px_rgba(255,69,0,0.45)] border-4 border-orange-400/50 transition-all active:scale-95 cursor-pointer";
       if (wave) wave.classList.add("hidden");
+      if (liveBox) liveBox.classList.add("hidden");
+      if (liveTxt) liveTxt.innerText = "Écoute en cours… parlez clairement.";
       if (timer) timer.innerText = "00:00 / 00:20";
       if (prog) prog.style.width = "0%";
-      if (demForm) demForm.classList.add("hidden");
 
       showVoiceModalStep("record");
     }
 
     async function toggleVoiceRecording() {
-      if (voiceMediaRecorder && voiceMediaRecorder.state === "recording") {
+      if (voiceIsRecording) {
         stopVoiceRecordingAndSubmit();
         return;
       }
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert("Microphone non accessible sur ce navigateur. Utilisez le champ « Mode Simulé » juste en dessous !");
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const hasMediaRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+
+      if (!SpeechRec && !hasMediaRec) {
+        alert("Micro non supporté sur ce navigateur. Saisissez votre demande dans le champ juste en dessous.");
         return;
       }
 
-      try {
-        voiceMediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-          ? "audio/webm;codecs=opus"
-          : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm");
+      voiceLiveCapturedText = "";
+      voiceAudioChunks = [];
+      voiceRecordingStartAt = Date.now();
+      voiceIsRecording = true;
 
-        voiceAudioChunks = [];
-        voiceMediaRecorder = new MediaRecorder(voiceMediaStream, { mimeType, audioBitsPerSecond: 24000 });
-        voiceRecordingStartAt = Date.now();
+      const icon = document.getElementById("voice-rec-btn-icon");
+      const lbl = document.getElementById("voice-rec-btn-label");
+      const btn = document.getElementById("btn-voice-rec-toggle");
+      const wave = document.getElementById("voice-waveform-box");
+      const liveBox = document.getElementById("voice-live-transcript-box");
+      const liveTxt = document.getElementById("voice-live-transcript-text");
+      const timer = document.getElementById("voice-rec-timer");
+      const prog = document.getElementById("voice-rec-progress");
 
-        voiceMediaRecorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) voiceAudioChunks.push(ev.data);
-        };
+      if (icon) icon.innerText = "stop";
+      if (lbl) lbl.innerText = "Stop";
+      if (btn) btn.className = "w-24 h-24 rounded-full bg-red-600 text-white flex flex-col items-center justify-center shadow-[0_0_35px_rgba(239,68,68,0.75)] border-4 border-red-300 animate-pulse cursor-pointer";
+      if (wave) wave.classList.remove("hidden");
+      if (liveBox) liveBox.classList.remove("hidden");
+      if (liveTxt) liveTxt.innerText = "🎙️ Écoute en cours… dites la pièce et votre véhicule.";
 
+      // 1. Reconnaissance vocale EN DIRECT (Web Speech API) en parallèle pour transcrire instantanément
+      if (SpeechRec) {
+        try {
+          voiceLiveSpeechRec = new SpeechRec();
+          voiceLiveSpeechRec.lang = "fr-FR";
+          voiceLiveSpeechRec.continuous = true;
+          voiceLiveSpeechRec.interimResults = true;
+          let finalAccum = "";
+          voiceLiveSpeechRec.onresult = (ev) => {
+            let interim = "";
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              const part = ev.results[i][0].transcript;
+              if (ev.results[i].isFinal) {
+                finalAccum += (finalAccum ? " " : "") + part.trim();
+              } else {
+                interim += part;
+              }
+            }
+            voiceLiveCapturedText = (finalAccum + (interim ? " " + interim : "")).trim();
+            if (liveTxt && voiceLiveCapturedText) {
+              liveTxt.innerText = `« ${voiceLiveCapturedText} »`;
+            }
+          };
+          voiceLiveSpeechRec.onerror = () => {};
+          voiceLiveSpeechRec.start();
+        } catch (e) {
+          voiceLiveSpeechRec = null;
+        }
+      }
+
+      // 2. Enregistrement audio MediaRecorder (pour stockage admin & futur endpoint Whosper/Whisper)
+      if (hasMediaRec) {
+        try {
+          voiceMediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+          const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm");
+          voiceMediaRecorder = new MediaRecorder(voiceMediaStream, { mimeType, audioBitsPerSecond: 24000 });
+          voiceMediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) voiceAudioChunks.push(ev.data);
+          };
+          voiceMediaRecorder.start(250);
+        } catch (err) {
+          if (!voiceLiveSpeechRec) {
+            stopVoiceRecorderResources();
+            resetVoiceToRecord();
+            alert("Accès au microphone refusé. Autorisez le micro ou utilisez le champ de saisie rapide ci-dessous.");
+            return;
+          }
+        }
+      }
+
+      // 3. Compteur & arrêt automatique strict à 20 secondes (§1 & §8 #7)
+      voiceTimerInterval = setInterval(() => {
+        const elapsedSec = Math.min(MAX_VOICE_SECONDS, Math.floor((Date.now() - voiceRecordingStartAt) / 1000));
+        const secStr = String(elapsedSec).padStart(2, "0");
+        if (timer) timer.innerText = `00:${secStr} / 00:${MAX_VOICE_SECONDS}`;
+        if (prog) prog.style.width = `${Math.min(100, (elapsedSec / MAX_VOICE_SECONDS) * 100)}%`;
+        if (elapsedSec >= MAX_VOICE_SECONDS) {
+          stopVoiceRecordingAndSubmit();
+        }
+      }, 200);
+    }
+
+    function stopVoiceRecordingAndSubmit() {
+      if (!voiceIsRecording) return;
+      voiceIsRecording = false;
+      if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
+      const durationMs = Math.min(MAX_VOICE_SECONDS * 1000, Date.now() - voiceRecordingStartAt);
+      voiceLastDurationMs = durationMs;
+
+      if (voiceLiveSpeechRec) {
+        try { voiceLiveSpeechRec.stop(); } catch (e) {}
+        voiceLiveSpeechRec = null;
+      }
+
+      const dispatchSearch = (audioDataUrl, mimeType) => {
+        const manualTxt = (document.getElementById("voice-simulated-input")?.value || "").trim();
+        const bestTranscript = (voiceLiveCapturedText || manualTxt || "").trim();
+        sendVoiceSearchToApi({
+          audioBase64: audioDataUrl || null,
+          mimeType: mimeType || "audio/webm",
+          durationMs,
+          simulatedText: bestTranscript
+        });
+      };
+
+      if (voiceMediaRecorder && voiceMediaRecorder.state !== "inactive") {
+        const mType = voiceMediaRecorder.mimeType || "audio/webm";
         voiceMediaRecorder.onstop = () => {
-          const durationMs = Math.min(MAX_VOICE_SECONDS * 1000, Date.now() - voiceRecordingStartAt);
-          voiceLastDurationMs = durationMs;
-          const blob = new Blob(voiceAudioChunks, { type: mimeType });
+          const blob = new Blob(voiceAudioChunks, { type: mType });
           if (voiceMediaStream) {
             try { voiceMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
             voiceMediaStream = null;
           }
+          voiceMediaRecorder = null;
           const reader = new FileReader();
           reader.onloadend = () => {
             voiceLastAudioDataUrl = reader.result;
-            const simTxt = (document.getElementById("voice-simulated-input")?.value || "").trim();
-            sendVoiceSearchToApi({
-              audioBase64: voiceLastAudioDataUrl,
-              mimeType,
-              durationMs,
-              simulatedText: simTxt
-            });
+            // Petit délai 180ms pour laisser le dernier événement final de SpeechRecognition arriver
+            setTimeout(() => dispatchSearch(voiceLastAudioDataUrl, mType), 180);
           };
           reader.readAsDataURL(blob);
         };
-
-        voiceMediaRecorder.start(250);
-
-        const icon = document.getElementById("voice-rec-btn-icon");
-        const lbl = document.getElementById("voice-rec-btn-label");
-        const btn = document.getElementById("btn-voice-rec-toggle");
-        const wave = document.getElementById("voice-waveform-box");
-        const timer = document.getElementById("voice-rec-timer");
-        const prog = document.getElementById("voice-rec-progress");
-
-        if (icon) icon.innerText = "stop";
-        if (lbl) lbl.innerText = "Stop";
-        if (btn) btn.className = "w-24 h-24 rounded-full bg-red-600 text-white flex flex-col items-center justify-center shadow-[0_0_35px_rgba(239,68,68,0.75)] border-4 border-red-300 animate-pulse cursor-pointer";
-        if (wave) wave.classList.remove("hidden");
-
-        // Compteur + arrêt automatique strict à 20 secondes (§1 & §8 #7)
-        voiceTimerInterval = setInterval(() => {
-          const elapsedSec = Math.min(MAX_VOICE_SECONDS, Math.floor((Date.now() - voiceRecordingStartAt) / 1000));
-          const secStr = String(elapsedSec).padStart(2, "0");
-          if (timer) timer.innerText = `00:${secStr} / 00:${MAX_VOICE_SECONDS}`;
-          if (prog) prog.style.width = `${Math.min(100, (elapsedSec / MAX_VOICE_SECONDS) * 100)}%`;
-          if (elapsedSec >= MAX_VOICE_SECONDS) {
-            stopVoiceRecordingAndSubmit();
-          }
-        }, 200);
-      } catch (err) {
-        alert("Accès micro refusé ou indisponible. Vous pouvez tester directement via le champ « Mode Simulé » ci-dessous.");
-      }
-    }
-
-    function stopVoiceRecordingAndSubmit() {
-      if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
-      if (voiceMediaRecorder && voiceMediaRecorder.state === "recording") {
-        voiceMediaRecorder.stop();
+        try { voiceMediaRecorder.stop(); } catch (e) { dispatchSearch(null, mType); }
+      } else {
+        setTimeout(() => dispatchSearch(null, "audio/webm"), 180);
       }
     }
 
@@ -6090,7 +6107,7 @@
     function runSimulatedVoiceSearch() {
       const txt = (document.getElementById("voice-simulated-input")?.value || "").trim();
       if (!txt) {
-        alert("Saisissez une phrase vocale à tester (ex: « dama soxla plaquettes de frein pour Corolla 2010 »).");
+        alert("Dites ou saisissez la pièce recherchée (ex: « dama soxla alternateur Hilux »).");
         return;
       }
       voiceLastDurationMs = 3200;
@@ -6120,19 +6137,18 @@
           if (failTxt) {
             failTxt.innerText = data && data.transcript
               ? `Texte entendu : « ${data.transcript} » — aucune pièce du lexique identifiée.`
-              : "Audio non reconnu. Réessayez plus clairement ou envoyez votre vocal aux vendeurs.";
+              : "Aucune parole reconnue. Parlez plus près du micro ou choisissez votre pièce dans le lexique.";
           }
           showVoiceModalStep("failed");
           return;
         }
 
-        // Afficher l'écran de confirmation (§1 étape 4)
+        // Afficher la confirmation + les pièces disponibles dans le catalogue à acheter directement !
         voiceSelectedPartTerm = data.part ? { ...data.part } : null;
         voiceWasCorrectedByBuyer = false;
         renderVoiceConfirmationScreen(data);
         showVoiceModalStep("confirm");
       } catch (err) {
-        // Fallback client-side avec DifonseVoiceEngine si le serveur est hors ligne
         if (window.DifonseVoiceEngine && payload.simulatedText) {
           const ext = window.DifonseVoiceEngine.extractVoiceCriteria(payload.simulatedText, difonseLexiconTerms, difonseVehicleModels);
           voiceLastApiResult = { voiceSearchId: null, transcript: payload.simulatedText, ...ext };
@@ -6174,7 +6190,6 @@
       if (vehInp) vehInp.value = vehStr;
       if (yearInp) yearInp.value = (data.vehicle && data.vehicle.year) ? String(data.vehicle.year) : "";
 
-      // Top 3 propositions si ambigu (0.60 - 0.85)
       if (altBox && altList) {
         const alts = Array.isArray(data.alternatives) ? data.alternatives : [];
         if (data.decision === "AMBIGUOUS" && alts.length > 0) {
@@ -6188,6 +6203,138 @@
           altBox.classList.add("hidden");
         }
       }
+
+      // Rechercher immédiatement dans le catalogue disponible et proposer les produits à acheter !
+      refreshVoiceCatalogMatches();
+    }
+
+    function refreshVoiceCatalogMatches() {
+      const box = document.getElementById("voice-matched-products-container");
+      const badge = document.getElementById("voice-matches-count-badge");
+      if (!box) return;
+
+      const vehVal = (document.getElementById("voice-chip-vehicle")?.value || "").trim();
+      const yearVal = (document.getElementById("voice-chip-year")?.value || "").replace(/[^0-9]/g, "").trim();
+      const vehParts = vehVal.split(/\s+/).filter(Boolean);
+
+      const criteria = {
+        part: voiceSelectedPartTerm,
+        vehicle: {
+          brand: vehParts.length > 1 ? vehParts[0] : "",
+          model: vehParts.length > 1 ? vehParts.slice(1).join(" ") : (vehParts[0] || ""),
+          year: yearVal ? parseInt(yearVal, 10) : null
+        }
+      };
+
+      let matches = [];
+      if (window.DifonseVoiceEngine && voiceSelectedPartTerm && voiceSelectedPartTerm.label) {
+        matches = window.DifonseVoiceEngine.filterCatalogByVoiceCriteria(buyerProducts || [], criteria, difonseLexiconTerms);
+      }
+
+      if (badge) {
+        badge.innerText = `${matches.length} pièce${matches.length > 1 ? 's' : ''} en stock`;
+        badge.className = matches.length > 0
+          ? "text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+          : "text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700";
+      }
+
+      if (!voiceSelectedPartTerm || !voiceSelectedPartTerm.label) {
+        box.innerHTML = `<div class="p-3 rounded-2xl bg-[#0a0e18] border border-[#222d44] text-center text-xs text-slate-400">Sélectionnez une pièce ci-dessus pour vérifier la disponibilité en stock.</div>`;
+        return;
+      }
+
+      if (matches.length === 0) {
+        box.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-[#0a0e18] border border-amber-500/30 text-center space-y-1.5">
+            <div class="text-xs font-black text-amber-300">« ${escapeHtml(voiceSelectedPartTerm.label)} » indisponible actuellement</div>
+            <p class="text-[11px] text-slate-400 leading-snug">
+              Nous avons bien reconnu la pièce recherchée, mais aucun vendeur n'a encore cette référence en stock dans le catalogue Difonsé.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      box.innerHTML = matches.slice(0, 6).map(p => {
+        const cleanImg = (p.image && typeof p.image === "string") ? p.image.trim() : "";
+        const imgHtml = cleanImg
+          ? `<img src="${escapeHtml(cleanImg)}" alt="${escapeHtml(p.name)}" class="w-14 h-14 rounded-xl object-cover bg-[#090d16] border border-[#20273a] shrink-0" />`
+          : `<div class="w-14 h-14 rounded-xl bg-[#090d16] border border-[#20273a] shrink-0 flex items-center justify-center text-slate-500"><span class="material-symbols-outlined text-[24px]">build</span></div>`;
+        const matchTag = p._voiceMatchLevel === 'exact'
+          ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[9px] font-black">✓ Compatible</span>`
+          : (p._voiceMatchLevel === 'part_vehicle'
+            ? `<span class="px-1.5 py-0.5 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 text-[9px] font-black">✓ Même marque</span>`
+            : `<span class="px-1.5 py-0.5 rounded-md bg-amber-950 text-amber-300 border border-amber-500/40 text-[9px] font-black">En stock (autre modèle)</span>`);
+
+        return `
+          <div class="p-2.5 rounded-2xl bg-[#0b101d] border border-emerald-500/35 space-y-2">
+            <div class="flex items-start gap-2.5">
+              ${imgHtml}
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-black text-xs text-white truncate">${escapeHtml(p.name)}</span>
+                  ${matchTag}
+                </div>
+                <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(p.vehicle || p.compatibleCar || 'Compatible multi-modèles')}</div>
+                <div class="flex items-center justify-between mt-1">
+                  <span class="text-sm font-black text-emerald-400 price-num">${formatCFA(p.publicPrice)}</span>
+                  <span class="text-[9px] text-slate-400 font-bold">Stock: ${p.stock || 1} · Garantie 48H</span>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="buyProductFromVoice('${escapeHtml(p.id)}')" class="col-span-2 py-2 rounded-xl racing-btn text-white font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">bolt</span>
+                <span>Acheter maintenant</span>
+              </button>
+              <button type="button" onclick="addToCartFromVoice('${escapeHtml(p.id)}')" class="py-2 rounded-xl bg-[#151e33] hover:bg-[#1d2a45] border border-[#2a395c] text-white font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer">
+                <span class="material-symbols-outlined text-[15px] text-orange-400">add_shopping_cart</span>
+                <span>Panier</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function reportVoiceOutcomeQuiet(clickedPartId) {
+      const outcome = voiceWasCorrectedByBuyer ? "CORRIGEE" : "CONFIRMEE";
+      const vsId = voiceLastApiResult ? voiceLastApiResult.voiceSearchId : null;
+      const partLabel = voiceSelectedPartTerm ? voiceSelectedPartTerm.label : "";
+      activeVoiceSearchContext = {
+        voiceSearchId: vsId,
+        outcome,
+        finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
+        finalPartLabel: partLabel
+      };
+      if (vsId) {
+        fetch(`${API_BASE}/voice-search/outcome`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voiceSearchId: vsId,
+            outcome,
+            finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
+            finalPartLabel: partLabel,
+            clickedPartId: clickedPartId || null,
+            matchedVariantId: (voiceLastApiResult && voiceLastApiResult.part) ? voiceLastApiResult.part.matchedVariantId : null,
+            buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur"
+          })
+        }).catch(() => {});
+      }
+    }
+
+    function buyProductFromVoice(productId) {
+      reportVoiceOutcomeQuiet(productId);
+      closeVoiceSearchModal();
+      openCheckoutModalForItem(productId);
+    }
+
+    function addToCartFromVoice(productId) {
+      reportVoiceOutcomeQuiet(productId);
+      addToCart(productId);
+      closeVoiceSearchModal();
+      switchBuyerTab('cart');
     }
 
     function selectVoiceAlternative(id, label, code) {
@@ -6196,6 +6343,7 @@
       if (origId && String(id) !== origId) voiceWasCorrectedByBuyer = true;
       const partLbl = document.getElementById("voice-chip-part-label");
       if (partLbl) partLbl.innerText = label;
+      refreshVoiceCatalogMatches();
     }
 
     function toggleVoicePartPicker() {
@@ -6235,6 +6383,7 @@
       if (partLbl) partLbl.innerText = label;
       const box = document.getElementById("voice-part-picker-box");
       if (box) box.classList.add("hidden");
+      refreshVoiceCatalogMatches();
     }
 
     function openManualLexiconCorrectionFromFail() {
@@ -6256,32 +6405,9 @@
       const yearVal = (document.getElementById("voice-chip-year")?.value || "").replace(/[^0-9]/g, "").trim();
       const partLabel = voiceSelectedPartTerm ? voiceSelectedPartTerm.label : "";
 
-      const outcome = voiceWasCorrectedByBuyer ? "CORRIGEE" : "CONFIRMEE";
-      const vsId = voiceLastApiResult ? voiceLastApiResult.voiceSearchId : null;
+      reportVoiceOutcomeQuiet(null);
 
-      activeVoiceSearchContext = {
-        voiceSearchId: vsId,
-        outcome,
-        finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
-        finalPartLabel: partLabel
-      };
-
-      if (vsId) {
-        fetch(`${API_BASE}/voice-search/outcome`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            voiceSearchId: vsId,
-            outcome,
-            finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
-            finalPartLabel: partLabel,
-            matchedVariantId: (voiceLastApiResult && voiceLastApiResult.part) ? voiceLastApiResult.part.matchedVariantId : null,
-            buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur"
-          })
-        }).catch(() => {});
-      }
-
-      // Appliquer les filtres dans la barre de recherche classique du catalogue (§1 étape 5)
+      // Appliquer les filtres dans le catalogue classique (avec le mot principal de la pièce pour éviter un filtre trop strict)
       const searchInput = document.getElementById("buyer-search");
       const yearInput = document.getElementById("buyer-search-year");
       const queryParts = [partLabel, vehVal].filter(Boolean).join(" ").trim();
@@ -6297,61 +6423,6 @@
       if (feedbackBox) feedbackBox.classList.remove("hidden");
 
       closeVoiceSearchModal();
-    }
-
-    function openVoiceDemandForm() {
-      const form = document.getElementById("voice-demand-form");
-      if (!form) return;
-      form.classList.remove("hidden");
-      const phoneInp = document.getElementById("voice-demand-phone");
-      if (phoneInp && currentBuyer && currentBuyer.phone) phoneInp.value = currentBuyer.phone;
-      const vehInp = document.getElementById("voice-demand-vehicle");
-      if (vehInp && voiceLastApiResult && voiceLastApiResult.vehicle) {
-        vehInp.value = [voiceLastApiResult.vehicle.brand, voiceLastApiResult.vehicle.model, voiceLastApiResult.vehicle.year].filter(Boolean).join(" ");
-      }
-      const preview = document.getElementById("voice-demand-audio-preview");
-      if (preview) {
-        if (voiceLastAudioDataUrl) {
-          preview.classList.remove("hidden");
-          preview.innerHTML = `<audio controls src="${voiceLastAudioDataUrl}" class="w-full h-9 rounded-lg"></audio>`;
-        } else {
-          preview.classList.add("hidden");
-        }
-      }
-    }
-
-    async function submitVoiceDemand(e) {
-      if (e) e.preventDefault();
-      const phone = (document.getElementById("voice-demand-phone")?.value || "").trim();
-      const veh = (document.getElementById("voice-demand-vehicle")?.value || "").trim();
-      const notes = (document.getElementById("voice-demand-notes")?.value || "").trim();
-      const btn = document.getElementById("btn-submit-voice-demand");
-      if (btn) { btn.disabled = true; btn.innerText = "Envoi en cours..."; }
-
-      try {
-        const res = await fetch(`${API_BASE}/voice-demands`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            voiceSearchId: voiceLastApiResult ? voiceLastApiResult.voiceSearchId : null,
-            buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur Difonsé",
-            buyerPhone: phone,
-            vehicleText: veh,
-            partNotes: notes,
-            transcript: voiceLastApiResult ? (voiceLastApiResult.transcript || "") : "",
-            audioUrl: voiceLastAudioDataUrl,
-            durationMs: voiceLastDurationMs
-          })
-        });
-        if (res.ok) {
-          alert("📡 Votre demande avec message vocal a été publiée ! Les vendeurs de Pikine et Colobane peuvent désormais l'écouter et vous rappeler.");
-          closeVoiceSearchModal();
-        }
-      } catch (err) {
-        alert("Erreur lors de la publication de la demande vocale.");
-      } finally {
-        if (btn) { btn.disabled = false; btn.innerText = "Diffuser ma demande vocale aux vendeurs"; }
-      }
     }
 
     function processBuyerVoiceSearch(text) {

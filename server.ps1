@@ -1692,42 +1692,68 @@ while ($listener.IsListening) {
                     }
                 }
 
-                # Filtrage catalogue produits
+                # Filtrage intelligent catalogue produits (nom canonique + synonymes du lexique + classement exact/véhicule/pièce)
                 $supaProds = Helper-SupabaseGet "products?select=*&order=created_at.desc"
                 $catalog = if ($supaProds -and @($supaProds).Count -gt 0) { @($supaProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
                 $matchedResults = @()
-                if ($ext.decision -ne "FAILED") {
-                    $pLabelNorm = if ($ext.part) { Voice-NormalizeText $ext.part.label } else { "" }
-                    $pNoStop = Voice-StripStopwords $pLabelNorm
-                    $pTokens = @($pNoStop.Split(' ') | Where-Object { $_.Length -ge 3 })
+                if ($ext.decision -ne "FAILED" -and $ext.part) {
+                    $kwSet = New-Object 'System.Collections.Generic.HashSet[string]'
+                    $addKws = {
+                        param([string]$txt)
+                        $n = Voice-StripStopwords (Voice-NormalizeText $txt)
+                        if ($n.Length -ge 3) { [void]$kwSet.Add($n) }
+                        foreach ($tk in $n.Split(' ')) {
+                            if ($tk.Length -ge 4) {
+                                [void]$kwSet.Add($tk)
+                                if ($tk.EndsWith('s') -and $tk.Length -ge 5) { [void]$kwSet.Add($tk.Substring(0, $tk.Length - 1)) }
+                            }
+                        }
+                    }
+                    & $addKws $ext.part.label
+                    if ($ext.part.matchedVariantText) { & $addKws $ext.part.matchedVariantText }
+                    $termObj = $ds.partTerms | Where-Object { $_.id -eq $ext.part.id -or $_.code -eq $ext.part.code } | Select-Object -First 1
+                    if ($termObj -and $termObj.variants) {
+                        foreach ($vv in @($termObj.variants)) {
+                            if (-not $vv.status -or $vv.status -eq 'VALIDEE') { & $addKws ([string]$vv.text) }
+                        }
+                    }
+                    $kwArr = @($kwSet)
                     $vBrand = if ($ext.vehicle.brand) { Voice-NormalizeText $ext.vehicle.brand } else { "" }
                     $vModel = if ($ext.vehicle.model) { Voice-NormalizeText $ext.vehicle.model } else { "" }
                     $vYear = if ($ext.vehicle.year) { [string]$ext.vehicle.year } else { "" }
 
-                    $matchedResults = @($catalog | Where-Object {
-                        $pn = Voice-NormalizeText ([string]$_.name)
-                        $pv = Voice-NormalizeText (([string]$_.vehicle) + " " + ([string]$_.compatible_car) + " " + ([string]$_.compatibleCar))
-                        $okPart = $true
-                        if ($pLabelNorm) {
-                            $direct = ($ext.part.id -and ($_.part_term_id -eq $ext.part.id -or $_.partTermId -eq $ext.part.id)) -or ($ext.part.code -and ($_.part_term_code -eq $ext.part.code -or $_.partTermCode -eq $ext.part.code))
-                            $txtOk = $false
-                            if ($pTokens.Count -gt 0) {
-                                foreach ($tk in $pTokens) { if ($pn.Contains($tk)) { $txtOk = $true; break } }
-                            } else { $txtOk = $pn.Contains($pLabelNorm) }
-                            $okPart = $direct -or $txtOk
-                        }
-                        $okVeh = $true
-                        if ($vModel) { $okVeh = $pv.Contains($vModel) -or ($vBrand -and $pv.Contains($vBrand)) }
-                        elseif ($vBrand) { $okVeh = $pv.Contains($vBrand) }
+                    $scored = New-Object System.Collections.ArrayList
+                    foreach ($prod in $catalog) {
+                        $pn = Voice-NormalizeText (([string]$prod.name) + " " + ([string]$prod.oem))
+                        $pv = Voice-NormalizeText (([string]$prod.vehicle) + " " + ([string]$prod.compatible_car) + " " + ([string]$prod.compatibleCar))
+                        $direct = ($ext.part.id -and ($prod.part_term_id -eq $ext.part.id -or $prod.partTermId -eq $ext.part.id)) -or ($ext.part.code -and ($prod.part_term_code -eq $ext.part.code -or $prod.partTermCode -eq $ext.part.code))
+                        $txtOk = $false
+                        foreach ($kw in $kwArr) { if ($pn.Contains($kw)) { $txtOk = $true; break } }
+                        if (-not ($direct -or $txtOk)) { continue }
 
-                        $okYear = $true
-                        if ($vYear -and $pv) {
-                            if ($pv.Contains($vYear)) { $okYear = $true }
-                            elseif ($pv -match '(\d{4})\s*[-/]\s*(\d{4})') { $okYear = ([int]$vYear -ge [int]$Matches[1] -and [int]$vYear -le [int]$Matches[2]) }
-                            else { $okYear = ($pv -notmatch '\b(19\d\d|20\d\d)\b') }
+                        $vehStrict = $true; $vehOk = $true
+                        if ($vModel -or $vBrand) {
+                            $hasM = if ($vModel) { $pv.Contains($vModel) } else { $false }
+                            $hasB = if ($vBrand) { $pv.Contains($vBrand) } else { $false }
+                            $vehOk = $hasM -or $hasB
+                            $vehStrict = $hasM -or ((-not $vModel) -and $hasB)
                         }
-                        $okPart -and $okVeh -and $okYear
-                    })
+                        $yrOk = $true
+                        if ($vYear -and $pv) {
+                            if ($pv.Contains($vYear)) { $yrOk = $true }
+                            elseif ($pv -match '(\d{4})\s*[-/]\s*(\d{4})') { $yrOk = ([int]$vYear -ge [int]$Matches[1] -and [int]$vYear -le [int]$Matches[2]) }
+                            else { $yrOk = ($pv -notmatch '\b(19\d\d|20\d\d)\b') }
+                        }
+
+                        $rank = 1; $lvl = "part_only"
+                        if ($vehStrict -and $yrOk) { $rank = 3; $lvl = "exact" }
+                        elseif ($vehOk) { $rank = 2; $lvl = "part_vehicle" }
+
+                        Helper-SetProp $prod "_voiceRank" $rank
+                        Helper-SetProp $prod "_voiceMatchLevel" $lvl
+                        [void]$scored.Add($prod)
+                    }
+                    $matchedResults = @($scored | Sort-Object -Property @{Expression='_voiceRank'; Descending=$true}, @{Expression='stock'; Descending=$true})
                 }
 
                 $swTimer.Stop()

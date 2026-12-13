@@ -1381,7 +1381,7 @@ module.exports = async function handler(req, res) {
     }
 
     const matchedResults = extraction.decision !== 'FAILED'
-      ? voiceEngine.filterCatalogByVoiceCriteria(catalogProducts, extraction)
+      ? voiceEngine.filterCatalogByVoiceCriteria(catalogProducts, extraction, partTerms)
       : [];
 
     const latencyMs = Date.now() - startedAt;
