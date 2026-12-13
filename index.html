@@ -16,6 +16,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Client (Tracking des connexions & Profils) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Moteur Recherche Vocale & Lexique Difonsé (§4) -->
+  <script src="assets/voice-engine.js"></script>
   <script>
     tailwind.config = {
       darkMode: "class",
@@ -66,6 +68,16 @@
     @keyframes mic-anim {
       from { transform: scale(1); filter: drop-shadow(0 0 8px rgba(255, 69, 0, 0.45)); }
       to { transform: scale(1.1); filter: drop-shadow(0 0 20px rgba(255, 69, 0, 0.9)); }
+    }
+    @keyframes voice-wave {
+      0%, 100% { height: 8px; opacity: 0.45; }
+      50% { height: 34px; opacity: 1; }
+    }
+    .voice-wave-bar {
+      width: 4px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #ff6a2b 0%, #ff4500 100%);
+      animation: voice-wave 0.75s ease-in-out infinite;
     }
     /* Mobile app container dark automotive theme */
     .mobile-app-shell {
@@ -694,17 +706,20 @@
             </div>
           </div>
 
-          <!-- 2. BARRE DE RECHERCHE PAR PIÈCE, MODÈLE DE VÉHICULE & ANNÉE -->
+          <!-- 2. BARRE DE RECHERCHE PAR PIÈCE, MODÈLE DE VÉHICULE, ANNÉE & MICRO VOCAL (§1) -->
           <div class="auto-card p-3 rounded-2xl space-y-2.5 border-[#20273a]">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
               <div class="relative flex-1 min-w-0">
                 <span class="absolute left-3 top-2.5 material-symbols-outlined text-[18px] text-slate-500">search</span>
-                <input type="text" id="buyer-search" oninput="filterBuyerProducts()" placeholder="Pièce ou modèle (ex: Hilux, Alternateur...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
+                <input type="text" id="buyer-search" oninput="filterBuyerProducts()" placeholder="Pièce ou modèle (ex: Corolla, Plaquettes...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
               </div>
-              <div class="relative w-24 shrink-0">
-                <span class="absolute left-2.5 top-2.5 material-symbols-outlined text-[15px] text-slate-500">calendar_today</span>
-                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-8 pr-2 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
+              <div class="relative w-20 shrink-0">
+                <span class="absolute left-2 top-2.5 material-symbols-outlined text-[14px] text-slate-500">calendar_today</span>
+                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-7 pr-1.5 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
               </div>
+              <button type="button" onclick="openVoiceSearchModal()" id="btn-searchbar-mic" title="Recherche vocale (Wolof / Français)" class="w-10 h-9 rounded-xl bg-gradient-to-br from-[#ff4500] to-[#e63900] hover:brightness-110 text-white flex items-center justify-center shadow-[0_3px_14px_rgba(255,69,0,0.45)] border border-orange-400/50 transition-all active:scale-95 shrink-0 cursor-pointer">
+                <span class="material-symbols-outlined text-[20px]">mic</span>
+              </button>
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto text-[10px] font-bold text-slate-400 pt-0.5">
@@ -1294,7 +1309,25 @@
             
             <div>
               <label class="block text-[11px] font-black text-slate-300 uppercase mb-1">Nom de la pièce :</label>
-              <input type="text" id="seller-piece-name" required placeholder="Ex: Alternateur 150A Original, Injecteur..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0a0d14] border-2 border-[#1e273a] font-extrabold text-sm text-white outline-none focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] transition-all" />
+              <input type="text" id="seller-piece-name" required placeholder="Ex: Plaquettes de frein avant, Alternateur 150A..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0a0d14] border-2 border-[#1e273a] font-extrabold text-sm text-white outline-none focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] transition-all" />
+            </div>
+
+            <!-- Rattachement au lexique Difonsé (§5.1) + Variantes clients (§5.3) -->
+            <div class="grid grid-cols-1 gap-2 p-3 rounded-2xl bg-[#0a0d14] border border-[#1e273a]">
+              <div>
+                <label class="block text-[10px] font-black text-emerald-400 uppercase mb-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">menu_book</span>
+                  <span>Pièce standard du lexique (pour la recherche vocale) :</span>
+                </label>
+                <input type="text" id="seller-piece-term" list="seller-part-terms-datalist" placeholder="Choisir dans le lexique (ex: Plaquettes de frein, Amortisseur...)" class="w-full px-3 py-2 rounded-xl bg-[#111625] border border-[#24304a] font-bold text-xs text-white outline-none focus:border-emerald-400 transition-all placeholder:text-slate-500" />
+                <datalist id="seller-part-terms-datalist"></datalist>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                  Autres noms utilisés par vos clients <span class="text-slate-500 font-normal">(optionnel, séparés par virgule)</span> :
+                </label>
+                <input type="text" id="seller-piece-aliases" placeholder="Ex: garnitures, ferodo, patins frein..." class="w-full px-3 py-2 rounded-xl bg-[#111625] border border-[#24304a] font-semibold text-xs text-white outline-none focus:border-orange-400 transition-all placeholder:text-slate-500" />
+              </div>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
@@ -1398,13 +1431,17 @@
         </button>
       </div>
 
-      <!-- Bascule Sous-onglet Historique / Pièces -->
-      <div class="flex items-center gap-1.5 bg-[#0a0d14] p-1 rounded-2xl text-xs font-black border border-[#1e273a]">
-        <button type="button" onclick="switchSellerHistoryTab('orders')" id="btn-subtab-history-orders" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black">
-          5 Dernières Ventes
+      <!-- Bascule Sous-onglet Historique / Pièces / Demandes Vocales -->
+      <div class="flex items-center gap-1 bg-[#0a0d14] p-1 rounded-2xl text-[11px] font-black border border-[#1e273a]">
+        <button type="button" onclick="switchSellerHistoryTab('orders')" id="btn-subtab-history-orders" class="flex-1 py-2 px-1.5 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black">
+          5 Ventes
         </button>
-        <button type="button" onclick="switchSellerHistoryTab('pieces')" id="btn-subtab-history-pieces" class="flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold">
-          Mes Pièces au Catalogue (<span id="seller-history-pieces-count">0</span>)
+        <button type="button" onclick="switchSellerHistoryTab('pieces')" id="btn-subtab-history-pieces" class="flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold">
+          Mes Pièces (<span id="seller-history-pieces-count">0</span>)
+        </button>
+        <button type="button" onclick="switchSellerHistoryTab('demands')" id="btn-subtab-history-demands" class="flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[13px] text-orange-400">mic</span>
+          <span>Vocaux (<span id="seller-voice-demands-count">0</span>)</span>
         </button>
       </div>
 
@@ -1426,6 +1463,17 @@
           <button type="button" onclick="closeSellerHistoryModal(); window.scrollTo({top:0, behavior:'smooth'})" class="text-[10px] text-orange-400 font-black hover:underline">+ Mettre en vente</button>
         </div>
         <div id="seller-history-products-list" class="space-y-2">
+          <!-- Injecté dynamiquement -->
+        </div>
+      </div>
+
+      <!-- VUE SOUS-ONGLET 3 : DEMANDES VOCALES ACHETEURS (§1 étape 6 & §7) -->
+      <div id="seller-history-tabview-demands" class="hidden space-y-2.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
+          <span class="font-bold text-slate-300">Messages vocaux clients à écouter :</span>
+          <span class="text-[9px] bg-orange-950/80 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded-full font-black">Wolof / FR</span>
+        </div>
+        <div id="seller-voice-demands-list" class="space-y-2.5">
           <!-- Injecté dynamiquement -->
         </div>
       </div>
@@ -2205,6 +2253,237 @@
     </div>
   </div>
 
+  <!-- ================= MODALE : RECHERCHE VOCALE DE PIÈCES (WOLOF / FR §1 - §7) ================= -->
+  <div id="voice-search-modal" class="hidden fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="auto-card rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl border border-[#24304a] max-h-[92vh] overflow-y-auto text-white">
+
+      <!-- En-tête modale vocale -->
+      <div class="flex items-center justify-between border-b border-[#1c2436] pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#ff4500] to-amber-500 text-white flex items-center justify-center shadow-md shrink-0">
+            <span class="material-symbols-outlined text-[20px]">mic</span>
+          </div>
+          <div>
+            <h3 class="font-black text-sm text-white leading-tight">Recherche Vocale Difonsé</h3>
+            <p class="text-[10px] text-slate-400">Parlez en Wolof, en Français ou les deux · Max 20s</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeVoiceSearchModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+          <span class="material-symbols-outlined text-[22px]">close</span>
+        </button>
+      </div>
+
+      <!-- ÉTAPE 0 : CONSENTEMENT CONFIDENTIALITÉ (§7 - Première utilisation) -->
+      <div id="voice-step-consent" class="hidden space-y-4 py-2">
+        <div class="p-4 rounded-2xl bg-[#0b101d] border border-orange-500/40 space-y-2.5">
+          <div class="flex items-center gap-2 text-orange-400 font-black text-xs">
+            <span class="material-symbols-outlined text-[18px]">shield_lock</span>
+            <span>Confidentialité de votre message vocal</span>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed font-semibold">
+            « Votre message vocal est utilisé pour trouver votre pièce et améliorer le service. »
+          </p>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Les audios sont conservés <strong>90 jours</strong> maximum puis supprimés automatiquement. Ils sont accessibles uniquement aux administrateurs, sauf si vous choisissez de joindre votre vocal à une demande de pièce destinée aux vendeurs.
+          </p>
+        </div>
+        <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-[#0e1423] border border-[#24304a] cursor-pointer">
+          <input type="checkbox" id="voice-consent-checkbox" class="mt-0.5 w-4 h-4 accent-[#ff4500] rounded cursor-pointer" />
+          <span class="text-xs text-slate-200 font-bold leading-snug">
+            J'accepte que mon message vocal soit utilisé pour identifier ma pièce et améliorer le lexique Difonsé.
+          </span>
+        </label>
+        <button type="button" onclick="acceptVoiceConsent()" class="racing-btn w-full py-3 rounded-2xl text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">mic</span>
+          <span>Continuer vers la recherche vocale</span>
+        </button>
+      </div>
+
+      <!-- ÉTAPE 1 : ENREGISTREMENT VOCAL (20s max + Onde animée + Mode simulé) -->
+      <div id="voice-step-record" class="hidden space-y-4">
+        <div class="text-center space-y-3 py-2">
+          <!-- Bouton micro principal (Appui simple Start/Stop) -->
+          <div class="relative inline-flex items-center justify-center">
+            <button type="button" id="btn-voice-rec-toggle" onclick="toggleVoiceRecording()" class="w-24 h-24 rounded-full bg-gradient-to-br from-[#ff4500] to-[#e63900] text-white flex flex-col items-center justify-center shadow-[0_0_30px_rgba(255,69,0,0.45)] border-4 border-orange-400/50 transition-all active:scale-95 cursor-pointer">
+              <span class="material-symbols-outlined text-[38px]" id="voice-rec-btn-icon">mic</span>
+              <span class="text-[9px] font-black uppercase tracking-wider mt-0.5" id="voice-rec-btn-label">Parler</span>
+            </button>
+          </div>
+
+          <!-- Onde animée pendant l'enregistrement -->
+          <div id="voice-waveform-box" class="hidden h-10 flex items-center justify-center gap-1.5">
+            <div class="voice-wave-bar" style="animation-delay:0.0s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.12s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.24s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.36s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.18s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.30s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.08s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.22s"></div>
+            <div class="voice-wave-bar" style="animation-delay:0.40s"></div>
+          </div>
+
+          <!-- Compteur 20 secondes max (§1 & §8 #7) -->
+          <div class="space-y-1">
+            <div id="voice-rec-timer" class="font-mono text-lg font-black text-white tracking-wider">00:00 / 00:20</div>
+            <p id="voice-rec-hint" class="text-[11px] text-slate-400">
+              Appuyez sur le micro, dites votre pièce et véhicule, puis appuyez sur <strong>Stop</strong> (arrêt auto à 20s).
+            </p>
+          </div>
+
+          <div class="w-full h-1.5 bg-[#121827] rounded-full overflow-hidden border border-[#20273a]">
+            <div id="voice-rec-progress" class="h-full bg-gradient-to-r from-[#ff4500] to-amber-400 transition-all duration-200" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Mode Démo / Simulé ASR_MODE=simulated (§3) -->
+        <div class="p-3.5 rounded-2xl bg-[#0a0e18] border border-[#222d44] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">science</span>
+              <span>Mode Simulé / Dictée Directe (ASR)</span>
+            </span>
+            <span class="text-[9px] font-mono text-slate-500">ASR_MODE=simulated</span>
+          </div>
+          <div class="flex gap-1.5">
+            <input type="text" id="voice-simulated-input" placeholder="Ex: dama soxla plaquettes de frein pour Corolla 2010" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
+            <button type="button" onclick="runSimulatedVoiceSearch()" class="px-3.5 py-2 rounded-xl bg-[#ff4500] hover:bg-[#e63900] text-white font-black text-xs shrink-0 cursor-pointer flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px]">send</span>
+              <span>Tester</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="fillAndRunSimulatedVoice('dama soxla plaquettes de frein pour Corolla 2010')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Plaquettes Corolla 2010</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('amortiseur arrière')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Amortiseur arrière</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('kit distribution 406')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Kit distribution 406</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ÉTAPE 2 : CHARGEMENT (§1 étape 3) -->
+      <div id="voice-step-loading" class="hidden py-10 text-center space-y-4">
+        <div class="w-16 h-16 mx-auto rounded-full bg-[#1e130c] border-2 border-[#ff4500] flex items-center justify-center animate-pulse">
+          <span class="material-symbols-outlined text-[32px] text-[#ff4500] animate-spin">graphic_eq</span>
+        </div>
+        <div>
+          <h4 class="font-black text-base text-white">On cherche votre pièce…</h4>
+          <p class="text-xs text-slate-400 mt-1">Analyse vocale &amp; recherche dans le lexique Difonsé</p>
+        </div>
+      </div>
+
+      <!-- ÉTAPE 3 : ÉCRAN DE CONFIRMATION AVEC PUCES MODIFIABLES (§1 étapes 4-5) -->
+      <div id="voice-step-confirm" class="hidden space-y-4">
+        <div class="p-3 rounded-2xl bg-[#0a0e18] border border-[#222d44] space-y-1">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="font-black uppercase text-slate-400">Ce que nous avons compris :</span>
+            <span id="voice-confirm-score-badge" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-500/40 font-black">100%</span>
+          </div>
+          <p id="voice-confirm-transcript" class="text-xs text-slate-200 italic font-semibold">« ... »</p>
+        </div>
+
+        <!-- 3 Meilleures Propositions si score entre 0.60 et 0.85 (§4.3) -->
+        <div id="voice-alternatives-box" class="hidden space-y-2 p-3 rounded-2xl bg-amber-950/30 border border-amber-500/40">
+          <span class="text-[10px] font-black uppercase text-amber-300 flex items-center gap-1">
+            <span class="material-symbols-outlined text-[14px]">tune</span>
+            <span>Plusieurs pièces proches — choisissez la bonne :</span>
+          </span>
+          <div id="voice-alternatives-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Puces modifiables : Pièce, Véhicule, Année (§1 étape 4) -->
+        <div class="space-y-2.5">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Touchez une puce pour modifier :</span>
+
+          <!-- Puce Pièce -->
+          <div class="p-3 rounded-2xl bg-[#111727] border border-orange-500/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black uppercase text-orange-400 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">build</span>
+                <span>Pièce détectée</span>
+              </span>
+              <button type="button" onclick="toggleVoicePartPicker()" class="text-[10px] font-black text-emerald-400 hover:underline cursor-pointer flex items-center gap-0.5">
+                <span class="material-symbols-outlined text-[13px]">edit</span>
+                <span>Corriger</span>
+              </button>
+            </div>
+            <button type="button" onclick="toggleVoicePartPicker()" id="voice-chip-part" class="w-full text-left px-3 py-2 rounded-xl bg-[#0a0e18] border border-[#24304a] hover:border-orange-400 font-black text-sm text-white flex items-center justify-between cursor-pointer">
+              <span id="voice-chip-part-label">Plaquettes de frein</span>
+              <span class="material-symbols-outlined text-[16px] text-slate-400">expand_more</span>
+            </button>
+            <!-- Liste de suggestions du lexique pour corriger -->
+            <div id="voice-part-picker-box" class="hidden space-y-2 pt-1">
+              <input type="text" id="voice-part-picker-search" oninput="renderVoicePartPickerList()" placeholder="Filtrer le lexique (100+ pièces)..." class="w-full px-3 py-1.5 rounded-xl bg-[#090d16] border border-emerald-500/40 text-xs font-bold text-white outline-none" />
+              <div id="voice-part-picker-list" class="max-h-36 overflow-y-auto space-y-1 pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Puces Véhicule & Année -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2 p-2.5 rounded-2xl bg-[#111727] border border-[#222d44]">
+              <label class="text-[9px] font-black uppercase text-slate-400 block mb-1">Véhicule</label>
+              <input type="text" id="voice-chip-vehicle" placeholder="Ex: Toyota Corolla" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold text-white outline-none focus:border-[#ff4500]" />
+            </div>
+            <div class="p-2.5 rounded-2xl bg-[#111727] border border-[#222d44]">
+              <label class="text-[9px] font-black uppercase text-slate-400 block mb-1">Année</label>
+              <input type="text" id="voice-chip-year" maxlength="4" inputmode="numeric" placeholder="2010" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0a0e18] border border-[#24304a] text-xs font-extrabold font-mono text-white outline-none focus:border-[#ff4500]" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="resetVoiceToRecord()" class="px-3.5 py-3 rounded-2xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-slate-300 font-bold text-xs cursor-pointer">
+            Réessayer
+          </button>
+          <button type="button" onclick="confirmVoiceSearchAndFilter()" class="racing-btn flex-1 py-3 rounded-2xl text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">search</span>
+            <span id="voice-confirm-cta-label">Voir les résultats</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ÉTAPE 4 : ÉCHEC DE RECONNAISSANCE (< 0,60 §1 étape 6 & §8 #4) -->
+      <div id="voice-step-failed" class="hidden space-y-4 py-1">
+        <div class="p-4 rounded-2xl bg-red-950/35 border border-red-500/40 text-center space-y-2">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-red-950 border border-red-500/50 text-red-400 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[26px]">mic_off</span>
+          </div>
+          <h4 class="font-black text-sm text-white">Nous n'avons pas bien compris.</h4>
+          <p class="text-[11px] text-slate-300" id="voice-failed-transcript">Aucune pièce reconnue avec assez de certitude.</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <button type="button" onclick="resetVoiceToRecord()" class="w-full py-3 rounded-2xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px] text-orange-400">replay</span>
+            <span>Réessayer</span>
+          </button>
+          <button type="button" onclick="openVoiceDemandForm()" class="racing-btn w-full py-3 rounded-2xl text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">campaign</span>
+            <span>Publier une demande avec ce vocal</span>
+          </button>
+          <button type="button" onclick="openManualLexiconCorrectionFromFail()" class="w-full py-2.5 rounded-xl bg-[#0c111d] hover:bg-[#141b2d] border border-emerald-500/30 text-emerald-400 font-bold text-[11px] cursor-pointer">
+            Ou choisir la pièce manuellement dans le lexique
+          </button>
+        </div>
+
+        <!-- Formulaire Publier une demande avec le vocal joint -->
+        <form id="voice-demand-form" onsubmit="submitVoiceDemand(event)" class="hidden p-3.5 rounded-2xl bg-[#0a0e18] border border-orange-500/40 space-y-2.5 text-xs">
+          <div class="text-[11px] font-black text-orange-400 uppercase flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px]">record_voice_over</span>
+            <span>Les vendeurs pourront écouter votre vocal</span>
+          </div>
+          <div id="voice-demand-audio-preview" class="hidden"></div>
+          <input type="tel" id="voice-demand-phone" required placeholder="Votre téléphone (+221 77 ...)" class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-bold text-white outline-none focus:border-[#ff4500]" />
+          <input type="text" id="voice-demand-vehicle" placeholder="Véhicule et année (ex: Toyota Corolla 2010)" class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-bold text-white outline-none focus:border-[#ff4500]" />
+          <textarea id="voice-demand-notes" rows="2" placeholder="Précisions complémentaires (optionnel)..." class="w-full px-3 py-2 rounded-xl bg-[#121828] border border-[#24304a] text-xs font-semibold text-white outline-none focus:border-[#ff4500]"></textarea>
+          <button type="submit" id="btn-submit-voice-demand" class="racing-btn w-full py-2.5 rounded-xl text-white font-black text-xs cursor-pointer">
+            Diffuser ma demande vocale aux vendeurs
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
   <!-- ================= MODALE : SOS VOCAL / PHOTO ================= -->
   <div id="sos-modal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="auto-card rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-[#20273a] text-white">
@@ -2493,6 +2772,7 @@
       } catch (e) {}
 
       // Restauration du profil vendeur sauvegardé s'il existe
+      loadLexiconForFrontend();
       try {
         const savedSeller = localStorage.getItem("difonse_seller_profile");
         if (savedSeller) {
@@ -4382,6 +4662,22 @@
       if (!prod) return;
       activeDetailProduct = prod;
 
+      // §6.1 : Traçabilité du clic produit suite à une recherche vocale
+      if (activeVoiceSearchContext && activeVoiceSearchContext.voiceSearchId) {
+        fetch(`${API_BASE}/voice-search/outcome`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voiceSearchId: activeVoiceSearchContext.voiceSearchId,
+            outcome: activeVoiceSearchContext.outcome || "CONFIRMEE",
+            finalPartTermId: activeVoiceSearchContext.finalPartTermId,
+            finalPartLabel: activeVoiceSearchContext.finalPartLabel,
+            clickedPartId: prod.id,
+            buyerName: currentBuyer.fullName || "Acheteur"
+          })
+        }).catch(() => {});
+      }
+
       logAction("buyer", currentBuyer.fullName || "Acheteur", "VIEW_PIECE_TECH", `Consultation fiche technique : ${prod.name} (${formatCFA(prod.publicPrice)})`, prod.publicPrice, "visibility");
 
       // Top bar title
@@ -4984,11 +5280,12 @@
       if (modalRetEl) modalRetEl.innerText = formatCFA(retainers);
     }
 
-    // MODALE : HISTORIQUE DE MES VENTES (5 DERNIÈRES TRANSACTIONS & PIÈCES)
+    // MODALE : HISTORIQUE DE MES VENTES (5 DERNIÈRES TRANSACTIONS, PIÈCES & DEMANDES VOCALES)
     function openSellerHistoryModal() {
       switchSellerHistoryTab('orders');
       renderSellerHistoryModalOrders();
       renderSellerHistoryModalProducts();
+      loadSellerVoiceDemands();
       const modal = document.getElementById("seller-history-modal");
       if (modal) modal.classList.remove("hidden");
     }
@@ -5001,22 +5298,65 @@
     function switchSellerHistoryTab(tab) {
       const ordersView = document.getElementById("seller-history-tabview-orders");
       const piecesView = document.getElementById("seller-history-tabview-pieces");
+      const demandsView = document.getElementById("seller-history-tabview-demands");
       const btnOrders = document.getElementById("btn-subtab-history-orders");
       const btnPieces = document.getElementById("btn-subtab-history-pieces");
+      const btnDemands = document.getElementById("btn-subtab-history-demands");
+
+      const activeCls = "flex-1 py-2 px-1.5 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black flex items-center justify-center gap-1";
+      const idleCls = "flex-1 py-2 px-1.5 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold flex items-center justify-center gap-1";
+
+      [ordersView, piecesView, demandsView].forEach(v => v && v.classList.add("hidden"));
+      [btnOrders, btnPieces, btnDemands].forEach(b => { if (b) b.className = idleCls; });
 
       if (tab === 'orders') {
         if (ordersView) ordersView.classList.remove("hidden");
-        if (piecesView) piecesView.classList.add("hidden");
-        if (btnOrders) btnOrders.className = "flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black";
-        if (btnPieces) btnPieces.className = "flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold";
+        if (btnOrders) btnOrders.className = activeCls;
         renderSellerHistoryModalOrders();
+      } else if (tab === 'demands') {
+        if (demandsView) demandsView.classList.remove("hidden");
+        if (btnDemands) btnDemands.className = activeCls;
+        loadSellerVoiceDemands();
       } else {
-        if (ordersView) ordersView.classList.add("hidden");
         if (piecesView) piecesView.classList.remove("hidden");
-        if (btnOrders) btnOrders.className = "flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold";
-        if (btnPieces) btnPieces.className = "flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black";
+        if (btnPieces) btnPieces.className = activeCls;
         renderSellerHistoryModalProducts();
       }
+    }
+
+    async function loadSellerVoiceDemands() {
+      const container = document.getElementById("seller-voice-demands-list");
+      const countEl = document.getElementById("seller-voice-demands-count");
+      try {
+        const res = await fetch(`${API_BASE}/voice-demands`);
+        const demands = res.ok ? await res.json() : [];
+        if (countEl) countEl.innerText = String(Array.isArray(demands) ? demands.length : 0);
+        if (!container) return;
+        if (!Array.isArray(demands) || demands.length === 0) {
+          container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 italic border border-[#20273a]">Aucune demande vocale client pour le moment.</div>`;
+          return;
+        }
+        container.innerHTML = demands.map(d => {
+          const dt = d.created_at ? new Date(d.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          const audioHtml = d.audio_url
+            ? `<audio controls src="${d.audio_url}" class="w-full h-9 mt-2 rounded-lg"></audio>`
+            : `<div class="text-[10px] text-slate-500 italic mt-1">Demande textuelle / simulée (sans fichier audio)</div>`;
+          const telClean = (d.buyer_phone || '').replace(/[^0-9+]/g, '');
+          return `
+            <div class="p-3 rounded-2xl bg-[#0c101b] border border-[#24304a] space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-xs text-white">${escapeHtml(d.buyer_name || 'Client')}</span>
+                <span class="text-[9px] text-slate-400 font-mono">${dt}</span>
+              </div>
+              ${(d.vehicle_label || d.vehicle_text) ? `<div class="text-[10px] text-orange-400 font-bold">🚗 ${escapeHtml(d.vehicle_label || d.vehicle_text)}</div>` : ''}
+              ${d.transcript ? `<p class="text-[11px] text-slate-200 italic">« ${escapeHtml(d.transcript)} »</p>` : ''}
+              ${(d.part_label || d.part_notes) ? `<p class="text-[10px] text-slate-400">${escapeHtml(d.part_label || d.part_notes)}</p>` : ''}
+              ${audioHtml}
+              ${telClean ? `<div class="pt-1 flex justify-end"><a href="tel:${telClean}" class="px-3 py-1 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 font-black text-[10px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">call</span><span>Appeler ${escapeHtml(d.buyer_phone)}</span></a></div>` : ''}
+            </div>
+          `;
+        }).join('');
+      } catch (e) {}
     }
 
     function renderSellerHistoryModalOrders() {
@@ -5401,13 +5741,26 @@
       const condLabel = condition === 'neuf' ? "Neuf d'Origine OEM" : (condition === 'occasion' ? "Occasion Testée" : "Adaptable Certifié");
       const oemCode = "OEM-" + Math.floor(1000 + Math.random() * 9000);
 
+      // §5.1 & §5.3 : Lien vers PartTerm du lexique + variantes clients proposées par le vendeur
+      const rawTermInput = (document.getElementById("seller-piece-term")?.value || "").trim();
+      const rawAliasesInput = (document.getElementById("seller-piece-aliases")?.value || "").trim();
+      let matchedTerm = null;
+      if (rawTermInput && Array.isArray(difonseLexiconTerms)) {
+        const lowIn = rawTermInput.toLowerCase();
+        matchedTerm = difonseLexiconTerms.find(t =>
+          (t.canonical_name || '').toLowerCase() === lowIn ||
+          `${t.code} - ${t.canonical_name}`.toLowerCase() === lowIn ||
+          (t.code || '').toLowerCase() === lowIn
+        );
+      }
+
       const newPiece = {
         id: "p_" + Date.now(),
         name,
         oem: oemCode,
         vehicle,
         years: carYear,
-        category: "moteur",
+        category: matchedTerm ? (matchedTerm.category_id || "moteur") : "moteur",
         condition,
         conditionLabel: condLabel,
         stock: 1,
@@ -5421,6 +5774,9 @@
         hub: currentSeller.hub || currentSeller.location || "Dakar",
         image: image,
         compatibleCar: vehicle,
+        partTermId: matchedTerm ? matchedTerm.id : null,
+        partTermCode: matchedTerm ? matchedTerm.code : null,
+        suggestedVariants: rawAliasesInput,
         createdAt: new Date().toISOString()
       };
 
@@ -5456,6 +5812,8 @@
             stock: newPiece.stock,
             image: newPiece.image,
             compatible_car: newPiece.compatibleCar,
+            part_term_id: newPiece.partTermId,
+            part_term_code: newPiece.partTermCode,
             created_at: newPiece.createdAt
           }], { onConflict: 'id' });
         } catch (e) {}
@@ -5515,80 +5873,491 @@
       }
     }
 
-    function startBuyerVoiceSearch() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const voiceIcon = document.getElementById("buyer-voice-icon");
-      const voiceIconBox = document.getElementById("buyer-voice-icon-box");
-      const voiceLabel = document.getElementById("buyer-voice-label");
-      const voiceSub = document.getElementById("buyer-voice-sub");
+    // =========================================================================
+    // MODULE RECHERCHE VOCALE DE PIÈCES (WOLOF / FRANÇAIS §1 - §7)
+    // =========================================================================
+    const MAX_VOICE_SECONDS = 20;
+    let difonseLexiconTerms = [];
+    let difonseVehicleModels = [];
+    let voiceMediaRecorder = null;
+    let voiceMediaStream = null;
+    let voiceAudioChunks = [];
+    let voiceRecordingStartAt = 0;
+    let voiceTimerInterval = null;
+    let voiceLastAudioDataUrl = null;
+    let voiceLastDurationMs = 0;
+    let voiceLastApiResult = null;
+    let voiceSelectedPartTerm = null;
+    let voiceWasCorrectedByBuyer = false;
+    let activeVoiceSearchContext = null;
 
-      if (buyerSpeechRecognizer) {
-        try { buyerSpeechRecognizer.stop(); } catch (e) {}
-        buyerSpeechRecognizer = null;
-        if (voiceIcon) voiceIcon.innerText = "mic";
-        if (voiceIconBox) voiceIconBox.className = "w-11 h-11 rounded-2xl bg-brand-gold text-slate-950 flex items-center justify-center shadow-md";
-        if (voiceLabel) voiceLabel.innerText = "2. Demande Vocale";
-        if (voiceSub) voiceSub.innerText = "Waxal ci Wolof";
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function loadLexiconForFrontend() {
+      try {
+        const res = await fetch(`${API_BASE}/lexicon`);
+        if (res.ok) {
+          const data = await res.json();
+          difonseLexiconTerms = Array.isArray(data.partTerms) ? data.partTerms : [];
+          difonseVehicleModels = Array.isArray(data.vehicleModels) ? data.vehicleModels : [];
+          populateSellerLexiconDatalist();
+        }
+      } catch (e) {}
+    }
+
+    function populateSellerLexiconDatalist() {
+      const dl = document.getElementById("seller-part-terms-datalist");
+      if (!dl || !Array.isArray(difonseLexiconTerms)) return;
+      dl.innerHTML = difonseLexiconTerms
+        .filter(t => t.is_active !== false)
+        .map(t => `<option value="${escapeHtml(t.canonical_name)}">${escapeHtml(t.code)} · ${escapeHtml(t.category_id || '')}</option>`)
+        .join('');
+    }
+
+    function startBuyerVoiceSearch() {
+      openVoiceSearchModal();
+    }
+
+    function showVoiceModalStep(stepName) {
+      ["consent", "record", "loading", "confirm", "failed"].forEach(s => {
+        const el = document.getElementById(`voice-step-${s}`);
+        if (el) el.classList.toggle("hidden", s !== stepName);
+      });
+    }
+
+    function openVoiceSearchModal() {
+      if (difonseLexiconTerms.length === 0) loadLexiconForFrontend();
+      const modal = document.getElementById("voice-search-modal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+
+      const accepted = localStorage.getItem("difonse_voice_consent_accepted") === "1";
+      if (!accepted) {
+        const cb = document.getElementById("voice-consent-checkbox");
+        if (cb) cb.checked = false;
+        showVoiceModalStep("consent");
+      } else {
+        resetVoiceToRecord();
+      }
+    }
+
+    function acceptVoiceConsent() {
+      const cb = document.getElementById("voice-consent-checkbox");
+      if (!cb || !cb.checked) {
+        alert("Veuillez cocher la case d'accord pour utiliser la recherche vocale.");
+        return;
+      }
+      try { localStorage.setItem("difonse_voice_consent_accepted", "1"); } catch (e) {}
+      resetVoiceToRecord();
+    }
+
+    function closeVoiceSearchModal() {
+      stopVoiceRecorderResources();
+      const modal = document.getElementById("voice-search-modal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function stopVoiceRecorderResources() {
+      if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
+      if (voiceMediaRecorder && voiceMediaRecorder.state !== "inactive") {
+        try { voiceMediaRecorder.stop(); } catch (e) {}
+      }
+      if (voiceMediaStream) {
+        try { voiceMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        voiceMediaStream = null;
+      }
+      voiceMediaRecorder = null;
+    }
+
+    function resetVoiceToRecord() {
+      stopVoiceRecorderResources();
+      voiceLastAudioDataUrl = null;
+      voiceLastDurationMs = 0;
+      voiceLastApiResult = null;
+      voiceSelectedPartTerm = null;
+      voiceWasCorrectedByBuyer = false;
+
+      const icon = document.getElementById("voice-rec-btn-icon");
+      const lbl = document.getElementById("voice-rec-btn-label");
+      const btn = document.getElementById("btn-voice-rec-toggle");
+      const wave = document.getElementById("voice-waveform-box");
+      const timer = document.getElementById("voice-rec-timer");
+      const prog = document.getElementById("voice-rec-progress");
+      const demForm = document.getElementById("voice-demand-form");
+
+      if (icon) icon.innerText = "mic";
+      if (lbl) lbl.innerText = "Parler";
+      if (btn) btn.className = "w-24 h-24 rounded-full bg-gradient-to-br from-[#ff4500] to-[#e63900] text-white flex flex-col items-center justify-center shadow-[0_0_30px_rgba(255,69,0,0.45)] border-4 border-orange-400/50 transition-all active:scale-95 cursor-pointer";
+      if (wave) wave.classList.add("hidden");
+      if (timer) timer.innerText = "00:00 / 00:20";
+      if (prog) prog.style.width = "0%";
+      if (demForm) demForm.classList.add("hidden");
+
+      showVoiceModalStep("record");
+    }
+
+    async function toggleVoiceRecording() {
+      if (voiceMediaRecorder && voiceMediaRecorder.state === "recording") {
+        stopVoiceRecordingAndSubmit();
         return;
       }
 
-      if (!SpeechRecognition) {
-        const text = prompt("🎙️ Demandez votre pièce en Wolof ou Français (ex: « Alternateur », « Plaquettes Hilux », « Injecteur ») :", "Alternateur");
-        if (text) processBuyerVoiceSearch(text);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone non accessible sur ce navigateur. Utilisez le champ « Mode Simulé » juste en dessous !");
         return;
       }
 
       try {
-        buyerSpeechRecognizer = new SpeechRecognition();
-        buyerSpeechRecognizer.lang = 'fr-FR';
-        buyerSpeechRecognizer.continuous = false;
-        buyerSpeechRecognizer.interimResults = false;
+        voiceMediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm");
 
-        if (voiceIcon) voiceIcon.innerText = "graphic_eq";
-        if (voiceIconBox) voiceIconBox.className = "w-11 h-11 rounded-2xl bg-red-600 text-white flex items-center justify-center shadow-md animate-pulse";
-        if (voiceLabel) voiceLabel.innerText = "🔴 Écoute en cours...";
-        if (voiceSub) voiceSub.innerText = "Parlez maintenant";
+        voiceAudioChunks = [];
+        voiceMediaRecorder = new MediaRecorder(voiceMediaStream, { mimeType, audioBitsPerSecond: 24000 });
+        voiceRecordingStartAt = Date.now();
 
-        buyerSpeechRecognizer.onresult = function(e) {
-          const text = e.results[0][0].transcript;
-          processBuyerVoiceSearch(text);
+        voiceMediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) voiceAudioChunks.push(ev.data);
         };
 
-        buyerSpeechRecognizer.onerror = function() {
-          const text = prompt("🎙️ Demandez votre pièce (ex: « Alternateur », « Plaquettes », « Injecteur ») :", "Alternateur");
-          if (text) processBuyerVoiceSearch(text);
+        voiceMediaRecorder.onstop = () => {
+          const durationMs = Math.min(MAX_VOICE_SECONDS * 1000, Date.now() - voiceRecordingStartAt);
+          voiceLastDurationMs = durationMs;
+          const blob = new Blob(voiceAudioChunks, { type: mimeType });
+          if (voiceMediaStream) {
+            try { voiceMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+            voiceMediaStream = null;
+          }
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            voiceLastAudioDataUrl = reader.result;
+            const simTxt = (document.getElementById("voice-simulated-input")?.value || "").trim();
+            sendVoiceSearchToApi({
+              audioBase64: voiceLastAudioDataUrl,
+              mimeType,
+              durationMs,
+              simulatedText: simTxt
+            });
+          };
+          reader.readAsDataURL(blob);
         };
 
-        buyerSpeechRecognizer.onend = function() {
-          buyerSpeechRecognizer = null;
-          if (voiceIcon) voiceIcon.innerText = "mic";
-          if (voiceIconBox) voiceIconBox.className = "w-11 h-11 rounded-2xl bg-brand-gold text-slate-950 flex items-center justify-center shadow-md";
-          if (voiceLabel) voiceLabel.innerText = "2. Demande Vocale";
-          if (voiceSub) voiceSub.innerText = "Waxal ci Wolof";
-        };
+        voiceMediaRecorder.start(250);
 
-        buyerSpeechRecognizer.start();
+        const icon = document.getElementById("voice-rec-btn-icon");
+        const lbl = document.getElementById("voice-rec-btn-label");
+        const btn = document.getElementById("btn-voice-rec-toggle");
+        const wave = document.getElementById("voice-waveform-box");
+        const timer = document.getElementById("voice-rec-timer");
+        const prog = document.getElementById("voice-rec-progress");
+
+        if (icon) icon.innerText = "stop";
+        if (lbl) lbl.innerText = "Stop";
+        if (btn) btn.className = "w-24 h-24 rounded-full bg-red-600 text-white flex flex-col items-center justify-center shadow-[0_0_35px_rgba(239,68,68,0.75)] border-4 border-red-300 animate-pulse cursor-pointer";
+        if (wave) wave.classList.remove("hidden");
+
+        // Compteur + arrêt automatique strict à 20 secondes (§1 & §8 #7)
+        voiceTimerInterval = setInterval(() => {
+          const elapsedSec = Math.min(MAX_VOICE_SECONDS, Math.floor((Date.now() - voiceRecordingStartAt) / 1000));
+          const secStr = String(elapsedSec).padStart(2, "0");
+          if (timer) timer.innerText = `00:${secStr} / 00:${MAX_VOICE_SECONDS}`;
+          if (prog) prog.style.width = `${Math.min(100, (elapsedSec / MAX_VOICE_SECONDS) * 100)}%`;
+          if (elapsedSec >= MAX_VOICE_SECONDS) {
+            stopVoiceRecordingAndSubmit();
+          }
+        }, 200);
       } catch (err) {
-        const text = prompt("🎙️ Demandez votre pièce (ex: « Alternateur », « Plaquettes ») :", "Alternateur");
-        if (text) processBuyerVoiceSearch(text);
+        alert("Accès micro refusé ou indisponible. Vous pouvez tester directement via le champ « Mode Simulé » ci-dessous.");
+      }
+    }
+
+    function stopVoiceRecordingAndSubmit() {
+      if (voiceTimerInterval) { clearInterval(voiceTimerInterval); voiceTimerInterval = null; }
+      if (voiceMediaRecorder && voiceMediaRecorder.state === "recording") {
+        voiceMediaRecorder.stop();
+      }
+    }
+
+    function fillAndRunSimulatedVoice(phrase) {
+      const inp = document.getElementById("voice-simulated-input");
+      if (inp) inp.value = phrase;
+      runSimulatedVoiceSearch();
+    }
+
+    function runSimulatedVoiceSearch() {
+      const txt = (document.getElementById("voice-simulated-input")?.value || "").trim();
+      if (!txt) {
+        alert("Saisissez une phrase vocale à tester (ex: « dama soxla plaquettes de frein pour Corolla 2010 »).");
+        return;
+      }
+      voiceLastDurationMs = 3200;
+      sendVoiceSearchToApi({ simulatedText: txt, durationMs: 3200 });
+    }
+
+    async function sendVoiceSearchToApi(payload) {
+      showVoiceModalStep("loading");
+      try {
+        const reqBody = {
+          ...payload,
+          buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur",
+          buyerPhone: (currentBuyer && currentBuyer.phone) ? currentBuyer.phone : "",
+          userId: (currentBuyer && !currentBuyer.isGuest) ? currentBuyer.id : null,
+          defaultVehicle: (currentBuyer && currentBuyer.activeCar) ? currentBuyer.activeCar : ""
+        };
+        const res = await fetch(`${API_BASE}/voice-search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(reqBody)
+        });
+        const data = await res.json();
+        voiceLastApiResult = data;
+
+        if (!data || data.decision === "FAILED") {
+          const failTxt = document.getElementById("voice-failed-transcript");
+          if (failTxt) {
+            failTxt.innerText = data && data.transcript
+              ? `Texte entendu : « ${data.transcript} » — aucune pièce du lexique identifiée.`
+              : "Audio non reconnu. Réessayez plus clairement ou envoyez votre vocal aux vendeurs.";
+          }
+          showVoiceModalStep("failed");
+          return;
+        }
+
+        // Afficher l'écran de confirmation (§1 étape 4)
+        voiceSelectedPartTerm = data.part ? { ...data.part } : null;
+        voiceWasCorrectedByBuyer = false;
+        renderVoiceConfirmationScreen(data);
+        showVoiceModalStep("confirm");
+      } catch (err) {
+        // Fallback client-side avec DifonseVoiceEngine si le serveur est hors ligne
+        if (window.DifonseVoiceEngine && payload.simulatedText) {
+          const ext = window.DifonseVoiceEngine.extractVoiceCriteria(payload.simulatedText, difonseLexiconTerms, difonseVehicleModels);
+          voiceLastApiResult = { voiceSearchId: null, transcript: payload.simulatedText, ...ext };
+          if (ext.decision === "FAILED") {
+            showVoiceModalStep("failed");
+          } else {
+            voiceSelectedPartTerm = ext.part ? { ...ext.part } : null;
+            renderVoiceConfirmationScreen(voiceLastApiResult);
+            showVoiceModalStep("confirm");
+          }
+        } else {
+          showVoiceModalStep("failed");
+        }
+      }
+    }
+
+    function renderVoiceConfirmationScreen(data) {
+      const trEl = document.getElementById("voice-confirm-transcript");
+      const scoreEl = document.getElementById("voice-confirm-score-badge");
+      const partLbl = document.getElementById("voice-chip-part-label");
+      const vehInp = document.getElementById("voice-chip-vehicle");
+      const yearInp = document.getElementById("voice-chip-year");
+      const altBox = document.getElementById("voice-alternatives-box");
+      const altList = document.getElementById("voice-alternatives-list");
+      const pickerBox = document.getElementById("voice-part-picker-box");
+
+      if (pickerBox) pickerBox.classList.add("hidden");
+      if (trEl) trEl.innerText = `« ${data.transcript || ''} »`;
+      const pct = Math.round((Number(data.confidence) || 0) * 100);
+      if (scoreEl) {
+        scoreEl.innerText = `${pct}%`;
+        scoreEl.className = pct >= 85
+          ? "px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-500/40 font-black"
+          : "px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-500/40 font-black";
+      }
+      if (partLbl) partLbl.innerText = (voiceSelectedPartTerm && voiceSelectedPartTerm.label) ? voiceSelectedPartTerm.label : "Choisir une pièce...";
+
+      const vehStr = data.vehicle ? [data.vehicle.brand, data.vehicle.model].filter(Boolean).join(" ") : "";
+      if (vehInp) vehInp.value = vehStr;
+      if (yearInp) yearInp.value = (data.vehicle && data.vehicle.year) ? String(data.vehicle.year) : "";
+
+      // Top 3 propositions si ambigu (0.60 - 0.85)
+      if (altBox && altList) {
+        const alts = Array.isArray(data.alternatives) ? data.alternatives : [];
+        if (data.decision === "AMBIGUOUS" && alts.length > 0) {
+          altBox.classList.remove("hidden");
+          altList.innerHTML = alts.map(a => `
+            <button type="button" onclick="selectVoiceAlternative('${escapeHtml(String(a.id))}', '${escapeHtml(a.label)}', '${escapeHtml(a.code || '')}')" class="px-2.5 py-1.5 rounded-xl bg-[#111727] hover:bg-[#ff4500] border border-amber-500/40 text-xs font-bold text-white transition-all cursor-pointer">
+              ${escapeHtml(a.label)} <span class="text-[10px] opacity-75">(${Math.round((a.score || 0) * 100)}%)</span>
+            </button>
+          `).join('');
+        } else {
+          altBox.classList.add("hidden");
+        }
+      }
+    }
+
+    function selectVoiceAlternative(id, label, code) {
+      const origId = voiceLastApiResult && voiceLastApiResult.part ? String(voiceLastApiResult.part.id) : null;
+      voiceSelectedPartTerm = { id, label, code };
+      if (origId && String(id) !== origId) voiceWasCorrectedByBuyer = true;
+      const partLbl = document.getElementById("voice-chip-part-label");
+      if (partLbl) partLbl.innerText = label;
+    }
+
+    function toggleVoicePartPicker() {
+      const box = document.getElementById("voice-part-picker-box");
+      if (!box) return;
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) {
+        const inp = document.getElementById("voice-part-picker-search");
+        if (inp) { inp.value = ""; inp.focus(); }
+        renderVoicePartPickerList();
+      }
+    }
+
+    function renderVoicePartPickerList() {
+      const listEl = document.getElementById("voice-part-picker-list");
+      const q = (document.getElementById("voice-part-picker-search")?.value || "").toLowerCase().trim();
+      if (!listEl) return;
+      const items = (difonseLexiconTerms || [])
+        .filter(t => t.is_active !== false && (!q || (t.canonical_name || '').toLowerCase().includes(q) || (t.code || '').toLowerCase().includes(q)))
+        .slice(0, 30);
+
+      listEl.innerHTML = items.map(t => `
+        <button type="button" onclick="pickManualLexiconTerm('${escapeHtml(String(t.id))}', '${escapeHtml(t.canonical_name)}', '${escapeHtml(t.code || '')}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#0d1220] hover:bg-[#ff4500] text-xs font-bold text-slate-200 hover:text-white flex items-center justify-between cursor-pointer transition-colors">
+          <span>${escapeHtml(t.canonical_name)}</span>
+          <span class="text-[9px] font-mono opacity-70">${escapeHtml(t.code)}</span>
+        </button>
+      `).join('') || `<div class="text-[11px] text-slate-500 p-2">Aucune pièce correspondante.</div>`;
+    }
+
+    function pickManualLexiconTerm(id, label, code) {
+      const origId = voiceLastApiResult && voiceLastApiResult.part ? String(voiceLastApiResult.part.id) : null;
+      voiceSelectedPartTerm = { id, label, code };
+      if (!origId || String(id) !== origId) {
+        voiceWasCorrectedByBuyer = true;
+      }
+      const partLbl = document.getElementById("voice-chip-part-label");
+      if (partLbl) partLbl.innerText = label;
+      const box = document.getElementById("voice-part-picker-box");
+      if (box) box.classList.add("hidden");
+    }
+
+    function openManualLexiconCorrectionFromFail() {
+      voiceSelectedPartTerm = null;
+      voiceWasCorrectedByBuyer = true;
+      renderVoiceConfirmationScreen({
+        transcript: voiceLastApiResult ? voiceLastApiResult.transcript : "",
+        confidence: 0,
+        decision: "FAILED",
+        vehicle: voiceLastApiResult ? voiceLastApiResult.vehicle : {},
+        alternatives: []
+      });
+      showVoiceModalStep("confirm");
+      toggleVoicePartPicker();
+    }
+
+    async function confirmVoiceSearchAndFilter() {
+      const vehVal = (document.getElementById("voice-chip-vehicle")?.value || "").trim();
+      const yearVal = (document.getElementById("voice-chip-year")?.value || "").replace(/[^0-9]/g, "").trim();
+      const partLabel = voiceSelectedPartTerm ? voiceSelectedPartTerm.label : "";
+
+      const outcome = voiceWasCorrectedByBuyer ? "CORRIGEE" : "CONFIRMEE";
+      const vsId = voiceLastApiResult ? voiceLastApiResult.voiceSearchId : null;
+
+      activeVoiceSearchContext = {
+        voiceSearchId: vsId,
+        outcome,
+        finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
+        finalPartLabel: partLabel
+      };
+
+      if (vsId) {
+        fetch(`${API_BASE}/voice-search/outcome`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voiceSearchId: vsId,
+            outcome,
+            finalPartTermId: voiceSelectedPartTerm ? voiceSelectedPartTerm.id : null,
+            finalPartLabel: partLabel,
+            matchedVariantId: (voiceLastApiResult && voiceLastApiResult.part) ? voiceLastApiResult.part.matchedVariantId : null,
+            buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur"
+          })
+        }).catch(() => {});
+      }
+
+      // Appliquer les filtres dans la barre de recherche classique du catalogue (§1 étape 5)
+      const searchInput = document.getElementById("buyer-search");
+      const yearInput = document.getElementById("buyer-search-year");
+      const queryParts = [partLabel, vehVal].filter(Boolean).join(" ").trim();
+      if (searchInput) searchInput.value = queryParts;
+      if (yearInput) yearInput.value = yearVal;
+      filterBuyerProducts();
+
+      const feedbackBox = document.getElementById("buyer-search-feedback-box");
+      const feedbackText = document.getElementById("buyer-search-feedback-text");
+      const feedbackIcon = document.getElementById("buyer-feedback-icon");
+      if (feedbackIcon) feedbackIcon.innerText = "graphic_eq";
+      if (feedbackText) feedbackText.innerText = `🎙️ ${[partLabel, vehVal, yearVal].filter(Boolean).join(" · ")}`;
+      if (feedbackBox) feedbackBox.classList.remove("hidden");
+
+      closeVoiceSearchModal();
+    }
+
+    function openVoiceDemandForm() {
+      const form = document.getElementById("voice-demand-form");
+      if (!form) return;
+      form.classList.remove("hidden");
+      const phoneInp = document.getElementById("voice-demand-phone");
+      if (phoneInp && currentBuyer && currentBuyer.phone) phoneInp.value = currentBuyer.phone;
+      const vehInp = document.getElementById("voice-demand-vehicle");
+      if (vehInp && voiceLastApiResult && voiceLastApiResult.vehicle) {
+        vehInp.value = [voiceLastApiResult.vehicle.brand, voiceLastApiResult.vehicle.model, voiceLastApiResult.vehicle.year].filter(Boolean).join(" ");
+      }
+      const preview = document.getElementById("voice-demand-audio-preview");
+      if (preview) {
+        if (voiceLastAudioDataUrl) {
+          preview.classList.remove("hidden");
+          preview.innerHTML = `<audio controls src="${voiceLastAudioDataUrl}" class="w-full h-9 rounded-lg"></audio>`;
+        } else {
+          preview.classList.add("hidden");
+        }
+      }
+    }
+
+    async function submitVoiceDemand(e) {
+      if (e) e.preventDefault();
+      const phone = (document.getElementById("voice-demand-phone")?.value || "").trim();
+      const veh = (document.getElementById("voice-demand-vehicle")?.value || "").trim();
+      const notes = (document.getElementById("voice-demand-notes")?.value || "").trim();
+      const btn = document.getElementById("btn-submit-voice-demand");
+      if (btn) { btn.disabled = true; btn.innerText = "Envoi en cours..."; }
+
+      try {
+        const res = await fetch(`${API_BASE}/voice-demands`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voiceSearchId: voiceLastApiResult ? voiceLastApiResult.voiceSearchId : null,
+            buyerName: (currentBuyer && !currentBuyer.isGuest && currentBuyer.fullName) ? currentBuyer.fullName : "Acheteur Difonsé",
+            buyerPhone: phone,
+            vehicleText: veh,
+            partNotes: notes,
+            transcript: voiceLastApiResult ? (voiceLastApiResult.transcript || "") : "",
+            audioUrl: voiceLastAudioDataUrl,
+            durationMs: voiceLastDurationMs
+          })
+        });
+        if (res.ok) {
+          alert("📡 Votre demande avec message vocal a été publiée ! Les vendeurs de Pikine et Colobane peuvent désormais l'écouter et vous rappeler.");
+          closeVoiceSearchModal();
+        }
+      } catch (err) {
+        alert("Erreur lors de la publication de la demande vocale.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "Diffuser ma demande vocale aux vendeurs"; }
       }
     }
 
     function processBuyerVoiceSearch(text) {
       if (!text) return;
-      const feedbackBox = document.getElementById("buyer-search-feedback-box");
-      const feedbackText = document.getElementById("buyer-search-feedback-text");
-      const feedbackIcon = document.getElementById("buyer-feedback-icon");
-
-      const searchInput = document.getElementById("buyer-search");
-      if (searchInput) {
-        searchInput.value = text;
-        filterBuyerProducts();
-      }
-
-      if (feedbackIcon) feedbackIcon.innerText = "graphic_eq";
-      if (feedbackText) feedbackText.innerText = `🎙️ Vocal : « ${text} »`;
-      if (feedbackBox) feedbackBox.classList.remove("hidden");
+      openVoiceSearchModal();
+      fillAndRunSimulatedVoice(text);
     }
 
     function resetBuyerSearchFeedback() {
@@ -5598,6 +6367,7 @@
       if (searchInput) searchInput.value = "";
       const yearInput = document.getElementById("buyer-search-year");
       if (yearInput) yearInput.value = "";
+      activeVoiceSearchContext = null;
       filterBuyerProducts();
     }
 
@@ -6241,16 +7011,15 @@
       } catch (e) {}
     }
 
-    // SOS & Audio Wolof
+    // SOS & Audio Wolof — Redirige SOS Vocal vers la nouvelle Recherche Vocale Difonsé (§1)
     function openSosModal(type) {
-      document.getElementById("sos-modal").classList.remove("hidden");
       if (type === 'voice') {
-        document.getElementById("sos-title").innerText = "SOS Vocal en Wolof";
-        document.getElementById("mic-label").innerText = "Appuyez pour enregistrer en Wolof";
-      } else {
-        document.getElementById("sos-title").innerText = "SOS Photo Référence OEM";
-        document.getElementById("mic-label").innerText = "Prenez en photo la pièce ou carte grise";
+        openVoiceSearchModal();
+        return;
       }
+      document.getElementById("sos-modal").classList.remove("hidden");
+      document.getElementById("sos-title").innerText = "SOS Photo Référence OEM";
+      document.getElementById("mic-label").innerText = "Prenez en photo la pièce ou carte grise";
     }
 
     function closeSosModal() {

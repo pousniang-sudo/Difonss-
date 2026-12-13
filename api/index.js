@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const url = require('url');
+const voiceEngine = require('../assets/voice-engine.js');
 
 // Supabase Server Configuration
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://qqhgxnizhxfqanswjpmg.supabase.co";
@@ -103,6 +104,143 @@ let payouts = loadDataFile('payouts.json', [
 let activities = loadDataFile('activities.json', [
   { id: "act_1", section: "orders", actor: "Plateforme Difonsé", action: "ORDER_PAID", details: "Paiement direct reçu pour CMD-9281 (49 500 FCFA)", amount: 49500, icon: "payments", timestamp: new Date().toISOString() }
 ]);
+
+// ----------------- MODULE RECHERCHE VOCALE & LEXIQUE (§2 - §7) -----------------
+const ASR_MODE_DEFAULT = process.env.ASR_MODE || 'simulated';
+const ASR_ENDPOINT = process.env.ASR_ENDPOINT || '';
+const ASR_API_KEY = process.env.ASR_API_KEY || '';
+
+let localLexiconCache = loadDataFile('lexicon.json', { partTerms: [], vehicleModels: [] });
+let localVoiceSearches = loadDataFile('voice_searches.json', []);
+let localVoiceDemands = loadDataFile('voice_demands.json', []);
+let localVoiceSettings = loadDataFile('voice_settings.json', {
+  id: 'default',
+  threshold_high: 0.85,
+  threshold_medium: 0.60,
+  audio_retention_days: 90,
+  asr_mode: ASR_MODE_DEFAULT
+});
+
+// Interface SpeechToTextProvider (§3) — Aucun modèle CC-BY-NC (Whosper-large-v2 Apache 2.0 / Whisper large-v3 MIT)
+const SpeechToTextProvider = {
+  async transcribe(audioBase64, options = {}) {
+    const mode = (options.asrMode || process.env.ASR_MODE || 'simulated').toLowerCase();
+    const hints = Array.isArray(options.hints) ? options.hints : [];
+
+    // Mode démarrage / démo simulé (§3)
+    if (mode === 'simulated' || !ASR_ENDPOINT) {
+      const simText = String(options.simulatedText || '').trim();
+      return {
+        text: simText,
+        language: 'wo-fr',
+        confidence: simText ? 0.95 : 0,
+        provider: mode === 'simulated' ? 'simulated' : `${mode}-fallback-simulated`
+      };
+    }
+
+    // Mode Whosper-large-v2 (CAYTU Apache 2.0) ou Whisper large-v3 via endpoint HTTP OpenAI-compatible
+    try {
+      const modelName = mode === 'whosper'
+        ? (process.env.ASR_MODEL || 'caytu/whosper-large-v2')
+        : (process.env.ASR_MODEL || 'whisper-large-v3');
+      const promptHints = hints.slice(0, 120).join(', ');
+
+      // Décodage base64 -> Buffer
+      const rawB64 = String(audioBase64 || '').replace(/^data:audio\/[a-z0-9.+-]+;base64,/i, '');
+      const audioBuf = Buffer.from(rawB64, 'base64');
+      const formData = new FormData();
+      const mimeType = options.mimeType || 'audio/webm';
+      const ext = mimeType.includes('mp4') || mimeType.includes('m4a') ? 'm4a' : (mimeType.includes('wav') ? 'wav' : 'webm');
+      formData.append('file', new Blob([audioBuf], { type: mimeType }), `voice.${ext}`);
+      formData.append('model', modelName);
+      if (promptHints) formData.append('prompt', promptHints);
+
+      const headers = {};
+      if (ASR_API_KEY) headers['Authorization'] = `Bearer ${ASR_API_KEY}`;
+
+      const resp = await fetch(ASR_ENDPOINT, {
+        method: 'POST',
+        headers,
+        body: formData
+      });
+      if (!resp.ok) throw new Error(`ASR HTTP ${resp.status}`);
+      const json = await resp.json();
+      return {
+        text: String(json.text || '').trim(),
+        language: json.language || 'wo-fr',
+        confidence: typeof json.confidence === 'number' ? json.confidence : 0.9,
+        provider: modelName
+      };
+    } catch (err) {
+      console.warn('[Difonsé ASR] Fallback sur texte simulé:', err.message);
+      const fallbackText = String(options.simulatedText || '').trim();
+      return {
+        text: fallbackText,
+        language: 'wo-fr',
+        confidence: fallbackText ? 0.85 : 0,
+        provider: `${mode}-error-fallback`
+      };
+    }
+  }
+};
+
+async function loadLexiconDataset() {
+  let partTerms = [];
+  let vehicleModels = [];
+  let settings = { ...localVoiceSettings };
+
+  if (supabaseServerClient) {
+    try {
+      const [termsRes, varsRes, vehRes, setRes] = await Promise.all([
+        supabaseServerClient.from('part_terms').select('*').order('code', { ascending: true }),
+        supabaseServerClient.from('part_term_variants').select('*').order('hits', { ascending: false }),
+        supabaseServerClient.from('vehicle_models').select('*').order('brand', { ascending: true }),
+        supabaseServerClient.from('voice_settings').select('*').eq('id', 'default').maybeSingle()
+      ]);
+
+      if (!termsRes.error && Array.isArray(termsRes.data) && termsRes.data.length > 0) {
+        const variantsByTerm = new Map();
+        (varsRes.data || []).forEach(v => {
+          const list = variantsByTerm.get(v.part_term_id) || [];
+          list.push(v);
+          variantsByTerm.set(v.part_term_id, list);
+        });
+        partTerms = termsRes.data.map(t => ({
+          ...t,
+          variants: variantsByTerm.get(t.id) || []
+        }));
+      }
+      if (!vehRes.error && Array.isArray(vehRes.data) && vehRes.data.length > 0) {
+        vehicleModels = vehRes.data;
+      }
+      if (!setRes.error && setRes.data) {
+        settings = setRes.data;
+        localVoiceSettings = settings;
+      }
+    } catch (e) {}
+  }
+
+  if (partTerms.length === 0 && Array.isArray(localLexiconCache.partTerms)) {
+    partTerms = localLexiconCache.partTerms;
+  }
+  if (vehicleModels.length === 0 && Array.isArray(localLexiconCache.vehicleModels)) {
+    vehicleModels = localLexiconCache.vehicleModels;
+  }
+  return { partTerms, vehicleModels, settings };
+}
+
+function buildAsrHints(partTerms, vehicleModels) {
+  const hints = [];
+  (partTerms || []).forEach(t => {
+    if (t.is_active !== false && (t.canonical_name || t.canonicalName)) {
+      hints.push(t.canonical_name || t.canonicalName);
+    }
+  });
+  (vehicleModels || []).slice(0, 30).forEach(v => {
+    if (v.brand && v.model) hints.push(`${v.brand} ${v.model}`);
+  });
+  return hints;
+}
 
 function logActivity(section, actor, action, details, amount = 0, icon = "info") {
   const item = {
@@ -363,6 +501,8 @@ module.exports = async function handler(req, res) {
       specs: specs,
       stock: Number(body.stock) || 1,
       compatibleCar: body.compatibleCar || veh,
+      partTermId: body.partTermId || body.part_term_id || null,
+      partTermCode: body.partTermCode || body.part_term_code || null,
       createdAt: body.createdAt || new Date().toISOString()
     };
 
@@ -391,8 +531,32 @@ module.exports = async function handler(req, res) {
           stock: newP.stock,
           image: newP.image,
           compatible_car: newP.compatibleCar,
+          part_term_id: newP.partTermId,
+          part_term_code: newP.partTermCode,
           created_at: newP.createdAt
         }], { onConflict: 'id' }).then(() => {}).catch(() => {});
+
+        // §5.3 : Enrichissement lexique depuis le vendeur (« Autres noms utilisés par vos clients »)
+        if (newP.partTermId && body.suggestedVariants) {
+          const rawAliases = Array.isArray(body.suggestedVariants)
+            ? body.suggestedVariants
+            : String(body.suggestedVariants).split(/[,;|]/);
+          const cleanAliases = rawAliases.map(s => String(s || '').trim()).filter(s => s.length >= 2);
+          for (const alias of cleanAliases) {
+            const norm = voiceEngine.normalizeVoiceText(alias);
+            if (!norm) continue;
+            supabaseServerClient.from('part_term_variants').insert([{
+              part_term_id: newP.partTermId,
+              text: alias,
+              normalized: norm,
+              source: 'VENDEUR',
+              language: 'FR',
+              status: 'A_VALIDER',
+              hits: 0
+            }]).then(() => {}).catch(() => {});
+            logActivity("seller", newP.vendor, "LEXICON_VARIANT_SUGGESTED", `Variante vendeur proposée pour ${newP.partTermCode || newP.name} : « ${alias} »`, 0, "record_voice_over");
+          }
+        }
       } catch (e) {}
     }
 
@@ -1137,6 +1301,559 @@ module.exports = async function handler(req, res) {
       return sendJson(200, { success: true, token, admin: { username: expectedUser, role: 'SUPER_ADMIN' } });
     }
     return sendJson(401, { success: false, error: "Identifiant ou mot de passe Super Admin incorrect." });
+  }
+
+  // =========================================================================
+  // MODULE RECHERCHE VOCALE DE PIÈCES & LEXIQUE (§2 - §7)
+  // =========================================================================
+
+  // ROUTE 22: POST /api/voice-search (Transcription + Extraction Lexicale + Recherche Catalogue + Journal)
+  if (route === '/voice-search' && req.method === 'POST') {
+    const startedAt = Date.now();
+    const body = await parseBody();
+    const buyerName = body.buyerName || 'Acheteur';
+    const sessionId = body.sessionId || `vsess_${Date.now()}`;
+    const durationMs = Math.min(20000, Math.max(0, Number(body.durationMs) || 0));
+
+    logActivity("buyer", buyerName, "VOICE_SEARCH_STARTED", `Recherche vocale démarrée (${Math.round(durationMs / 1000)}s)`, 0, "mic");
+
+    const { partTerms, vehicleModels, settings } = await loadLexiconDataset();
+    const hints = buildAsrHints(partTerms, vehicleModels);
+
+    // 1. Transcription via SpeechToTextProvider (§3)
+    const asrRes = await SpeechToTextProvider.transcribe(body.audioBase64 || body.audioUrl || '', {
+      hints,
+      simulatedText: body.simulatedText || body.transcript || '',
+      mimeType: body.mimeType || 'audio/webm',
+      asrMode: body.asrMode || settings.asr_mode || ASR_MODE_DEFAULT
+    });
+
+    const transcript = String(asrRes.text || '').trim();
+
+    // 2. Extraction des mots-clés (§4)
+    const extraction = voiceEngine.extractVoiceCriteria(transcript, partTerms, vehicleModels, {
+      thresholdHigh: Number(settings.threshold_high) || 0.85,
+      thresholdMedium: Number(settings.threshold_medium) || 0.60
+    });
+
+    // Si aucun véhicule cité et véhicule par défaut dans « Mon garage » (§1)
+    if (!extraction.vehicle.model && !extraction.vehicle.brand && body.defaultVehicle) {
+      const defExt = voiceEngine.extractVoiceCriteria(String(body.defaultVehicle), [], vehicleModels);
+      if (defExt.vehicle && (defExt.vehicle.brand || defExt.vehicle.model)) {
+        extraction.vehicle.brand = defExt.vehicle.brand;
+        extraction.vehicle.model = defExt.vehicle.model;
+        if (!extraction.vehicle.year && defExt.vehicle.year) extraction.vehicle.year = defExt.vehicle.year;
+        extraction.vehicle.fromGarage = true;
+      }
+    }
+
+    // 3. Recherche catalogue existante (§2 étape 5)
+    let catalogProducts = products;
+    if (supabaseServerClient) {
+      try {
+        const { data: supaProds } = await supabaseServerClient.from('products').select('*').order('created_at', { ascending: false });
+        if (Array.isArray(supaProds) && supaProds.length > 0) {
+          catalogProducts = supaProds.map(p => ({
+            id: p.id,
+            name: p.name,
+            oem: p.oem,
+            vehicle: p.vehicle,
+            compatibleCar: p.compatible_car || p.vehicle,
+            category: p.category,
+            condition: p.condition,
+            conditionLabel: p.condition_label,
+            bankPrice: p.bank_price,
+            commission: p.commission,
+            publicPrice: p.public_price,
+            vendor: p.vendor,
+            vendorId: p.vendor_id,
+            vendorCode: p.vendor_code,
+            vendorPhone: p.vendor_phone,
+            hub: p.hub,
+            stock: p.stock,
+            image: p.image,
+            partTermId: p.part_term_id,
+            partTermCode: p.part_term_code,
+            createdAt: p.created_at
+          }));
+        }
+      } catch (e) {}
+    }
+
+    const matchedResults = extraction.decision !== 'FAILED'
+      ? voiceEngine.filterCatalogByVoiceCriteria(catalogProducts, extraction)
+      : [];
+
+    const latencyMs = Date.now() - startedAt;
+    const voiceSearchId = `vs_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
+    const initialOutcome = extraction.decision === 'FAILED' ? 'ECHEC' : 'ABANDONNEE';
+
+    const voiceRecord = {
+      id: voiceSearchId,
+      user_id: body.userId || null,
+      session_id: sessionId,
+      buyer_name: buyerName,
+      buyer_phone: body.buyerPhone || null,
+      audio_url: body.audioUrl || body.audioBase64 || null,
+      duration_ms: durationMs,
+      transcript: transcript,
+      asr_provider: asrRes.provider || 'simulated',
+      detected_part_term_id: extraction.part ? extraction.part.id : null,
+      detected_part_label: extraction.part ? extraction.part.label : null,
+      part_score: extraction.confidence || 0,
+      detected_brand: extraction.vehicle.brand || null,
+      detected_model: extraction.vehicle.model || null,
+      detected_year: extraction.vehicle.year || null,
+      vehicle_score: extraction.vehicle.score || 0,
+      outcome: initialOutcome,
+      final_part_term_id: null,
+      final_part_label: null,
+      clicked_part_id: null,
+      unrecognized_tokens: (extraction.unrecognizedTokens || []).join(','),
+      latency_ms: latencyMs,
+      created_at: new Date().toISOString()
+    };
+
+    localVoiceSearches.unshift(voiceRecord);
+    if (localVoiceSearches.length > 500) localVoiceSearches.pop();
+    saveDataFile('voice_searches.json', localVoiceSearches);
+
+    if (supabaseServerClient) {
+      try {
+        await supabaseServerClient.from('voice_searches').insert([voiceRecord]);
+      } catch (e) {}
+    }
+
+    if (extraction.decision === 'FAILED') {
+      logActivity("buyer", buyerName, "VOICE_SEARCH_FAILED", `Recherche vocale non reconnue : « ${transcript || '(audio vide)'} » (score: ${extraction.confidence})`, 0, "mic_off");
+    } else {
+      const vehStr = [extraction.vehicle.brand, extraction.vehicle.model, extraction.vehicle.year].filter(Boolean).join(' ');
+      logActivity("buyer", buyerName, "VOICE_SEARCH_TRANSCRIBED", `Transcription : « ${transcript} » → ${extraction.part.label} (${Math.round(extraction.part.score * 100)}%)${vehStr ? ' · ' + vehStr : ''}`, 0, "graphic_eq");
+    }
+
+    return sendJson(200, {
+      success: true,
+      voiceSearchId,
+      transcript,
+      asrProvider: asrRes.provider,
+      latencyMs,
+      decision: extraction.decision,
+      thresholds: extraction.thresholds,
+      confidence: extraction.confidence,
+      part: extraction.part,
+      vehicle: extraction.vehicle,
+      alternatives: extraction.alternatives,
+      unrecognizedTokens: extraction.unrecognizedTokens,
+      results: matchedResults
+    });
+  }
+
+  // ROUTE 23: POST /api/voice-search/outcome (Confirmation, Correction, Clic résultat & Suggestion automatique)
+  if (route === '/voice-search/outcome' && req.method === 'POST') {
+    const body = await parseBody();
+    const vsId = body.voiceSearchId || body.id;
+    const outcome = String(body.outcome || 'CONFIRMEE').toUpperCase();
+    const finalPartTermId = body.finalPartTermId || null;
+    const finalPartLabel = body.finalPartLabel || null;
+    const clickedPartId = body.clickedPartId || null;
+    const buyerName = body.buyerName || 'Acheteur';
+
+    let targetVs = localVoiceSearches.find(v => v.id === vsId) || null;
+    if (targetVs) {
+      targetVs.outcome = outcome;
+      if (finalPartTermId) targetVs.final_part_term_id = finalPartTermId;
+      if (finalPartLabel) targetVs.final_part_label = finalPartLabel;
+      if (clickedPartId) targetVs.clicked_part_id = clickedPartId;
+      saveDataFile('voice_searches.json', localVoiceSearches);
+    }
+
+    let suggestedVariant = null;
+    if (supabaseServerClient && vsId) {
+      try {
+        const patch = { outcome };
+        if (finalPartTermId) patch.final_part_term_id = finalPartTermId;
+        if (finalPartLabel) patch.final_part_label = finalPartLabel;
+        if (clickedPartId) patch.clicked_part_id = clickedPartId;
+        await supabaseServerClient.from('voice_searches').update(patch).eq('id', vsId);
+
+        if (!targetVs) {
+          const { data: dbVs } = await supabaseServerClient.from('voice_searches').select('*').eq('id', vsId).maybeSingle();
+          if (dbVs) targetVs = dbVs;
+        }
+
+        // Incrémenter les hits sur la variante utilisée si confirmée
+        if (outcome === 'CONFIRMEE' && body.matchedVariantId) {
+          const { data: vRow } = await supabaseServerClient.from('part_term_variants').select('hits').eq('id', body.matchedVariantId).maybeSingle();
+          if (vRow) {
+            await supabaseServerClient.from('part_term_variants').update({ hits: (Number(vRow.hits) || 0) + 1 }).eq('id', body.matchedVariantId);
+          }
+        }
+
+        // §5.3 & §8 #5 : Suggestion automatique quand l'acheteur corrige la pièce proposée
+        if (outcome === 'CORRIGEE' && finalPartTermId) {
+          let phrase = String(body.suggestedPhrase || '').trim();
+          if (!phrase && targetVs) {
+            const rawUnrec = targetVs.unrecognized_tokens;
+            const unrec = Array.isArray(rawUnrec)
+              ? rawUnrec
+              : (typeof rawUnrec === 'string' && rawUnrec.trim() ? rawUnrec.split(',').map(s => s.trim()).filter(Boolean) : []);
+            phrase = unrec.length > 0 ? unrec.join(' ') : String(targetVs.transcript || '').trim();
+          }
+          const normPhrase = voiceEngine.normalizeVoiceText(phrase);
+          if (normPhrase && normPhrase.length >= 2) {
+            const { data: existingVars } = await supabaseServerClient
+              .from('part_term_variants')
+              .select('id')
+              .eq('part_term_id', finalPartTermId)
+              .eq('normalized', normPhrase);
+            if (!existingVars || existingVars.length === 0) {
+              const { data: inserted } = await supabaseServerClient.from('part_term_variants').insert([{
+                part_term_id: finalPartTermId,
+                text: phrase,
+                normalized: normPhrase,
+                source: 'APPRIS',
+                language: 'AUTRE',
+                status: 'A_VALIDER',
+                hits: 0
+              }]).select().single();
+              suggestedVariant = inserted || { text: phrase, normalized: normPhrase, status: 'A_VALIDER' };
+              logActivity("platform", buyerName, "LEXICON_VARIANT_SUGGESTED", `Nouvelle variante suggérée pour « ${finalPartLabel || finalPartTermId} » : « ${phrase} » (à valider)`, 0, "auto_fix_high");
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (outcome === 'CONFIRMEE') {
+      logActivity("buyer", buyerName, "VOICE_SEARCH_CONFIRMED", `Recherche vocale confirmée : ${finalPartLabel || (targetVs && targetVs.detected_part_label) || 'Pièce'}`, 0, "check_circle");
+    } else if (outcome === 'CORRIGEE') {
+      logActivity("buyer", buyerName, "VOICE_SEARCH_CORRECTED", `Correction acheteur : « ${(targetVs && targetVs.detected_part_label) || 'Non reconnu'} » → « ${finalPartLabel || finalPartTermId} »`, 0, "edit_note");
+    }
+
+    return sendJson(200, { success: true, outcome, suggestedVariant });
+  }
+
+  // ROUTE 24: GET & POST /api/voice-demands (§1 étape 6 & §7)
+  if (route === '/voice-demands' && req.method === 'GET') {
+    if (supabaseServerClient) {
+      try {
+        const { data, error } = await supabaseServerClient
+          .from('voice_demands')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (!error && Array.isArray(data)) return sendJson(200, data);
+      } catch (e) {}
+    }
+    return sendJson(200, localVoiceDemands);
+  }
+
+  if (route === '/voice-demands' && req.method === 'POST') {
+    const body = await parseBody();
+    const demand = {
+      id: `vdem_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`,
+      voice_search_id: body.voiceSearchId || null,
+      buyer_name: body.buyerName || 'Acheteur Difonsé',
+      buyer_phone: body.buyerPhone || '',
+      vehicle_label: body.vehicleText || body.vehicleLabel || '',
+      part_label: body.partNotes || body.partLabel || '',
+      year_label: body.yearLabel || '',
+      transcript: body.transcript || '',
+      audio_url: body.audioUrl || body.audioBase64 || null,
+      status: 'OUVERTE',
+      created_at: new Date().toISOString()
+    };
+
+    localVoiceDemands.unshift(demand);
+    saveDataFile('voice_demands.json', localVoiceDemands);
+
+    if (supabaseServerClient) {
+      try {
+        await supabaseServerClient.from('voice_demands').insert([demand]);
+        if (demand.voice_search_id) {
+          await supabaseServerClient.from('voice_searches').update({ outcome: 'DEMANDE_PUBLIEE' }).eq('id', demand.voice_search_id);
+        }
+      } catch (e) {}
+    }
+
+    logActivity("buyer", demand.buyer_name, "VOICE_DEMAND_PUBLISHED", `Demande publiée avec message vocal (${demand.vehicle_label || 'Véhicule non précisé'}) : « ${demand.transcript || demand.part_label || 'Audio joint'} »`, 0, "campaign");
+    return sendJson(200, { success: true, demand });
+  }
+
+  // ROUTE 25: GET /api/lexicon (Liste complète des PartTerm, variantes et véhicules)
+  if (route === '/lexicon' && req.method === 'GET') {
+    const { partTerms, vehicleModels, settings } = await loadLexiconDataset();
+    return sendJson(200, { partTerms, vehicleModels, settings });
+  }
+
+  // ROUTE 26: POST /api/lexicon/term (Créer / modifier / activer-désactiver un PartTerm)
+  if (route === '/lexicon/term' && req.method === 'POST') {
+    const body = await parseBody();
+    const action = body.action || 'upsert';
+    let saved = null;
+
+    if (supabaseServerClient) {
+      try {
+        if (action === 'toggle' && body.id) {
+          const { data } = await supabaseServerClient.from('part_terms').update({ is_active: !!body.isActive }).eq('id', body.id).select().single();
+          saved = data;
+        } else {
+          const code = String(body.code || `P${Math.floor(101 + Math.random() * 899)}`).trim().toUpperCase();
+          const canonicalName = String(body.canonicalName || '').trim();
+          const categoryId = String(body.categoryId || 'divers').trim();
+          if (!canonicalName) return sendJson(400, { error: "Nom canonique requis." });
+          const payload = {
+            code,
+            category_id: categoryId,
+            canonical_name: canonicalName,
+            is_active: body.isActive !== false
+          };
+          if (body.id) {
+            const { data } = await supabaseServerClient.from('part_terms').update(payload).eq('id', body.id).select().single();
+            saved = data;
+          } else {
+            const { data } = await supabaseServerClient.from('part_terms').upsert([payload], { onConflict: 'code' }).select().single();
+            saved = data;
+            if (saved && saved.id) {
+              const norm = voiceEngine.normalizeVoiceText(canonicalName);
+              await supabaseServerClient.from('part_term_variants').insert([{
+                part_term_id: saved.id,
+                text: canonicalName,
+                normalized: norm,
+                source: 'ADMIN',
+                language: 'FR',
+                status: 'VALIDEE',
+                hits: 0
+              }]);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Lexique mis à jour (${action}) : ${body.canonicalName || body.code || body.id}`, 0, "menu_book");
+    return sendJson(200, { success: true, term: saved });
+  }
+
+  // ROUTE 27: POST /api/lexicon/variant (Ajouter, valider, rejeter, supprimer une variante)
+  if (route === '/lexicon/variant' && req.method === 'POST') {
+    const body = await parseBody();
+    const action = body.action || 'create';
+    let saved = null;
+
+    if (supabaseServerClient) {
+      try {
+        if (action === 'validate' && body.id) {
+          const { data } = await supabaseServerClient
+            .from('part_term_variants')
+            .update({ status: 'VALIDEE' })
+            .eq('id', body.id)
+            .select()
+            .single();
+          saved = data;
+          logActivity("platform", "Super Admin", "LEXICON_VARIANT_VALIDATED", `Variante validée : « ${(saved && saved.text) || body.id} »`, 0, "verified");
+        } else if (action === 'reject' && body.id) {
+          const { data } = await supabaseServerClient
+            .from('part_term_variants')
+            .update({ status: 'DESACTIVEE' })
+            .eq('id', body.id)
+            .select()
+            .single();
+          saved = data;
+          logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Variante désactivée : « ${(saved && saved.text) || body.id} »`, 0, "block");
+        } else if (action === 'delete' && body.id) {
+          await supabaseServerClient.from('part_term_variants').delete().eq('id', body.id);
+          logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Variante supprimée (${body.id})`, 0, "delete");
+        } else {
+          const text = String(body.text || '').trim();
+          const norm = voiceEngine.normalizeVoiceText(text);
+          if (!body.partTermId || !text || !norm) return sendJson(400, { error: "Pièce et texte de variante requis." });
+          const { data } = await supabaseServerClient.from('part_term_variants').insert([{
+            part_term_id: body.partTermId,
+            text,
+            normalized: norm,
+            source: body.source || 'ADMIN',
+            language: body.language || 'FR',
+            status: body.status || 'VALIDEE',
+            hits: 0
+          }]).select().single();
+          saved = data;
+          logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Nouvelle variante ajoutée : « ${text} » (${body.language || 'FR'})`, 0, "add_circle");
+        }
+      } catch (e) {}
+    }
+
+    return sendJson(200, { success: true, variant: saved });
+  }
+
+  // ROUTE 28: GET /api/lexicon/export-csv (§5.3 Export CSV format ; et |)
+  if (route === '/lexicon/export-csv' && req.method === 'GET') {
+    const { partTerms } = await loadLexiconDataset();
+    const lines = ['code;category_id;canonical_name;variants_fr;variants_wo;variants_autre'];
+    partTerms.forEach(t => {
+      const vars = (t.variants || []).filter(v => (v.status || 'VALIDEE') === 'VALIDEE');
+      const vFr = vars.filter(v => v.language === 'FR').map(v => v.text).join('|');
+      const vWo = vars.filter(v => v.language === 'WO').map(v => v.text).join('|');
+      const vAu = vars.filter(v => v.language === 'AUTRE').map(v => v.text).join('|');
+      lines.push(`${t.code};${t.category_id || ''};${t.canonical_name || ''};${vFr};${vWo};${vAu}`);
+    });
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="difonse-lexique-pieces-export.csv"');
+    return res.end(lines.join('\n'));
+  }
+
+  // ROUTE 29: POST /api/lexicon/import-csv (§5.3 Import CSV format ; et |)
+  if (route === '/lexicon/import-csv' && req.method === 'POST') {
+    const body = await parseBody();
+    const csvText = String(body.csv || '').trim();
+    if (!csvText) return sendJson(400, { error: "Contenu CSV vide." });
+
+    const lines = csvText.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('code;'));
+    let termsImported = 0;
+    let variantsImported = 0;
+
+    if (supabaseServerClient) {
+      for (const line of lines) {
+        const cols = line.split(';');
+        if (cols.length < 3) continue;
+        const code = cols[0].trim();
+        const cat = cols[1].trim();
+        const canonical = cols[2].trim();
+        if (!code || !canonical) continue;
+
+        try {
+          const { data: termRow } = await supabaseServerClient
+            .from('part_terms')
+            .upsert([{ code, category_id: cat, canonical_name: canonical, is_active: true }], { onConflict: 'code' })
+            .select()
+            .single();
+          if (!termRow) continue;
+          termsImported++;
+
+          const langCols = [
+            { lang: 'FR', raw: cols[3] || '' },
+            { lang: 'WO', raw: cols[4] || '' },
+            { lang: 'AUTRE', raw: cols[5] || '' }
+          ];
+          const toInsert = [];
+          langCols.forEach(lc => {
+            lc.raw.split('|').map(s => s.trim()).filter(Boolean).forEach(txt => {
+              const norm = voiceEngine.normalizeVoiceText(txt);
+              if (norm) {
+                toInsert.push({
+                  part_term_id: termRow.id,
+                  text: txt,
+                  normalized: norm,
+                  source: 'ADMIN',
+                  language: lc.lang,
+                  status: 'VALIDEE',
+                  hits: 0
+                });
+              }
+            });
+          });
+          if (toInsert.length > 0) {
+            await supabaseServerClient.from('part_term_variants').insert(toInsert);
+            variantsImported += toInsert.length;
+          }
+        } catch (e) {}
+      }
+    }
+
+    logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Import CSV lexique : ${termsImported} pièces, ${variantsImported} variantes`, 0, "upload_file");
+    return sendJson(200, { success: true, termsImported, variantsImported });
+  }
+
+  // ROUTE 30: GET /api/voice-analytics (§6.3 KPIs, historique, échecs & top 20 mots non reconnus)
+  if (route === '/voice-analytics' && req.method === 'GET') {
+    let searches = localVoiceSearches;
+    let demands = localVoiceDemands;
+    let settings = localVoiceSettings;
+
+    if (supabaseServerClient) {
+      try {
+        const [sRes, dRes, setRes] = await Promise.all([
+          supabaseServerClient.from('voice_searches').select('*').order('created_at', { ascending: false }).limit(200),
+          supabaseServerClient.from('voice_demands').select('*').order('created_at', { ascending: false }).limit(100),
+          supabaseServerClient.from('voice_settings').select('*').eq('id', 'default').maybeSingle()
+        ]);
+        if (!sRes.error && Array.isArray(sRes.data)) searches = sRes.data;
+        if (!dRes.error && Array.isArray(dRes.data)) demands = dRes.data;
+        if (!setRes.error && setRes.data) settings = setRes.data;
+      } catch (e) {}
+    }
+
+    const total = searches.length;
+    const confirmedCount = searches.filter(s => s.outcome === 'CONFIRMEE').length;
+    const correctedCount = searches.filter(s => s.outcome === 'CORRIGEE').length;
+    const failedCount = searches.filter(s => s.outcome === 'ECHEC' || s.outcome === 'DEMANDE_PUBLIEE').length;
+    const avgLatencyMs = total > 0 ? Math.round(searches.reduce((acc, s) => acc + (Number(s.latency_ms) || 0), 0) / total) : 0;
+
+    // Top 20 mots non reconnus des 7 derniers jours (§6.3)
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const tokenCounts = new Map();
+    searches.forEach(s => {
+      const ts = new Date(s.created_at || 0).getTime();
+      const rawToks = s.unrecognized_tokens;
+      const toks = Array.isArray(rawToks)
+        ? rawToks
+        : (typeof rawToks === 'string' && rawToks.trim() ? rawToks.split(',').map(t => t.trim()).filter(Boolean) : []);
+      if (ts >= sevenDaysAgo && toks.length > 0) {
+        toks.forEach(tok => {
+          const clean = String(tok || '').trim().toLowerCase();
+          if (clean.length >= 3) {
+            tokenCounts.set(clean, (tokenCounts.get(clean) || 0) + 1);
+          }
+        });
+      }
+    });
+    const topUnrecognized = Array.from(tokenCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([word, count]) => ({ word, count }));
+
+    return sendJson(200, {
+      kpis: {
+        total,
+        confirmedCount,
+        correctedCount,
+        failedCount,
+        successRate: total > 0 ? Math.round((confirmedCount / total) * 100) : 0,
+        correctionRate: total > 0 ? Math.round((correctedCount / total) * 100) : 0,
+        failureRate: total > 0 ? Math.round((failedCount / total) * 100) : 0,
+        avgLatencyMs,
+        demandsCount: demands.length
+      },
+      settings,
+      searches,
+      demands,
+      topUnrecognized
+    });
+  }
+
+  // ROUTE 31: POST /api/voice-settings (§4.3 & §7 Paramètres seuils + rétention audio)
+  if (route === '/voice-settings' && req.method === 'POST') {
+    const body = await parseBody();
+    const updated = {
+      id: 'default',
+      threshold_high: Math.min(0.99, Math.max(0.50, Number(body.threshold_high ?? body.thresholdHigh ?? 0.85))),
+      threshold_medium: Math.min(0.95, Math.max(0.20, Number(body.threshold_medium ?? body.thresholdMedium ?? 0.60))),
+      audio_retention_days: Math.min(365, Math.max(1, Number(body.audio_retention_days ?? body.audioRetentionDays ?? 90))),
+      asr_mode: String(body.asr_mode || body.asrMode || 'simulated'),
+      updated_at: new Date().toISOString()
+    };
+    localVoiceSettings = updated;
+    saveDataFile('voice_settings.json', updated);
+
+    if (supabaseServerClient) {
+      try {
+        await supabaseServerClient.from('voice_settings').upsert([updated], { onConflict: 'id' });
+      } catch (e) {}
+    }
+
+    logActivity("platform", "Super Admin", "ADMIN_LEXICON_UPDATED", `Paramètres vocaux mis à jour (Seuils: ${updated.threshold_high}/${updated.threshold_medium}, Rétention: ${updated.audio_retention_days}j, ASR: ${updated.asr_mode})`, 0, "tune");
+    return sendJson(200, { success: true, settings: updated });
   }
 
   // 404 Route non trouvée

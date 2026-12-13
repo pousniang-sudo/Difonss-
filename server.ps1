@@ -100,6 +100,481 @@ function Helper-SupabaseDelete($tableQuery) {
     } catch {}
 }
 
+function Helper-SupabaseGet($tableQuery) {
+    try {
+        $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
+        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
+        $req = [System.Net.HttpWebRequest]::Create($u)
+        $req.Method = "GET"
+        $req.Timeout = 5000
+        $req.Headers.Add("apikey", $anonKey)
+        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $res = $req.GetResponse()
+        $sr = New-Object System.IO.StreamReader($res.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        $txt = $sr.ReadToEnd()
+        $sr.Close()
+        $res.Close()
+        if ([string]::IsNullOrWhiteSpace($txt)) { return @() }
+        return ($txt | ConvertFrom-Json)
+    } catch {
+        return $null
+    }
+}
+
+function Helper-SupabasePostReturn($tableQuery, $obj, $prefer = "return=representation") {
+    try {
+        $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
+        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
+        $json = @($obj) | ConvertTo-Json -Depth 6
+        $b = [System.Text.Encoding]::UTF8.GetBytes($json)
+        $req = [System.Net.HttpWebRequest]::Create($u)
+        $req.Method = "POST"
+        $req.ContentType = "application/json; charset=utf-8"
+        $req.Timeout = 5000
+        $req.Headers.Add("apikey", $anonKey)
+        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.Headers.Add("Prefer", $prefer)
+        $req.ContentLength = $b.Length
+        $st = $req.GetRequestStream()
+        $st.Write($b, 0, $b.Length)
+        $st.Close()
+        $res = $req.GetResponse()
+        $sr = New-Object System.IO.StreamReader($res.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        $txt = $sr.ReadToEnd()
+        $sr.Close()
+        $res.Close()
+        if ([string]::IsNullOrWhiteSpace($txt)) { return $null }
+        return ($txt | ConvertFrom-Json)
+    } catch {
+        return $null
+    }
+}
+
+# ----------------- MOTEUR RECHERCHE VOCALE & LEXIQUE (§4 - Compilé C# ultra-rapide) -----------------
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+public static class DifonseVoiceFast {
+    public static double LevenshteinSim(string a, string b) {
+        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return 0.0;
+        if (a == b) return 1.0;
+        int m = a.Length, n = b.Length;
+        int maxLen = Math.Max(m, n);
+        if (Math.Abs(m - n) / (double)maxLen > 0.65) return 0.0;
+        int[] prev = new int[n + 1];
+        int[] curr = new int[n + 1];
+        for (int j = 0; j <= n; j++) prev[j] = j;
+        for (int i = 1; i <= m; i++) {
+            curr[0] = i;
+            char ca = a[i - 1];
+            for (int j = 1; j <= n; j++) {
+                int cost = (ca == b[j - 1]) ? 0 : 1;
+                int d = prev[j] + 1;
+                int ins = curr[j - 1] + 1;
+                int sub = prev[j - 1] + cost;
+                curr[j] = Math.Min(d, Math.Min(ins, sub));
+            }
+            int[] tmp = prev; prev = curr; curr = tmp;
+        }
+        return Math.Max(0.0, 1.0 - (prev[n] / (double)maxLen));
+    }
+
+    public static double TrigramSim(string a, string b) {
+        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return 0.0;
+        if (a == b) return 1.0;
+        string pa = "  " + a + " ";
+        string pb = "  " + b + " ";
+        var sa = new HashSet<string>();
+        var sb = new HashSet<string>();
+        for (int i = 0; i <= pa.Length - 3; i++) sa.Add(pa.Substring(i, 3));
+        for (int i = 0; i <= pb.Length - 3; i++) sb.Add(pb.Substring(i, 3));
+        int inter = 0;
+        foreach (var t in sa) if (sb.Contains(t)) inter++;
+        return (2.0 * inter) / (double)(sa.Count + sb.Count);
+    }
+
+    public static string Phonex(string s) {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        var words = s.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < words.Length; i++) {
+            string w = words[i];
+            if (Regex.IsMatch(w, @"^\d+$")) continue;
+            string p = w;
+            p = p.Replace("ph", "f").Replace("qu", "k");
+            p = Regex.Replace(p, @"gu([eiy])", "g$1");
+            p = Regex.Replace(p, @"c([eiy])", "s$1");
+            p = p.Replace("c", "k");
+            p = Regex.Replace(p, @"ch|sh", "X");
+            p = Regex.Replace(p, @"eau|au", "o");
+            p = p.Replace("ou", "u");
+            p = Regex.Replace(p, @"ai|ei|er$|et$", "e");
+            p = Regex.Replace(p, @"an|am|en|em", "A");
+            p = Regex.Replace(p, @"on|om", "O");
+            p = Regex.Replace(p, @"in|im|ain|ein|yn|ym", "I");
+            p = p.Replace("y", "i").Replace("w", "v").Replace("z", "s").Replace("h", "");
+            p = Regex.Replace(p, @"(.)\1+", "$1");
+            if (p.Length > 3) p = Regex.Replace(p, @"[estxd]$", "");
+            words[i] = p;
+        }
+        return string.Join(" ", words);
+    }
+
+    public static double ScoreVariant(string vNorm, string vNoStop, string fullNorm, string noStopNorm, string[] fullNgrams, int[] fullCounts, string[] noStopNgrams, int[] noStopCounts) {
+        if (string.IsNullOrEmpty(vNorm)) return 0.0;
+        if ((" " + fullNorm + " ").Contains(" " + vNorm + " ")) return 1.0;
+        if (!string.IsNullOrEmpty(vNoStop) && vNoStop.Length >= 3 && (" " + noStopNorm + " ").Contains(" " + vNoStop + " ")) return 1.0;
+
+        string target = string.IsNullOrEmpty(vNoStop) ? vNorm : vNoStop;
+        if (target.Length <= 3) return 0.0;
+        int vW = vNorm.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        int tW = target.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        string targetPhon = null;
+        double best = 0.0;
+
+        for (int pass = 0; pass < 2; pass++) {
+            string[] arr = (pass == 0) ? fullNgrams : noStopNgrams;
+            int[] cnts = (pass == 0) ? fullCounts : noStopCounts;
+            if (arr == null) continue;
+            for (int i = 0; i < arr.Length; i++) {
+                int wc = cnts[i];
+                if (Math.Abs(wc - tW) > 1 && Math.Abs(wc - vW) > 1) continue;
+                string ng = arr[i];
+                if (ng.Length <= 3) continue;
+                double lev = LevenshteinSim(ng, target);
+                if (target.Length <= 5 && lev < 0.75) continue;
+                if (lev < 0.42) continue;
+                double tri = TrigramSim(ng, target);
+                double comb = Math.Max(lev, 0.55 * lev + 0.45 * tri);
+                if (comb >= 0.52) {
+                    if (targetPhon == null) targetPhon = Phonex(target);
+                    string ngPhon = Phonex(ng);
+                    if (!string.IsNullOrEmpty(ngPhon) && !string.IsNullOrEmpty(targetPhon)) {
+                        if (ngPhon == targetPhon) {
+                            comb = Math.Min(0.96, Math.Max(comb + 0.14, 0.88));
+                        } else {
+                            double pSim = LevenshteinSim(ngPhon, targetPhon);
+                            if (pSim >= 0.82) comb = Math.Min(0.94, comb + 0.08);
+                        }
+                    }
+                }
+                if (comb > best) best = comb;
+            }
+        }
+        return Math.Round(best, 4);
+    }
+}
+"@
+
+$script:VoiceDatasetCache = $null
+$script:VoiceDatasetCacheAt = [DateTime]::MinValue
+
+$script:FrenchStopwords = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($sw in @('le','la','les','l','de','du','des','d','un','une','pour','mon','ma','mes','ton','ta','tes','son','sa','ses','notre','votre','sur','avec','dans','au','aux','en','et','ou','a','je','j','tu','il','elle','on','nous','vous','veux','voudrais','cherche','besoin','faut','me','moi','svp','sil','plait','merci','bonjour','bonsoir','salut','voiture','vehicule','auto','piece','pieces','avant','arriere','gauche','droit','droite','cote','cotes','est','ce','que','qui','y')) {
+    [void]$script:FrenchStopwords.Add($sw)
+}
+$script:WolofFillers = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($wf in @('dama','soxla','begg','naa','ci','bi','yi','gi','ji','mi','si','wi','sama','sa','ak','ngir','ndax','am','ngen','benn','nyaar','salam','malekum','assalamu','alaykum','nanga','def','maa','ngi','wut','di')) {
+    [void]$script:WolofFillers.Add($wf)
+}
+
+function Voice-StripDiacritics([string]$str) {
+    if ([string]::IsNullOrEmpty($str)) { return "" }
+    $norm = $str.ToLowerInvariant().Normalize([System.Text.NormalizationForm]::FormD)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $norm.ToCharArray()) {
+        if ([System.Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [System.Globalization.UnicodeCategory]::NonSpacingMark) {
+            [void]$sb.Append($ch)
+        }
+    }
+    return $sb.ToString()
+}
+
+function Voice-ParseUnder100([string[]]$toks) {
+    if ($null -eq $toks -or $toks.Length -eq 0) { return $null }
+    $units = @{ zero=0; un=1; une=1; deux=2; trois=3; quatre=4; cinq=5; six=6; sept=7; huit=8; neuf=9; dix=10; onze=11; douze=12; treize=13; quatorze=14; quinze=15; seize=16 }
+    $tens = @{ vingt=20; trente=30; quarante=40; cinquante=50; soixante=60; septante=70; huitante=80; nonante=90 }
+    $total = 0; $i = 0
+    while ($i -lt $toks.Length) {
+        $t = $toks[$i]
+        if ($t -eq 'et') { $i++; continue }
+        if ($t -eq 'quatre' -and ($i + 1) -lt $toks.Length -and ($toks[$i+1] -eq 'vingt' -or $toks[$i+1] -eq 'vingts')) { $total += 80; $i += 2; continue }
+        if ($t -eq 'dix' -and ($i + 1) -lt $toks.Length -and ($toks[$i+1] -eq 'sept' -or $toks[$i+1] -eq 'huit' -or $toks[$i+1] -eq 'neuf')) { $total += 10 + $units[$toks[$i+1]]; $i += 2; continue }
+        if ($tens.ContainsKey($t)) { $total += $tens[$t]; $i++; continue }
+        if ($units.ContainsKey($t)) { $total += $units[$t]; $i++; continue }
+        return $null
+    }
+    return $total
+}
+
+function Voice-NormalizeText([string]$text) {
+    $s = Voice-StripDiacritics $text
+    $s = ($s -replace "['’\-]", " ") -replace "[^a-z0-9\s]", " "
+    $s = ($s -replace "\s+", " ").Trim()
+    if ([string]::IsNullOrEmpty($s)) { return "" }
+    $words = $s.Split(' ')
+    $out = New-Object System.Collections.ArrayList
+    $i = 0
+    while ($i -lt $words.Length) {
+        if ($words[$i] -eq 'deux' -and ($i + 1) -lt $words.Length -and ($words[$i+1] -eq 'mille' -or $words[$i+1] -eq 'mil')) {
+            $consumed = 2; $subVal = 0
+            for ($len = 4; $len -ge 1; $len--) {
+                if (($i + 2 + $len) -le $words.Length) {
+                    $slice = $words[($i + 2)..($i + 1 + $len)]
+                    $cand = Voice-ParseUnder100 $slice
+                    if ($null -ne $cand -and $cand -le 35) { $subVal = $cand; $consumed = 2 + $len; break }
+                }
+            }
+            [void]$out.Add([string](2000 + $subVal))
+            $i += $consumed; continue
+        }
+        if (($words[$i] -eq 'mille' -or $words[$i] -eq 'mil') -and ($i + 2) -lt $words.Length -and $words[$i+1] -eq 'neuf' -and ($words[$i+2] -eq 'cent' -or $words[$i+2] -eq 'cents')) {
+            $consumed = 3; $subVal = 0
+            for ($len = 5; $len -ge 1; $len--) {
+                if (($i + 3 + $len) -le $words.Length) {
+                    $slice = $words[($i + 3)..($i + 2 + $len)]
+                    $cand = Voice-ParseUnder100 $slice
+                    if ($null -ne $cand -and $cand -le 99) { $subVal = $cand; $consumed = 3 + $len; break }
+                }
+            }
+            [void]$out.Add([string](1900 + $subVal))
+            $i += $consumed; continue
+        }
+        [void]$out.Add($words[$i])
+        $i++
+    }
+    return ($out -join ' ').Trim()
+}
+
+function Voice-StripStopwords([string]$norm) {
+    if ([string]::IsNullOrWhiteSpace($norm)) { return "" }
+    $kept = @($norm.Split(' ') | Where-Object { $_ -and -not $script:FrenchStopwords.Contains($_) })
+    return ($kept -join ' ').Trim()
+}
+
+function Voice-FrenchPhonex([string]$text) {
+    $s = (Voice-StripDiacritics $text) -replace "[^a-z0-9\s]", " "
+    $s = ($s -replace "\s+", " ").Trim()
+    if ([string]::IsNullOrEmpty($s)) { return "" }
+    $mapped = foreach ($w in $s.Split(' ')) {
+        if ($w -match '^\d+$') { $w; continue }
+        $p = $w -replace 'ph','f' -replace 'qu','k' -replace 'gu([eiy])','g$1' -replace 'c([eiy])','s$1' -replace 'c','k' -replace 'ch|sh','X' -replace 'eau|au','o' -replace 'ou','u' -replace 'ai|ei|er$|et$','e' -replace 'an|am|en|em','A' -replace 'on|om','O' -replace 'in|im|ain|ein|yn|ym','I' -replace 'y','i' -replace 'w','v' -replace 'z','s' -replace 'h','' -replace '(.)\1+','$1'
+        if ($p.Length -gt 3) { $p = $p -replace '[estxd]$','' }
+        $p
+    }
+    return ($mapped -join ' ')
+}
+
+function Voice-LevenshteinSim([string]$a, [string]$b) {
+    if ([string]::IsNullOrEmpty($a) -or [string]::IsNullOrEmpty($b)) { return 0.0 }
+    if ($a -eq $b) { return 1.0 }
+    $m = $a.Length; $n = $b.Length
+    $maxLen = [Math]::Max($m, $n)
+    if ([Math]::Abs($m - $n) / [double]$maxLen -gt 0.65) { return 0.0 }
+    $prev = New-Object int[] ($n + 1)
+    $curr = New-Object int[] ($n + 1)
+    for ($j = 0; $j -le $n; $j++) { $prev[$j] = $j }
+    for ($i = 1; $i -le $m; $i++) {
+        $curr[0] = $i
+        $ca = $a[$i - 1]
+        for ($j = 1; $j -le $n; $j++) {
+            $cost = if ($ca -eq $b[$j - 1]) { 0 } else { 1 }
+            $d1 = $prev[$j] + 1
+            $d2 = $curr[$j - 1] + 1
+            $d3 = $prev[$j - 1] + $cost
+            $curr[$j] = [Math]::Min($d1, [Math]::Min($d2, $d3))
+        }
+        $tmp = $prev; $prev = $curr; $curr = $tmp
+    }
+    return [Math]::Max(0.0, 1.0 - ($prev[$n] / [double]$maxLen))
+}
+
+function Voice-TrigramSim([string]$a, [string]$b) {
+    if ([string]::IsNullOrEmpty($a) -or [string]::IsNullOrEmpty($b)) { return 0.0 }
+    if ($a -eq $b) { return 1.0 }
+    $pa = "  $a "; $pb = "  $b "
+    $sa = New-Object 'System.Collections.Generic.HashSet[string]'
+    $sb = New-Object 'System.Collections.Generic.HashSet[string]'
+    for ($i = 0; $i -le ($pa.Length - 3); $i++) { [void]$sa.Add($pa.Substring($i, 3)) }
+    for ($i = 0; $i -le ($pb.Length - 3); $i++) { [void]$sb.Add($pb.Substring($i, 3)) }
+    $inter = 0
+    foreach ($t in $sa) { if ($sb.Contains($t)) { $inter++ } }
+    return (2.0 * $inter) / [double]($sa.Count + $sb.Count)
+}
+
+function Voice-HasPhrase([string]$hay, [string]$needle) {
+    if ([string]::IsNullOrEmpty($hay) -or [string]::IsNullOrEmpty($needle)) { return $false }
+    return (" $hay ").Contains(" $needle ")
+}
+
+function Voice-BuildNgramsArrays([string[]]$words, [int]$maxN) {
+    $texts = New-Object 'System.Collections.Generic.List[string]'
+    $counts = New-Object 'System.Collections.Generic.List[int]'
+    $limit = [Math]::Min($maxN, $words.Length)
+    for ($len = 1; $len -le $limit; $len++) {
+        for ($i = 0; $i -le ($words.Length - $len); $i++) {
+            $texts.Add(($words[$i..($i + $len - 1)] -join ' '))
+            $counts.Add($len)
+        }
+    }
+    return [PSCustomObject]@{ texts = $texts.ToArray(); counts = $counts.ToArray() }
+}
+
+function Voice-LoadDataset([bool]$forceRefresh = $false) {
+    if (-not $forceRefresh -and $null -ne $script:VoiceDatasetCache -and ([DateTime]::UtcNow - $script:VoiceDatasetCacheAt).TotalSeconds -lt 25) {
+        return $script:VoiceDatasetCache
+    }
+    $terms = Helper-SupabaseGet "part_terms?select=*&order=code.asc"
+    $vars = Helper-SupabaseGet "part_term_variants?select=*&order=hits.desc&limit=5000"
+    $vehs = Helper-SupabaseGet "vehicle_models?select=*&order=brand.asc"
+    $sets = Helper-SupabaseGet "voice_settings?select=*&id=eq.default"
+
+    $settings = [PSCustomObject]@{ id = 'default'; threshold_high = 0.85; threshold_medium = 0.60; audio_retention_days = 90; asr_mode = 'simulated' }
+    if ($sets -and @($sets).Count -gt 0) { $settings = @($sets)[0] }
+
+    $partTermsOut = @()
+    if ($terms -and @($terms).Count -gt 0) {
+        $varMap = @{}
+        foreach ($v in @($vars)) {
+            $k = [string]$v.part_term_id
+            if (-not $varMap.ContainsKey($k)) { $varMap[$k] = New-Object System.Collections.ArrayList }
+            [void]$varMap[$k].Add($v)
+        }
+        foreach ($t in @($terms)) {
+            $k = [string]$t.id
+            $vList = if ($varMap.ContainsKey($k)) { @($varMap[$k]) } else { @() }
+            Helper-SetProp $t "variants" $vList
+            $partTermsOut += $t
+        }
+    } else {
+        $lexRaw = Helper-ReadJsonFile "lexicon.json"
+        if ($lexRaw -and $lexRaw -ne "[]") {
+            $lexObj = $lexRaw | ConvertFrom-Json
+            if ($lexObj.partTerms) { $partTermsOut = @($lexObj.partTerms) }
+            if (-not $vehs -and $lexObj.vehicleModels) { $vehs = @($lexObj.vehicleModels) }
+        }
+    }
+    if (-not $vehs) { $vehs = @() }
+    $ds = [PSCustomObject]@{ partTerms = $partTermsOut; vehicleModels = @($vehs); settings = $settings }
+    $script:VoiceDatasetCache = $ds
+    $script:VoiceDatasetCacheAt = [DateTime]::UtcNow
+    return $ds
+}
+
+function Voice-ExtractCriteria([string]$rawTranscript, $partTerms, $vehicleModels, [double]$thHigh = 0.85, [double]$thMed = 0.60) {
+    $fullNorm = Voice-NormalizeText $rawTranscript
+    $noStopNorm = Voice-StripStopwords $fullNorm
+    $fullWords = if ($fullNorm) { @($fullNorm.Split(' ') | Where-Object { $_ }) } else { @() }
+    $noStopWords = if ($noStopNorm) { @($noStopNorm.Split(' ') | Where-Object { $_ }) } else { @() }
+    $fullNg = Voice-BuildNgramsArrays $fullWords 5
+    $noStopNg = Voice-BuildNgramsArrays $noStopWords 5
+
+    # Année
+    $detectedYear = $null
+    if ($fullNorm -match '\b(19[89]\d|20[0-2]\d|2030)\b') {
+        $detectedYear = [int]$Matches[1]
+    }
+
+    # Véhicule
+    $bestVeh = [PSCustomObject]@{ brand = $null; model = $null; year = $detectedYear; score = 0.0; matchedText = "" }
+    foreach ($vm in @($vehicleModels)) {
+        if ($vm.is_active -eq $false) { continue }
+        $brand = [string]$vm.brand
+        $model = [string]$vm.model
+        $rawVars = if ($vm.variants -is [string]) { @($vm.variants.Split('|') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @($vm.variants) }
+        $allVars = @("$brand $model".Trim(), $model) + $rawVars
+        foreach ($v in $allVars) {
+            $vn = Voice-NormalizeText $v
+            if ([string]::IsNullOrEmpty($vn) -or $vn.Length -lt 2) { continue }
+            $sc = 0.0
+            if ($vn -match '^\d{2,4}$') {
+                $sc = if (Voice-HasPhrase $fullNorm $vn) { 1.0 } else { 0.0 }
+            } else {
+                $sc = [DifonseVoiceFast]::ScoreVariant($vn, $vn, $fullNorm, $noStopNorm, $fullNg.texts, $fullNg.counts, $noStopNg.texts, $noStopNg.counts)
+            }
+            $rank = $sc + (($vn.Split(' ').Count) * 0.005)
+            $bestRank = $bestVeh.score + $(if ($bestVeh.matchedText) { ($bestVeh.matchedText.Split(' ').Count) * 0.005 } else { 0.0 })
+            if ($sc -ge 0.72 -and $rank -gt $bestRank) {
+                $bestVeh = [PSCustomObject]@{ brand = $brand; model = $model; year = $detectedYear; score = [Math]::Round([Math]::Min(1.0, $sc), 2); matchedText = $vn }
+            }
+        }
+    }
+
+    # Pièces
+    $termMatches = New-Object System.Collections.ArrayList
+    foreach ($term in @($partTerms)) {
+        if ($term.is_active -eq $false) { continue }
+        $canonical = if ($term.canonical_name) { [string]$term.canonical_name } else { [string]$term.canonicalName }
+        $cands = New-Object System.Collections.ArrayList
+        [void]$cands.Add([PSCustomObject]@{ id = $null; text = $canonical; normalized = (Voice-NormalizeText $canonical); status = 'VALIDEE' })
+        foreach ($v in @($term.variants)) {
+            if (-not $v.status -or $v.status -eq 'VALIDEE') { [void]$cands.Add($v) }
+        }
+        $bestScore = 0.0; $bestVar = $null; $bestWLen = 0; $bestCLen = 0
+        foreach ($v in $cands) {
+            $vNorm = if ($v.normalized) { [string]$v.normalized } else { Voice-NormalizeText ([string]$v.text) }
+            if ([string]::IsNullOrEmpty($vNorm) -or $vNorm.Length -lt 2) { continue }
+            $vNoStop = Voice-StripStopwords $vNorm
+            $sc = [DifonseVoiceFast]::ScoreVariant($vNorm, $vNoStop, $fullNorm, $noStopNorm, $fullNg.texts, $fullNg.counts, $noStopNg.texts, $noStopNg.counts)
+            $wLen = ($vNorm.Split(' ') | Where-Object { $_ }).Count
+            $cLen = $vNorm.Length
+            $isBetter = ($sc -gt ($bestScore + 0.015)) -or (([Math]::Abs($sc - $bestScore) -le 0.015) -and ($wLen -gt $bestWLen -or ($wLen -eq $bestWLen -and $cLen -gt $bestCLen)))
+            if ($sc -gt 0 -and $isBetter) {
+                $bestScore = $sc; $bestVar = $v; $bestWLen = $wLen; $bestCLen = $cLen
+            }
+        }
+        if ($bestScore -ge 0.45) {
+            [void]$termMatches.Add([PSCustomObject]@{
+                id = $term.id
+                code = $term.code
+                categoryId = if ($term.category_id) { $term.category_id } else { $term.categoryId }
+                label = $canonical
+                score = [Math]::Round([Math]::Min(1.0, $bestScore), 2)
+                matchedVariantId = if ($bestVar) { $bestVar.id } else { $null }
+                matchedVariantText = if ($bestVar) { [string]$bestVar.text } else { $canonical }
+                matchedWordCount = $bestWLen
+                matchedCharCount = $bestCLen
+            })
+        }
+    }
+
+    $sortedMatches = @($termMatches | Sort-Object -Property @{Expression={ [Math]::Round($_.score / 0.02) * 0.02 }; Descending=$true}, @{Expression='matchedWordCount'; Descending=$true}, @{Expression='matchedCharCount'; Descending=$true})
+    $topPart = if ($sortedMatches.Count -gt 0) { $sortedMatches[0] } else { $null }
+    $partScore = if ($topPart) { [double]$topPart.score } else { 0.0 }
+
+    $decision = "FAILED"
+    if ($partScore -ge $thHigh) { $decision = "CONFIRMED" }
+    elseif ($partScore -ge $thMed) { $decision = "AMBIGUOUS" }
+
+    $matchedWords = New-Object 'System.Collections.Generic.HashSet[string]'
+    if ($topPart -and $partScore -ge $thMed -and $topPart.matchedVariantText) {
+        foreach ($w in (Voice-NormalizeText $topPart.matchedVariantText).Split(' ')) { [void]$matchedWords.Add($w) }
+    }
+    if ($bestVeh.matchedText) {
+        foreach ($w in $bestVeh.matchedText.Split(' ')) { [void]$matchedWords.Add($w) }
+    }
+    if ($detectedYear) { [void]$matchedWords.Add([string]$detectedYear) }
+
+    $unrec = @($noStopWords | Where-Object { $_.Length -ge 3 -and -not $script:WolofFillers.Contains($_) -and -not $matchedWords.Contains($_) -and $_ -notmatch '^\d+$' })
+    $alts = @($sortedMatches | Select-Object -First 3 | ForEach-Object { [PSCustomObject]@{ id=$_.id; code=$_.code; label=$_.label; score=$_.score; categoryId=$_.categoryId } })
+
+    return [PSCustomObject]@{
+        normalizedTranscript = $fullNorm
+        decision = $decision
+        confidence = $partScore
+        thresholds = [PSCustomObject]@{ high = $thHigh; medium = $thMed }
+        part = if ($topPart -and $partScore -ge $thMed) {
+            [PSCustomObject]@{
+                id = $topPart.id; code = $topPart.code; categoryId = $topPart.categoryId; label = $topPart.label; score = $topPart.score; matchedVariantId = $topPart.matchedVariantId; matchedVariantText = $topPart.matchedVariantText
+            }
+        } else { $null }
+        vehicle = [PSCustomObject]@{ brand = $bestVeh.brand; model = $bestVeh.model; year = $detectedYear; score = $bestVeh.score }
+        alternatives = $alts
+        unrecognizedTokens = $unrec
+    }
+}
+
 function Helper-SyncUserProfileToSupabase($u) {
     if ($null -eq $u) { return }
     $ph = if ($u.phone) { $u.phone } else { "" }
@@ -375,6 +850,8 @@ while ($listener.IsListening) {
                         specs = $specs
                         stock = if ($bodyObj.stock) { [int]$bodyObj.stock } else { 1 }
                         compatibleCar = if ($bodyObj.compatibleCar) { $bodyObj.compatibleCar } else { $veh }
+                        partTermId = if ($bodyObj.partTermId) { $bodyObj.partTermId } elseif ($bodyObj.part_term_id) { $bodyObj.part_term_id } else { $null }
+                        partTermCode = if ($bodyObj.partTermCode) { $bodyObj.partTermCode } elseif ($bodyObj.part_term_code) { $bodyObj.part_term_code } else { $null }
                         createdAt = $prodCreatedAt
                     }
 
@@ -404,7 +881,32 @@ while ($listener.IsListening) {
                         stock = $newP.stock
                         image = $newP.image
                         compatible_car = $newP.compatibleCar
+                        part_term_id = $newP.partTermId
+                        part_term_code = $newP.partTermCode
                         created_at = $newP.createdAt
+                    }
+
+                    # §5.3 : Variantes suggérées par le vendeur (« Autres noms utilisés par vos clients »)
+                    if ($newP.partTermId -and $bodyObj.suggestedVariants) {
+                        $rawAliases = if ($bodyObj.suggestedVariants -is [System.Array]) { $bodyObj.suggestedVariants } else { ([string]$bodyObj.suggestedVariants) -split '[,;|]' }
+                        foreach ($al in $rawAliases) {
+                            $alClean = ([string]$al).Trim()
+                            if ($alClean.Length -ge 2) {
+                                $alNorm = Voice-NormalizeText $alClean
+                                if ($alNorm) {
+                                    Helper-SupabasePost "part_term_variants" @{
+                                        part_term_id = $newP.partTermId
+                                        text = $alClean
+                                        normalized = $alNorm
+                                        source = "VENDEUR"
+                                        language = "FR"
+                                        status = "A_VALIDER"
+                                        hits = 0
+                                    }
+                                    Helper-LogActivity "seller" $newP.vendor "LEXICON_VARIANT_SUGGESTED" ("Variante vendeur proposée : « " + $alClean + " »") 0 "record_voice_over"
+                                }
+                            }
+                        }
                     }
 
                     $respObj = @{ success = $true; product = $newP }
@@ -1163,6 +1665,406 @@ while ($listener.IsListening) {
                     $response.StatusCode = 401
                     $respObj = @{ success = $false; error = "Identifiant ou mot de passe Super Admin incorrect." }
                 }
+            }
+            # 22. POST /api/voice-search (Module Recherche Vocale §2 - §6)
+            elseif ($rawPath -eq "/api/voice-search" -and $request.HttpMethod -eq "POST") {
+                $swTimer = [System.Diagnostics.Stopwatch]::StartNew()
+                $buyerName = if ($bodyObj -and $bodyObj.buyerName) { [string]$bodyObj.buyerName } else { "Acheteur" }
+                $sessionId = if ($bodyObj -and $bodyObj.sessionId) { [string]$bodyObj.sessionId } else { "vsess_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+                $durationMs = if ($bodyObj -and $null -ne $bodyObj.durationMs) { [Math]::Min(20000, [Math]::Max(0, [int]$bodyObj.durationMs)) } else { 0 }
+
+                Helper-LogActivity "buyer" $buyerName "VOICE_SEARCH_STARTED" ("Recherche vocale démarrée (" + [Math]::Round($durationMs / 1000.0) + "s)") 0 "mic"
+
+                $ds = Voice-LoadDataset
+                $transcript = if ($bodyObj -and $bodyObj.simulatedText) { ([string]$bodyObj.simulatedText).Trim() } elseif ($bodyObj -and $bodyObj.transcript) { ([string]$bodyObj.transcript).Trim() } else { "" }
+                $asrProvider = if ($ds.settings -and $ds.settings.asr_mode) { [string]$ds.settings.asr_mode } else { "simulated" }
+
+                $thH = if ($ds.settings -and $ds.settings.threshold_high) { [double]$ds.settings.threshold_high } else { 0.85 }
+                $thM = if ($ds.settings -and $ds.settings.threshold_medium) { [double]$ds.settings.threshold_medium } else { 0.60 }
+                $ext = Voice-ExtractCriteria $transcript $ds.partTerms $ds.vehicleModels $thH $thM
+
+                if (-not $ext.vehicle.model -and -not $ext.vehicle.brand -and $bodyObj -and $bodyObj.defaultVehicle) {
+                    $defExt = Voice-ExtractCriteria ([string]$bodyObj.defaultVehicle) @() $ds.vehicleModels $thH $thM
+                    if ($defExt.vehicle.brand -or $defExt.vehicle.model) {
+                        $ext.vehicle.brand = $defExt.vehicle.brand
+                        $ext.vehicle.model = $defExt.vehicle.model
+                        if (-not $ext.vehicle.year -and $defExt.vehicle.year) { $ext.vehicle.year = $defExt.vehicle.year }
+                    }
+                }
+
+                # Filtrage catalogue produits
+                $supaProds = Helper-SupabaseGet "products?select=*&order=created_at.desc"
+                $catalog = if ($supaProds -and @($supaProds).Count -gt 0) { @($supaProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
+                $matchedResults = @()
+                if ($ext.decision -ne "FAILED") {
+                    $pLabelNorm = if ($ext.part) { Voice-NormalizeText $ext.part.label } else { "" }
+                    $pNoStop = Voice-StripStopwords $pLabelNorm
+                    $pTokens = @($pNoStop.Split(' ') | Where-Object { $_.Length -ge 3 })
+                    $vBrand = if ($ext.vehicle.brand) { Voice-NormalizeText $ext.vehicle.brand } else { "" }
+                    $vModel = if ($ext.vehicle.model) { Voice-NormalizeText $ext.vehicle.model } else { "" }
+                    $vYear = if ($ext.vehicle.year) { [string]$ext.vehicle.year } else { "" }
+
+                    $matchedResults = @($catalog | Where-Object {
+                        $pn = Voice-NormalizeText ([string]$_.name)
+                        $pv = Voice-NormalizeText (([string]$_.vehicle) + " " + ([string]$_.compatible_car) + " " + ([string]$_.compatibleCar))
+                        $okPart = $true
+                        if ($pLabelNorm) {
+                            $direct = ($ext.part.id -and ($_.part_term_id -eq $ext.part.id -or $_.partTermId -eq $ext.part.id)) -or ($ext.part.code -and ($_.part_term_code -eq $ext.part.code -or $_.partTermCode -eq $ext.part.code))
+                            $txtOk = $false
+                            if ($pTokens.Count -gt 0) {
+                                foreach ($tk in $pTokens) { if ($pn.Contains($tk)) { $txtOk = $true; break } }
+                            } else { $txtOk = $pn.Contains($pLabelNorm) }
+                            $okPart = $direct -or $txtOk
+                        }
+                        $okVeh = $true
+                        if ($vModel) { $okVeh = $pv.Contains($vModel) -or ($vBrand -and $pv.Contains($vBrand)) }
+                        elseif ($vBrand) { $okVeh = $pv.Contains($vBrand) }
+
+                        $okYear = $true
+                        if ($vYear -and $pv) {
+                            if ($pv.Contains($vYear)) { $okYear = $true }
+                            elseif ($pv -match '(\d{4})\s*[-/]\s*(\d{4})') { $okYear = ([int]$vYear -ge [int]$Matches[1] -and [int]$vYear -le [int]$Matches[2]) }
+                            else { $okYear = ($pv -notmatch '\b(19\d\d|20\d\d)\b') }
+                        }
+                        $okPart -and $okVeh -and $okYear
+                    })
+                }
+
+                $swTimer.Stop()
+                $latencyMs = [int]$swTimer.ElapsedMilliseconds
+                $vsId = "vs_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + "_" + (Get-Random -Minimum 100 -Maximum 999)
+                $initOutcome = if ($ext.decision -eq "FAILED") { "ECHEC" } else { "ABANDONNEE" }
+
+                $vsRow = @{
+                    id = $vsId
+                    user_id = if ($bodyObj -and $bodyObj.userId) { [string]$bodyObj.userId } else { $null }
+                    session_id = $sessionId
+                    buyer_name = $buyerName
+                    buyer_phone = if ($bodyObj -and $bodyObj.buyerPhone) { [string]$bodyObj.buyerPhone } else { $null }
+                    audio_url = if ($bodyObj -and $bodyObj.audioUrl) { [string]$bodyObj.audioUrl } elseif ($bodyObj -and $bodyObj.audioBase64) { [string]$bodyObj.audioBase64 } else { $null }
+                    duration_ms = $durationMs
+                    transcript = $transcript
+                    asr_provider = $asrProvider
+                    detected_part_term_id = if ($ext.part) { $ext.part.id } else { $null }
+                    detected_part_label = if ($ext.part) { $ext.part.label } else { $null }
+                    part_score = $ext.confidence
+                    detected_brand = $ext.vehicle.brand
+                    detected_model = $ext.vehicle.model
+                    detected_year = $ext.vehicle.year
+                    vehicle_score = $ext.vehicle.score
+                    outcome = $initOutcome
+                    unrecognized_tokens = (@($ext.unrecognizedTokens) -join ',')
+                    latency_ms = $latencyMs
+                    created_at = [DateTime]::UtcNow.ToString("o")
+                }
+                Helper-SupabasePost "voice_searches" $vsRow
+
+                if ($ext.decision -eq "FAILED") {
+                    Helper-LogActivity "buyer" $buyerName "VOICE_SEARCH_FAILED" ("Recherche vocale non reconnue : « " + $transcript + " » (score: " + $ext.confidence + ")") 0 "mic_off"
+                } else {
+                    $vehStr = (@($ext.vehicle.brand, $ext.vehicle.model, $ext.vehicle.year) | Where-Object { $_ }) -join ' '
+                    Helper-LogActivity "buyer" $buyerName "VOICE_SEARCH_TRANSCRIBED" ("Transcription : « " + $transcript + " » -> " + $ext.part.label + " (" + [Math]::Round($ext.part.score * 100) + "%)" + $(if ($vehStr) { " · " + $vehStr } else { "" })) 0 "graphic_eq"
+                }
+
+                $respObj = @{
+                    success = $true
+                    voiceSearchId = $vsId
+                    transcript = $transcript
+                    asrProvider = $asrProvider
+                    latencyMs = $latencyMs
+                    decision = $ext.decision
+                    thresholds = $ext.thresholds
+                    confidence = $ext.confidence
+                    part = $ext.part
+                    vehicle = $ext.vehicle
+                    alternatives = $ext.alternatives
+                    unrecognizedTokens = $ext.unrecognizedTokens
+                    results = $matchedResults
+                }
+            }
+            # 23. POST /api/voice-search/outcome
+            elseif ($rawPath -eq "/api/voice-search/outcome" -and $request.HttpMethod -eq "POST") {
+                $vsId = if ($bodyObj -and $bodyObj.voiceSearchId) { [string]$bodyObj.voiceSearchId } elseif ($bodyObj -and $bodyObj.id) { [string]$bodyObj.id } else { "" }
+                $outcome = if ($bodyObj -and $bodyObj.outcome) { ([string]$bodyObj.outcome).ToUpper() } else { "CONFIRMEE" }
+                $finalTermId = if ($bodyObj -and $bodyObj.finalPartTermId) { $bodyObj.finalPartTermId } else { $null }
+                $finalLabel = if ($bodyObj -and $bodyObj.finalPartLabel) { [string]$bodyObj.finalPartLabel } else { $null }
+                $clickedPartId = if ($bodyObj -and $bodyObj.clickedPartId) { [string]$bodyObj.clickedPartId } else { $null }
+                $buyerName = if ($bodyObj -and $bodyObj.buyerName) { [string]$bodyObj.buyerName } else { "Acheteur" }
+
+                $patch = @{ outcome = $outcome }
+                if ($finalTermId) { $patch["final_part_term_id"] = $finalTermId }
+                if ($finalLabel) { $patch["final_part_label"] = $finalLabel }
+                if ($clickedPartId) { $patch["clicked_part_id"] = $clickedPartId }
+                if ($vsId) { Helper-SupabasePatch ("voice_searches?id=eq." + [Uri]::EscapeDataString($vsId)) $patch }
+
+                $targetVs = $null
+                if ($vsId) {
+                    $vsList = Helper-SupabaseGet ("voice_searches?select=*&id=eq." + [Uri]::EscapeDataString($vsId))
+                    if ($vsList -and @($vsList).Count -gt 0) { $targetVs = @($vsList)[0] }
+                }
+
+                # Incrément hits sur variante validée
+                if ($outcome -eq "CONFIRMEE" -and $bodyObj -and $bodyObj.matchedVariantId) {
+                    $vRows = Helper-SupabaseGet ("part_term_variants?select=id,hits&id=eq." + [Uri]::EscapeDataString([string]$bodyObj.matchedVariantId))
+                    if ($vRows -and @($vRows).Count -gt 0) {
+                        $h = [int]@($vRows)[0].hits + 1
+                        Helper-SupabasePatch ("part_term_variants?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.matchedVariantId)) @{ hits = $h }
+                    }
+                }
+
+                # Suggestion automatique variante si correction (§5.3 & §8 #5)
+                $suggestedVar = $null
+                if ($outcome -eq "CORRIGEE" -and $finalTermId) {
+                    $phrase = if ($bodyObj -and $bodyObj.suggestedPhrase) { ([string]$bodyObj.suggestedPhrase).Trim() } else { "" }
+                    if (-not $phrase -and $targetVs) {
+                        $rawU = [string]$targetVs.unrecognized_tokens
+                        $uToks = if ($rawU) { @($rawU.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @() }
+                        $phrase = if ($uToks.Count -gt 0) { $uToks -join ' ' } else { ([string]$targetVs.transcript).Trim() }
+                    }
+                    $normPhrase = Voice-NormalizeText $phrase
+                    if ($normPhrase -and $normPhrase.Length -ge 2) {
+                        $ex = Helper-SupabaseGet ("part_term_variants?select=id&part_term_id=eq." + [Uri]::EscapeDataString([string]$finalTermId) + "&normalized=eq." + [Uri]::EscapeDataString($normPhrase))
+                        if (-not $ex -or @($ex).Count -eq 0) {
+                            $ins = Helper-SupabasePostReturn "part_term_variants" @{
+                                part_term_id = $finalTermId
+                                text = $phrase
+                                normalized = $normPhrase
+                                source = "APPRIS"
+                                language = "AUTRE"
+                                status = "A_VALIDER"
+                                hits = 0
+                            }
+                            if ($ins -and @($ins).Count -gt 0) { $suggestedVar = @($ins)[0] }
+                            Helper-LogActivity "platform" $buyerName "LEXICON_VARIANT_SUGGESTED" ("Nouvelle variante suggérée pour « " + $finalLabel + " » : « " + $phrase + " » (à valider)") 0 "auto_fix_high"
+                        }
+                    }
+                }
+
+                if ($outcome -eq "CONFIRMEE") {
+                    Helper-LogActivity "buyer" $buyerName "VOICE_SEARCH_CONFIRMED" ("Recherche vocale confirmée : " + $(if ($finalLabel) { $finalLabel } elseif ($targetVs) { $targetVs.detected_part_label } else { "Pièce" })) 0 "check_circle"
+                } elseif ($outcome -eq "CORRIGEE") {
+                    Helper-LogActivity "buyer" $buyerName "VOICE_SEARCH_CORRECTED" ("Correction acheteur -> « " + $finalLabel + " »") 0 "edit_note"
+                }
+
+                $respObj = @{ success = $true; outcome = $outcome; suggestedVariant = $suggestedVar }
+            }
+            # 24. GET & POST /api/voice-demands
+            elseif ($rawPath -eq "/api/voice-demands" -and $request.HttpMethod -eq "GET") {
+                $dems = Helper-SupabaseGet "voice_demands?select=*&order=created_at.desc&limit=100"
+                $respObj = if ($dems) { @($dems) } else { @() }
+            }
+            elseif ($rawPath -eq "/api/voice-demands" -and $request.HttpMethod -eq "POST") {
+                $dem = @{
+                    id = "vdem_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + "_" + (Get-Random -Minimum 100 -Maximum 999)
+                    voice_search_id = if ($bodyObj -and $bodyObj.voiceSearchId) { [string]$bodyObj.voiceSearchId } else { $null }
+                    buyer_name = if ($bodyObj -and $bodyObj.buyerName) { [string]$bodyObj.buyerName } else { "Acheteur Difonsé" }
+                    buyer_phone = if ($bodyObj -and $bodyObj.buyerPhone) { [string]$bodyObj.buyerPhone } else { "" }
+                    vehicle_label = if ($bodyObj -and $bodyObj.vehicleText) { [string]$bodyObj.vehicleText } else { "" }
+                    part_label = if ($bodyObj -and $bodyObj.partNotes) { [string]$bodyObj.partNotes } else { "" }
+                    year_label = if ($bodyObj -and $bodyObj.yearLabel) { [string]$bodyObj.yearLabel } else { "" }
+                    transcript = if ($bodyObj -and $bodyObj.transcript) { [string]$bodyObj.transcript } else { "" }
+                    audio_url = if ($bodyObj -and $bodyObj.audioUrl) { [string]$bodyObj.audioUrl } elseif ($bodyObj -and $bodyObj.audioBase64) { [string]$bodyObj.audioBase64 } else { $null }
+                    status = "OUVERTE"
+                    created_at = [DateTime]::UtcNow.ToString("o")
+                }
+                Helper-SupabasePost "voice_demands" $dem
+                if ($dem.voice_search_id) {
+                    Helper-SupabasePatch ("voice_searches?id=eq." + [Uri]::EscapeDataString($dem.voice_search_id)) @{ outcome = "DEMANDE_PUBLIEE" }
+                }
+                Helper-LogActivity "buyer" $dem.buyer_name "VOICE_DEMAND_PUBLISHED" ("Demande publiée avec message vocal : « " + $(if ($dem.transcript) { $dem.transcript } else { "Audio joint" }) + " »") 0 "campaign"
+                $respObj = @{ success = $true; demand = $dem }
+            }
+            # 25. GET /api/lexicon
+            elseif ($rawPath -eq "/api/lexicon" -and $request.HttpMethod -eq "GET") {
+                $ds = Voice-LoadDataset $true
+                $respObj = @{ partTerms = $ds.partTerms; vehicleModels = $ds.vehicleModels; settings = $ds.settings }
+            }
+            # 26. POST /api/lexicon/term
+            elseif ($rawPath -eq "/api/lexicon/term" -and $request.HttpMethod -eq "POST") {
+                $script:VoiceDatasetCache = $null
+                $action = if ($bodyObj -and $bodyObj.action) { [string]$bodyObj.action } else { "upsert" }
+                $saved = $null
+                if ($action -eq "toggle" -and $bodyObj.id) {
+                    Helper-SupabasePatch ("part_terms?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) @{ is_active = [bool]$bodyObj.isActive }
+                } else {
+                    $code = if ($bodyObj.code) { ([string]$bodyObj.code).Trim().ToUpper() } else { "P" + (Get-Random -Minimum 101 -Maximum 999) }
+                    $cname = ([string]$bodyObj.canonicalName).Trim()
+                    $cat = if ($bodyObj.categoryId) { ([string]$bodyObj.categoryId).Trim() } else { "divers" }
+                    $payload = @{ code = $code; category_id = $cat; canonical_name = $cname; is_active = ($bodyObj.isActive -ne $false) }
+                    if ($bodyObj.id) {
+                        Helper-SupabasePatch ("part_terms?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) $payload
+                        $saved = $payload
+                    } else {
+                        $ins = Helper-SupabasePostReturn "part_terms?on_conflict=code" $payload "resolution=merge-duplicates,return=representation"
+                        if ($ins -and @($ins).Count -gt 0) {
+                            $saved = @($ins)[0]
+                            $norm = Voice-NormalizeText $cname
+                            Helper-SupabasePost "part_term_variants" @{ part_term_id = $saved.id; text = $cname; normalized = $norm; source = "ADMIN"; language = "FR"; status = "VALIDEE"; hits = 0 }
+                        }
+                    }
+                }
+                Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Lexique mis à jour (" + $action + ") : " + $(if ($bodyObj.canonicalName) { $bodyObj.canonicalName } else { $bodyObj.id })) 0 "menu_book"
+                $respObj = @{ success = $true; term = $saved }
+            }
+            # 27. POST /api/lexicon/variant
+            elseif ($rawPath -eq "/api/lexicon/variant" -and $request.HttpMethod -eq "POST") {
+                $script:VoiceDatasetCache = $null
+                $action = if ($bodyObj -and $bodyObj.action) { [string]$bodyObj.action } else { "create" }
+                $saved = $null
+                if ($action -eq "validate" -and $bodyObj.id) {
+                    Helper-SupabasePatch ("part_term_variants?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) @{ status = "VALIDEE" }
+                    $rows = Helper-SupabaseGet ("part_term_variants?select=*&id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id))
+                    if ($rows -and @($rows).Count -gt 0) { $saved = @($rows)[0] }
+                    Helper-LogActivity "platform" "Super Admin" "LEXICON_VARIANT_VALIDATED" ("Variante validée : « " + $(if ($saved) { $saved.text } else { $bodyObj.id }) + " »") 0 "verified"
+                } elseif ($action -eq "reject" -and $bodyObj.id) {
+                    Helper-SupabasePatch ("part_term_variants?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) @{ status = "DESACTIVEE" }
+                    Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Variante désactivée (" + $bodyObj.id + ")") 0 "block"
+                } elseif ($action -eq "delete" -and $bodyObj.id) {
+                    Helper-SupabaseDelete ("part_term_variants?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id))
+                    Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Variante supprimée (" + $bodyObj.id + ")") 0 "delete"
+                } else {
+                    $txt = ([string]$bodyObj.text).Trim()
+                    $norm = Voice-NormalizeText $txt
+                    $ins = Helper-SupabasePostReturn "part_term_variants" @{
+                        part_term_id = $bodyObj.partTermId
+                        text = $txt
+                        normalized = $norm
+                        source = if ($bodyObj.source) { [string]$bodyObj.source } else { "ADMIN" }
+                        language = if ($bodyObj.language) { [string]$bodyObj.language } else { "FR" }
+                        status = if ($bodyObj.status) { [string]$bodyObj.status } else { "VALIDEE" }
+                        hits = 0
+                    }
+                    if ($ins -and @($ins).Count -gt 0) { $saved = @($ins)[0] }
+                    Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Nouvelle variante ajoutée : « " + $txt + " »") 0 "add_circle"
+                }
+                $respObj = @{ success = $true; variant = $saved }
+            }
+            # 28. GET /api/lexicon/export-csv
+            elseif ($rawPath -eq "/api/lexicon/export-csv" -and $request.HttpMethod -eq "GET") {
+                $ds = Voice-LoadDataset
+                $lines = New-Object System.Collections.ArrayList
+                [void]$lines.Add("code;category_id;canonical_name;variants_fr;variants_wo;variants_autre")
+                foreach ($t in @($ds.partTerms)) {
+                    $vVal = @($t.variants | Where-Object { -not $_.status -or $_.status -eq 'VALIDEE' })
+                    $vFr = (@($vVal | Where-Object { $_.language -eq 'FR' } | ForEach-Object { $_.text }) -join '|')
+                    $vWo = (@($vVal | Where-Object { $_.language -eq 'WO' } | ForEach-Object { $_.text }) -join '|')
+                    $vAu = (@($vVal | Where-Object { $_.language -eq 'AUTRE' } | ForEach-Object { $_.text }) -join '|')
+                    [void]$lines.Add("$($t.code);$($t.category_id);$($t.canonical_name);$vFr;$vWo;$vAu")
+                }
+                $csvOut = ($lines -join "`n")
+                $response.ContentType = "text/csv; charset=utf-8"
+                $response.AddHeader("Content-Disposition", 'attachment; filename="difonse-lexique-pieces-export.csv"')
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($csvOut)
+                $response.ContentLength64 = $bytes.Length
+                $response.OutputStream.Write($bytes, 0, $bytes.Length)
+                $response.Close()
+                continue
+            }
+            # 29. POST /api/lexicon/import-csv
+            elseif ($rawPath -eq "/api/lexicon/import-csv" -and $request.HttpMethod -eq "POST") {
+                $csvText = if ($bodyObj -and $bodyObj.csv) { ([string]$bodyObj.csv).Trim() } else { "" }
+                $termsCount = 0; $varsCount = 0
+                foreach ($line in ($csvText -split "`r?`n")) {
+                    $l = $line.Trim()
+                    if ([string]::IsNullOrWhiteSpace($l) -or $l.StartsWith("code;")) { continue }
+                    $cols = $l.Split(';')
+                    if ($cols.Count -lt 3) { continue }
+                    $code = $cols[0].Trim(); $cat = $cols[1].Trim(); $cname = $cols[2].Trim()
+                    if (-not $code -or -not $cname) { continue }
+                    $ins = Helper-SupabasePostReturn "part_terms?on_conflict=code" @{ code=$code; category_id=$cat; canonical_name=$cname; is_active=$true } "resolution=merge-duplicates,return=representation"
+                    if ($ins -and @($ins).Count -gt 0) {
+                        $tId = @($ins)[0].id; $termsCount++
+                        $pairs = @( @{ lang="FR"; idx=3 }, @{ lang="WO"; idx=4 }, @{ lang="AUTRE"; idx=5 } )
+                        foreach ($p in $pairs) {
+                            if ($cols.Count -gt $p.idx -and $cols[$p.idx]) {
+                                foreach ($vt in ($cols[$p.idx] -split '\|')) {
+                                    $vTrim = $vt.Trim()
+                                    if ($vTrim) {
+                                        $vNorm = Voice-NormalizeText $vTrim
+                                        if ($vNorm) {
+                                            Helper-SupabasePost "part_term_variants" @{ part_term_id=$tId; text=$vTrim; normalized=$vNorm; source="ADMIN"; language=$p.lang; status="VALIDEE"; hits=0 }
+                                            $varsCount++
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Import CSV lexique : " + $termsCount + " pièces, " + $varsCount + " variantes") 0 "upload_file"
+                $respObj = @{ success = $true; termsImported = $termsCount; variantsImported = $varsCount }
+            }
+            # 30. GET /api/voice-analytics
+            elseif ($rawPath -eq "/api/voice-analytics" -and $request.HttpMethod -eq "GET") {
+                $searches = Helper-SupabaseGet "voice_searches?select=*&order=created_at.desc&limit=200"
+                $demands = Helper-SupabaseGet "voice_demands?select=*&order=created_at.desc&limit=100"
+                $sets = Helper-SupabaseGet "voice_settings?select=*&id=eq.default"
+                $searchesArr = if ($searches) { @($searches) } else { @() }
+                $demandsArr = if ($demands) { @($demands) } else { @() }
+                $settingsObj = if ($sets -and @($sets).Count -gt 0) { @($sets)[0] } else { [PSCustomObject]@{ id='default'; threshold_high=0.85; threshold_medium=0.60; audio_retention_days=90; asr_mode='simulated' } }
+
+                $tot = $searchesArr.Count
+                $confC = @($searchesArr | Where-Object { $_.outcome -eq 'CONFIRMEE' }).Count
+                $corrC = @($searchesArr | Where-Object { $_.outcome -eq 'CORRIGEE' }).Count
+                $failC = @($searchesArr | Where-Object { $_.outcome -eq 'ECHEC' -or $_.outcome -eq 'DEMANDE_PUBLIEE' }).Count
+                $sumLat = 0; foreach ($s in $searchesArr) { $sumLat += [int]$s.latency_ms }
+                $avgLat = if ($tot -gt 0) { [int][Math]::Round($sumLat / [double]$tot) } else { 0 }
+
+                $cutoff = [DateTime]::UtcNow.AddDays(-7)
+                $tokCounts = @{}
+                foreach ($s in $searchesArr) {
+                    $dt = [DateTime]::MinValue
+                    if ($s.created_at) { [void][DateTime]::TryParse([string]$s.created_at, [ref]$dt) }
+                    if ($dt -ge $cutoff -and $s.unrecognized_tokens) {
+                        $rawU = [string]$s.unrecognized_tokens
+                        foreach ($tk in @($rawU.Split(','))) {
+                            $cl = ([string]$tk).Trim().ToLower()
+                            if ($cl.Length -ge 3) {
+                                if (-not $tokCounts.ContainsKey($cl)) { $tokCounts[$cl] = 0 }
+                                $tokCounts[$cl]++
+                            }
+                        }
+                    }
+                }
+                $topUnrec = @($tokCounts.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 20 | ForEach-Object { [PSCustomObject]@{ word=$_.Key; count=$_.Value } })
+
+                $respObj = @{
+                    kpis = @{
+                        total = $tot
+                        confirmedCount = $confC
+                        correctedCount = $corrC
+                        failedCount = $failC
+                        successRate = if ($tot -gt 0) { [int][Math]::Round(($confC * 100.0) / $tot) } else { 0 }
+                        correctionRate = if ($tot -gt 0) { [int][Math]::Round(($corrC * 100.0) / $tot) } else { 0 }
+                        failureRate = if ($tot -gt 0) { [int][Math]::Round(($failC * 100.0) / $tot) } else { 0 }
+                        avgLatencyMs = $avgLat
+                        demandsCount = $demandsArr.Count
+                    }
+                    settings = $settingsObj
+                    searches = $searchesArr
+                    demands = $demandsArr
+                    topUnrecognized = $topUnrec
+                }
+            }
+            # 31. POST /api/voice-settings
+            elseif ($rawPath -eq "/api/voice-settings" -and $request.HttpMethod -eq "POST") {
+                $script:VoiceDatasetCache = $null
+                $thH = if ($null -ne $bodyObj.threshold_high) { [double]$bodyObj.threshold_high } elseif ($null -ne $bodyObj.thresholdHigh) { [double]$bodyObj.thresholdHigh } else { 0.85 }
+                $thM = if ($null -ne $bodyObj.threshold_medium) { [double]$bodyObj.threshold_medium } elseif ($null -ne $bodyObj.thresholdMedium) { [double]$bodyObj.thresholdMedium } else { 0.60 }
+                $ret = if ($null -ne $bodyObj.audio_retention_days) { [int]$bodyObj.audio_retention_days } elseif ($null -ne $bodyObj.audioRetentionDays) { [int]$bodyObj.audioRetentionDays } else { 90 }
+                $mode = if ($bodyObj.asr_mode) { [string]$bodyObj.asr_mode } elseif ($bodyObj.asrMode) { [string]$bodyObj.asrMode } else { "simulated" }
+
+                $upd = @{
+                    id = "default"
+                    threshold_high = [Math]::Min(0.99, [Math]::Max(0.50, $thH))
+                    threshold_medium = [Math]::Min(0.95, [Math]::Max(0.20, $thM))
+                    audio_retention_days = [Math]::Min(365, [Math]::Max(1, $ret))
+                    asr_mode = $mode
+                    updated_at = [DateTime]::UtcNow.ToString("o")
+                }
+                Helper-SupabasePost "voice_settings?on_conflict=id" $upd
+                Helper-LogActivity "platform" "Super Admin" "ADMIN_LEXICON_UPDATED" ("Paramètres vocaux mis à jour (Seuils: " + $upd.threshold_high + "/" + $upd.threshold_medium + ", Rétention: " + $upd.audio_retention_days + "j, ASR: " + $upd.asr_mode + ")") 0 "tune"
+                $respObj = @{ success = $true; settings = $upd }
             } else {
                 $response.StatusCode = 404
                 $respObj = @{ error = "Route API introuvable: $rawPath" }
@@ -1181,6 +2083,8 @@ while ($listener.IsListening) {
         $relPath = $rawPath.TrimStart('/')
         if ([string]::IsNullOrWhiteSpace($relPath)) {
             $relPath = "index.html"
+        } elseif ($relPath -eq "admin" -or $relPath -eq "admin/lexique" -or $relPath -eq "admin/recherche-vocale") {
+            $relPath = "admin.html"
         }
         $relPath = $relPath.Replace('/', [System.IO.Path]::DirectorySeparatorChar)
         $filePath = Join-Path $baseDir $relPath

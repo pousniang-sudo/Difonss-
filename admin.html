@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Difonsé Back-End — Cockpit de Supervision, Garantie Conformité &amp; Arbitrage</title>
-  <link rel="icon" type="image/png" href="assets/logo-icon.png" />
+  <link rel="icon" type="image/png" href="/assets/logo-icon.png" />
 
   <!-- Typography & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,6 +14,7 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/assets/voice-engine.js"></script>
   <script>
     tailwind.config = {
       darkMode: "class",
@@ -69,7 +70,7 @@
     <div class="w-full max-w-md bg-admin-card border border-admin-border rounded-3xl p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.75)] space-y-6">
       <div class="text-center space-y-3">
         <div class="inline-flex h-14 px-4 bg-white rounded-2xl items-center justify-center border border-slate-600 shadow-md">
-          <img src="assets/logo.png" alt="Logo Difonsé" class="h-9 w-auto object-contain">
+          <img src="/assets/logo.png" alt="Logo Difonsé" class="h-9 w-auto object-contain">
         </div>
         <div class="space-y-1">
           <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 text-[10px] font-black uppercase tracking-wider">
@@ -133,7 +134,7 @@
         <!-- Logo Back-End -->
         <div class="flex items-center gap-3 min-w-0">
           <div class="h-10 px-2.5 bg-white rounded-xl flex items-center justify-center border border-slate-600 shadow-sm shrink-0">
-            <img src="assets/logo.png" alt="Logo Difonsé" class="h-7 w-auto object-contain">
+            <img src="/assets/logo.png" alt="Logo Difonsé" class="h-7 w-auto object-contain">
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
@@ -196,6 +197,16 @@
           <span class="material-symbols-outlined text-[16px] text-emerald-400">radar</span>
           <span>Tracking Supabase</span>
           <span id="badge-supabase-count" class="bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
+        </button>
+        <button onclick="switchAdminTab('lexicon')" id="tab-btn-lexicon" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px] text-amber-400">menu_book</span>
+          <span>Lexique Pièces</span>
+          <span id="badge-lexicon-pending" class="hidden bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
+        </button>
+        <button onclick="switchAdminTab('voice')" id="tab-btn-voice" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px] text-orange-400">mic</span>
+          <span>Recherche Vocale</span>
+          <span id="badge-voice-count" class="bg-orange-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
         </button>
       </nav>
 
@@ -629,6 +640,235 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- 8. VUE : LEXIQUE DES PIÈCES & VARIANTES (/admin/lexique §5.3)   -->
+    <!-- ============================================================== -->
+    <div id="view-lexicon" class="hidden space-y-6">
+
+      <!-- En-tête & Actions CSV -->
+      <div class="bg-admin-card p-5 rounded-2xl border border-admin-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-amber-400">menu_book</span>
+            <h2 class="text-lg font-extrabold text-white">Lexique des Pièces &amp; Variantes Wolof / Français</h2>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">
+            Base de correspondance pour la recherche vocale (<span id="lexicon-total-terms" class="text-white font-bold">0</span> pièces · <span id="lexicon-total-variants" class="text-emerald-400 font-bold">0</span> variantes validées). Format CSV : séparateur <code class="text-amber-300">;</code> et variantes séparées par <code class="text-amber-300">|</code>.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportLexiconCsv()" class="px-3.5 py-2 rounded-xl bg-admin-bg hover:bg-admin-cardLight border border-admin-border text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px] text-emerald-400">download</span>
+            <span>Exporter CSV</span>
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-admin-bg hover:bg-admin-cardLight border border-admin-border text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <input type="file" id="lexicon-csv-import-input" accept=".csv,text/csv" onchange="importLexiconCsvFile(event)" class="hidden" />
+            <span class="material-symbols-outlined text-[16px] text-cyan-400">upload</span>
+            <span>Importer CSV</span>
+          </label>
+          <button onclick="loadAdminLexicon()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]">refresh</span>
+            <span>Actualiser</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- File de validation des variantes suggérées (Acheteurs & Vendeurs) -->
+      <div class="bg-admin-card rounded-2xl border border-amber-500/40 overflow-hidden">
+        <div class="p-4 border-b border-admin-border bg-amber-950/20 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-amber-400">auto_fix_high</span>
+            <div>
+              <h3 class="font-extrabold text-sm text-white">Suggestions à valider en 1 clic (<span id="lexicon-pending-count">0</span>)</h3>
+              <p class="text-[11px] text-slate-400">Proposées automatiquement après correction acheteur (<code class="text-amber-300">APPRIS</code>) ou ajoutées par les vendeurs (<code class="text-cyan-300">VENDEUR</code>).</p>
+            </div>
+          </div>
+        </div>
+        <div id="lexicon-pending-list" class="p-4 space-y-2">
+          <div class="text-xs text-slate-500 text-center py-3">Chargement des suggestions...</div>
+        </div>
+      </div>
+
+      <!-- Formulaires d'ajout rapide : Nouvelle Pièce + Nouvelle Variante -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <form onsubmit="submitNewLexiconTerm(event)" class="bg-admin-card p-4 rounded-2xl border border-admin-border space-y-3">
+          <h3 class="text-xs font-black uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">add_circle</span>
+            <span>Ajouter une pièce au lexique (PartTerm)</span>
+          </h3>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" id="new-term-code" required placeholder="Code (ex: P101)" class="px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-mono font-bold text-white outline-none focus:border-cyan-400" />
+            <input type="text" id="new-term-cat" required placeholder="Catégorie (ex: freinage)" class="col-span-2 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-cyan-400" />
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="new-term-name" required placeholder="Nom canonique (ex: Étrier de frein arrière)" class="flex-1 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap">Ajouter</button>
+          </div>
+        </form>
+
+        <form onsubmit="submitNewLexiconVariant(event)" class="bg-admin-card p-4 rounded-2xl border border-admin-border space-y-3">
+          <h3 class="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">record_voice_over</span>
+            <span>Ajouter une variante / synonyme (FR ou Wolof)</span>
+          </h3>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="new-variant-term-id" required class="col-span-2 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-emerald-400"></select>
+            <select id="new-variant-lang" class="px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none">
+              <option value="FR">FR (Français)</option>
+              <option value="WO">WO (Wolof)</option>
+              <option value="AUTRE">AUTRE</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="new-variant-text" required placeholder="Ex: ferodo, garniture, filtre gasoil..." class="flex-1 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-emerald-400" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap">Ajouter</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Table complète du lexique -->
+      <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden">
+        <div class="p-4 border-b border-admin-border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 min-w-[240px]">
+            <input type="text" id="lexicon-search-input" oninput="renderAdminLexiconTable()" placeholder="Rechercher une pièce, un code (P001) ou une variante..." class="flex-1 px-3.5 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none focus:border-amber-400" />
+            <select id="lexicon-category-filter" onchange="renderAdminLexiconTable()" class="px-3 py-2 rounded-xl bg-admin-bg border border-admin-border text-xs font-bold text-white outline-none">
+              <option value="all">Toutes catégories</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-admin-bg text-[10px] font-black uppercase text-slate-400 border-b border-admin-border">
+              <tr>
+                <th class="py-3 px-4">Code</th>
+                <th class="py-3 px-4">Pièce Canonique</th>
+                <th class="py-3 px-4">Catégorie</th>
+                <th class="py-3 px-4">Variantes validées (FR / WO / Hits)</th>
+                <th class="py-3 px-4 text-right">Statut</th>
+              </tr>
+            </thead>
+            <tbody id="lexicon-table-body" class="divide-y divide-admin-border/60">
+              <tr><td colspan="5" class="py-8 text-center text-slate-500">Chargement du lexique...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- 9. VUE : SUIVI RECHERCHE VOCALE (/admin/recherche-vocale §6.3) -->
+    <!-- ============================================================== -->
+    <div id="view-voice" class="hidden space-y-6">
+
+      <!-- 5 KPIs Recherche Vocale -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-admin-card p-4 rounded-2xl border border-admin-border space-y-1.5">
+          <span class="text-[11px] font-bold text-slate-400 uppercase">Recherches Vocales</span>
+          <div id="voice-kpi-total" class="text-2xl font-black text-white price-num">0</div>
+          <p class="text-[10px] text-slate-500"><span id="voice-kpi-demands">0</span> demande(s) vocale(s) publiée(s)</p>
+        </div>
+        <div class="bg-admin-card p-4 rounded-2xl border border-emerald-900/60 space-y-1.5">
+          <span class="text-[11px] font-bold text-emerald-400 uppercase">Taux de Réussite</span>
+          <div id="voice-kpi-success" class="text-2xl font-black text-emerald-400 price-num">0%</div>
+          <p class="text-[10px] text-slate-400">Confirmées sans correction</p>
+        </div>
+        <div class="bg-admin-card p-4 rounded-2xl border border-amber-900/60 space-y-1.5">
+          <span class="text-[11px] font-bold text-amber-400 uppercase">Taux de Correction</span>
+          <div id="voice-kpi-correction" class="text-2xl font-black text-amber-400 price-num">0%</div>
+          <p class="text-[10px] text-slate-400">Corrigées par l'acheteur</p>
+        </div>
+        <div class="bg-admin-card p-4 rounded-2xl border border-red-900/60 space-y-1.5">
+          <span class="text-[11px] font-bold text-red-400 uppercase">Taux d'Échec</span>
+          <div id="voice-kpi-failure" class="text-2xl font-black text-red-400 price-num">0%</div>
+          <p class="text-[10px] text-slate-400">Non reconnues / demandes</p>
+        </div>
+        <div class="bg-admin-card p-4 rounded-2xl border border-cyan-900/60 space-y-1.5">
+          <span class="text-[11px] font-bold text-cyan-400 uppercase">Temps de Réponse</span>
+          <div id="voice-kpi-latency" class="text-2xl font-black text-cyan-400 price-num">0 ms</div>
+          <p class="text-[10px] text-slate-400">Objectif : &lt; 5 000 ms</p>
+        </div>
+      </div>
+
+      <!-- Paramètres Seuils & Rétention (§4.3 & §7) -->
+      <form onsubmit="saveVoiceSettings(event)" class="bg-admin-card p-4 rounded-2xl border border-admin-border flex flex-wrap items-end gap-3 text-xs">
+        <div class="space-y-1">
+          <label class="block text-[10px] font-black uppercase text-emerald-400">Seuil Confirmation Auto (≥)</label>
+          <input type="number" step="0.01" min="0.50" max="0.99" id="voice-set-high" value="0.85" class="w-28 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border font-mono font-bold text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] font-black uppercase text-amber-400">Seuil Propositions (≥)</label>
+          <input type="number" step="0.01" min="0.20" max="0.95" id="voice-set-med" value="0.60" class="w-28 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border font-mono font-bold text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] font-black uppercase text-slate-400">Conservation Audio (jours)</label>
+          <input type="number" min="1" max="365" id="voice-set-retention" value="90" class="w-28 px-3 py-2 rounded-xl bg-admin-bg border border-admin-border font-mono font-bold text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] font-black uppercase text-cyan-400">Moteur ASR (Commercial Safe)</label>
+          <select id="voice-set-asr" class="px-3 py-2 rounded-xl bg-admin-bg border border-admin-border font-bold text-white">
+            <option value="simulated">simulated (Mode Démo)</option>
+            <option value="whosper">whosper (Whosper-large-v2 Apache 2.0)</option>
+            <option value="whisper">whisper (Whisper large-v3 MIT)</option>
+          </select>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px]">save</span>
+          <span>Enregistrer Seuils</span>
+        </button>
+      </form>
+
+      <!-- Grille principale : Historique Recherches + Top 20 mots non reconnus -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+
+        <!-- Tableau des recherches vocales (3 colonnes) -->
+        <div class="lg:col-span-3 bg-admin-card rounded-2xl border border-admin-border overflow-hidden">
+          <div class="p-4 border-b border-admin-border flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-sm text-white">Journal des Recherches Vocales</h3>
+              <p class="text-[11px] text-slate-400">Écoute audio réservée aux administrateurs (§7)</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-admin-bg p-1 rounded-xl border border-admin-border text-[11px] font-bold">
+              <button type="button" id="btn-voice-filter-all" onclick="setVoiceHistoryFilter('all')" class="px-3 py-1 rounded-lg bg-admin-cardLight text-white cursor-pointer">Toutes</button>
+              <button type="button" id="btn-voice-filter-work" onclick="setVoiceHistoryFilter('work')" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">Échecs &amp; Corrections</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-admin-bg text-[10px] font-black uppercase text-slate-400 border-b border-admin-border">
+                <tr>
+                  <th class="py-3 px-3">Date / Acheteur</th>
+                  <th class="py-3 px-3">Audio</th>
+                  <th class="py-3 px-3">Transcription</th>
+                  <th class="py-3 px-3">Détecté → Final</th>
+                  <th class="py-3 px-3">Résultat</th>
+                </tr>
+              </thead>
+              <tbody id="voice-searches-table-body" class="divide-y divide-admin-border/60">
+                <tr><td colspan="5" class="py-8 text-center text-slate-500">Chargement des recherches vocales...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Top 20 des mots non reconnus de la semaine (1 colonne) -->
+        <div class="bg-admin-card rounded-2xl border border-admin-border overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-admin-border bg-orange-950/20">
+            <h3 class="font-extrabold text-sm text-white flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px] text-orange-400">trending_up</span>
+              <span>Top 20 non reconnus (7j)</span>
+            </h3>
+            <p class="text-[10px] text-slate-400 mt-0.5">Mots fréquents à ajouter au lexique</p>
+          </div>
+          <div id="voice-top-unrecognized-list" class="p-3 space-y-1.5 flex-1 overflow-y-auto max-h-[460px]">
+            <div class="text-xs text-slate-500 text-center py-6">Aucun mot non reconnu cette semaine.</div>
+          </div>
+        </div>
+
       </div>
 
     </div>
@@ -1106,10 +1346,18 @@
       loadAllAdminData();
       loadSupabaseProfilesAndTrackingData();
 
+      // Sélection automatique d'onglet selon l'URL (/admin/lexique ou /admin/recherche-vocale)
+      const pathLow = (window.location.pathname + window.location.hash).toLowerCase();
+      if (pathLow.includes("lexique")) {
+        switchAdminTab("lexicon");
+      } else if (pathLow.includes("recherche-vocale")) {
+        switchAdminTab("voice");
+      }
+
       if (!adminPollingStarted) {
         adminPollingStarted = true;
-        setInterval(loadAllAdminData, 4000);
-        setInterval(loadSupabaseProfilesAndTrackingData, 5000);
+        setInterval(loadAllAdminData, 8000);
+        setInterval(loadSupabaseProfilesAndTrackingData, 10000);
       }
     }
 
@@ -1205,7 +1453,7 @@
     });
 
     function switchAdminTab(tab) {
-      const tabs = ["dashboard", "guarantee", "disputes", "payouts", "audit", "users", "tracking"];
+      const tabs = ["dashboard", "guarantee", "disputes", "payouts", "audit", "users", "tracking", "lexicon", "voice"];
       tabs.forEach(t => {
         const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -1222,6 +1470,10 @@
       });
       if (tab === 'users' || tab === 'tracking') {
         loadSupabaseProfilesAndTrackingData();
+      } else if (tab === 'lexicon') {
+        loadAdminLexicon();
+      } else if (tab === 'voice') {
+        loadAdminVoiceAnalytics();
       }
     }
 
@@ -1232,7 +1484,9 @@
         loadAdminProducts(),
         loadDisputes(),
         loadPayouts(),
-        loadActivities()
+        loadActivities(),
+        loadAdminLexicon(),
+        loadAdminVoiceAnalytics()
       ]);
       renderTransactionsTable();
       renderGuaranteeOrdersList();
@@ -2609,6 +2863,373 @@
     function closeAdminBuyerModal() {
       const m = document.getElementById("admin-buyer-modal");
       if (m) m.classList.add("hidden");
+    }
+
+    // =========================================================================
+    // BACK-OFFICE LEXIQUE (/admin/lexique §5.3) & RECHERCHE VOCALE (§6.3)
+    // =========================================================================
+    let adminLexiconTerms = [];
+    let adminVoiceAnalyticsData = null;
+    let adminVoiceFilterMode = "all";
+
+    function escAdminHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function loadAdminLexicon() {
+      try {
+        const res = await fetch(`${API_BASE}/lexicon`);
+        if (!res.ok) return;
+        const data = await res.json();
+        adminLexiconTerms = Array.isArray(data.partTerms) ? data.partTerms : [];
+        populateLexiconControls();
+        renderAdminLexiconPending();
+        renderAdminLexiconTable();
+      } catch (e) {}
+    }
+
+    function populateLexiconControls() {
+      const cats = Array.from(new Set(adminLexiconTerms.map(t => t.category_id).filter(Boolean))).sort();
+      const catSel = document.getElementById("lexicon-category-filter");
+      if (catSel) {
+        const prev = catSel.value;
+        catSel.innerHTML = `<option value="all">Toutes catégories (${cats.length})</option>` +
+          cats.map(c => `<option value="${escAdminHtml(c)}">${escAdminHtml(c)}</option>`).join('');
+        if (prev && cats.includes(prev)) catSel.value = prev;
+      }
+      const termSel = document.getElementById("new-variant-term-id");
+      if (termSel) {
+        termSel.innerHTML = adminLexiconTerms.map(t =>
+          `<option value="${escAdminHtml(String(t.id))}">${escAdminHtml(t.code)} — ${escAdminHtml(t.canonical_name)}</option>`
+        ).join('');
+      }
+    }
+
+    function renderAdminLexiconPending() {
+      const pending = [];
+      let validatedCount = 0;
+      adminLexiconTerms.forEach(t => {
+        (t.variants || []).forEach(v => {
+          if (v.status === 'A_VALIDER') {
+            pending.push({ ...v, termCode: t.code, termName: t.canonical_name });
+          } else if (!v.status || v.status === 'VALIDEE') {
+            validatedCount++;
+          }
+        });
+      });
+
+      const totTermsEl = document.getElementById("lexicon-total-terms");
+      const totVarsEl = document.getElementById("lexicon-total-variants");
+      const pendCntEl = document.getElementById("lexicon-pending-count");
+      const badgeEl = document.getElementById("badge-lexicon-pending");
+      if (totTermsEl) totTermsEl.innerText = String(adminLexiconTerms.length);
+      if (totVarsEl) totVarsEl.innerText = String(validatedCount);
+      if (pendCntEl) pendCntEl.innerText = String(pending.length);
+      if (badgeEl) {
+        badgeEl.innerText = String(pending.length);
+        badgeEl.classList.toggle("hidden", pending.length === 0);
+      }
+
+      const listEl = document.getElementById("lexicon-pending-list");
+      if (!listEl) return;
+      if (pending.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">Aucune variante en attente de validation.</div>`;
+        return;
+      }
+      listEl.innerHTML = pending.map(v => `
+        <div class="p-3 rounded-xl bg-admin-bg border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-black text-[10px]">${escAdminHtml(v.source || 'APPRIS')}</span>
+            <span class="font-black text-white">« ${escAdminHtml(v.text)} »</span>
+            <span class="text-slate-400">→</span>
+            <span class="font-bold text-emerald-400">${escAdminHtml(v.termCode)} · ${escAdminHtml(v.termName)}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="validateLexiconVariant('${escAdminHtml(String(v.id))}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center gap-1 cursor-pointer">
+              <span class="material-symbols-outlined text-[14px]">check</span>
+              <span>Valider</span>
+            </button>
+            <button onclick="rejectLexiconVariant('${escAdminHtml(String(v.id))}')" class="px-2.5 py-1.5 rounded-lg bg-red-950/70 hover:bg-red-900 border border-red-700/60 text-red-300 font-bold text-[11px] cursor-pointer">
+              Rejeter
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderAdminLexiconTable() {
+      const tbody = document.getElementById("lexicon-table-body");
+      if (!tbody) return;
+      const q = (document.getElementById("lexicon-search-input")?.value || "").toLowerCase().trim();
+      const cat = document.getElementById("lexicon-category-filter")?.value || "all";
+
+      const filtered = adminLexiconTerms.filter(t => {
+        if (cat !== "all" && t.category_id !== cat) return false;
+        if (!q) return true;
+        const inTerm = (t.code || '').toLowerCase().includes(q) || (t.canonical_name || '').toLowerCase().includes(q);
+        const inVars = (t.variants || []).some(v => (v.text || '').toLowerCase().includes(q));
+        return inTerm || inVars;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">Aucune pièce trouvée dans le lexique.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const activeVars = (t.variants || []).filter(v => !v.status || v.status === 'VALIDEE');
+        const badges = activeVars.map(v => {
+          const langCls = v.language === 'WO' ? 'bg-orange-950/70 text-orange-300 border-orange-500/40' : 'bg-slate-800/80 text-slate-200 border-slate-700';
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold ${langCls}">
+            <span>${escAdminHtml(v.text)}</span>
+            <span class="text-[9px] opacity-60">${escAdminHtml(v.language || 'FR')}${v.hits ? ' · ' + v.hits : ''}</span>
+            <button onclick="deleteLexiconVariant('${escAdminHtml(String(v.id))}')" title="Supprimer" class="hover:text-red-400 cursor-pointer ml-0.5">×</button>
+          </span>`;
+        }).join(' ');
+        const isActive = t.is_active !== false;
+        return `
+          <tr class="hover:bg-admin-bg/50">
+            <td class="py-2.5 px-4 font-mono font-black text-amber-400">${escAdminHtml(t.code)}</td>
+            <td class="py-2.5 px-4 font-extrabold text-white">${escAdminHtml(t.canonical_name)}</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-md bg-admin-bg border border-admin-border text-[10px] font-bold text-slate-300">${escAdminHtml(t.category_id)}</span></td>
+            <td class="py-2.5 px-4"><div class="flex flex-wrap gap-1">${badges || '<span class="text-slate-500 italic">Aucune</span>'}</div></td>
+            <td class="py-2.5 px-4 text-right">
+              <button onclick="toggleLexiconTermActive('${escAdminHtml(String(t.id))}', ${!isActive})" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer ${isActive ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'}">
+                ${isActive ? 'Actif' : 'Désactivé'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function submitNewLexiconTerm(e) {
+      if (e) e.preventDefault();
+      const code = document.getElementById("new-term-code").value.trim();
+      const categoryId = document.getElementById("new-term-cat").value.trim();
+      const canonicalName = document.getElementById("new-term-name").value.trim();
+      const res = await fetch(`${API_BASE}/lexicon/term`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, categoryId, canonicalName, isActive: true })
+      });
+      if (res.ok) {
+        document.getElementById("new-term-code").value = "";
+        document.getElementById("new-term-name").value = "";
+        await loadAdminLexicon();
+      }
+    }
+
+    async function submitNewLexiconVariant(e) {
+      if (e) e.preventDefault();
+      const partTermId = document.getElementById("new-variant-term-id").value;
+      const language = document.getElementById("new-variant-lang").value;
+      const text = document.getElementById("new-variant-text").value.trim();
+      const res = await fetch(`${API_BASE}/lexicon/variant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partTermId, language, text, source: "ADMIN", status: "VALIDEE" })
+      });
+      if (res.ok) {
+        document.getElementById("new-variant-text").value = "";
+        await loadAdminLexicon();
+      }
+    }
+
+    async function validateLexiconVariant(id) {
+      await fetch(`${API_BASE}/lexicon/variant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "validate", id })
+      });
+      await loadAdminLexicon();
+    }
+
+    async function rejectLexiconVariant(id) {
+      await fetch(`${API_BASE}/lexicon/variant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject", id })
+      });
+      await loadAdminLexicon();
+    }
+
+    async function deleteLexiconVariant(id) {
+      if (!confirm("Supprimer cette variante du lexique ?")) return;
+      await fetch(`${API_BASE}/lexicon/variant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id })
+      });
+      await loadAdminLexicon();
+    }
+
+    async function toggleLexiconTermActive(id, isActive) {
+      await fetch(`${API_BASE}/lexicon/term`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle", id, isActive })
+      });
+      await loadAdminLexicon();
+    }
+
+    function exportLexiconCsv() {
+      window.open(`${API_BASE}/lexicon/export-csv`, "_blank");
+    }
+
+    async function importLexiconCsvFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const csv = await file.text();
+      const res = await fetch(`${API_BASE}/lexicon/import-csv`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        alert(`Import CSV réussi : ${d.termsImported} pièce(s) et ${d.variantsImported} variante(s) importées.`);
+        await loadAdminLexicon();
+      }
+      e.target.value = "";
+    }
+
+    async function loadAdminVoiceAnalytics() {
+      try {
+        const res = await fetch(`${API_BASE}/voice-analytics`);
+        if (!res.ok) return;
+        adminVoiceAnalyticsData = await res.json();
+        const k = adminVoiceAnalyticsData.kpis || {};
+        const set = adminVoiceAnalyticsData.settings || {};
+
+        const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+        setEl("voice-kpi-total", String(k.total || 0));
+        setEl("voice-kpi-demands", String(k.demandsCount || 0));
+        setEl("voice-kpi-success", `${k.successRate || 0}%`);
+        setEl("voice-kpi-correction", `${k.correctionRate || 0}%`);
+        setEl("voice-kpi-failure", `${k.failureRate || 0}%`);
+        setEl("voice-kpi-latency", `${k.avgLatencyMs || 0} ms`);
+        setEl("badge-voice-count", String(k.total || 0));
+
+        const sH = document.getElementById("voice-set-high");
+        const sM = document.getElementById("voice-set-med");
+        const sR = document.getElementById("voice-set-retention");
+        const sA = document.getElementById("voice-set-asr");
+        if (sH && set.threshold_high != null) sH.value = set.threshold_high;
+        if (sM && set.threshold_medium != null) sM.value = set.threshold_medium;
+        if (sR && set.audio_retention_days != null) sR.value = set.audio_retention_days;
+        if (sA && set.asr_mode) sA.value = set.asr_mode;
+
+        renderVoiceSearchesTable();
+        renderVoiceTopUnrecognized();
+      } catch (e) {}
+    }
+
+    function setVoiceHistoryFilter(mode) {
+      adminVoiceFilterMode = mode;
+      const bAll = document.getElementById("btn-voice-filter-all");
+      const bWork = document.getElementById("btn-voice-filter-work");
+      if (bAll) bAll.className = mode === "all" ? "px-3 py-1 rounded-lg bg-admin-cardLight text-white cursor-pointer" : "px-3 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer";
+      if (bWork) bWork.className = mode === "work" ? "px-3 py-1 rounded-lg bg-amber-600 text-white cursor-pointer" : "px-3 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer";
+      renderVoiceSearchesTable();
+    }
+
+    function renderVoiceSearchesTable() {
+      const tbody = document.getElementById("voice-searches-table-body");
+      if (!tbody || !adminVoiceAnalyticsData) return;
+      let rows = Array.isArray(adminVoiceAnalyticsData.searches) ? adminVoiceAnalyticsData.searches : [];
+      if (adminVoiceFilterMode === "work") {
+        rows = rows.filter(r => r.outcome === "ECHEC" || r.outcome === "CORRIGEE" || r.outcome === "DEMANDE_PUBLIEE");
+      }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">Aucune recherche vocale correspondante.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const dt = r.created_at ? new Date(r.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const audioCell = r.audio_url
+          ? `<audio controls src="${r.audio_url}" class="w-40 h-8"></audio>`
+          : `<span class="text-[10px] text-slate-500 font-mono">${escAdminHtml(r.asr_provider || 'simulated')}</span>`;
+        const vehStr = [r.detected_brand, r.detected_model, r.detected_year].filter(Boolean).join(' ');
+        const scorePct = Math.round((Number(r.part_score) || 0) * 100);
+        const badgeMap = {
+          CONFIRMEE: "bg-emerald-950 text-emerald-400 border-emerald-500/40",
+          CORRIGEE: "bg-amber-950 text-amber-300 border-amber-500/40",
+          ECHEC: "bg-red-950 text-red-400 border-red-500/40",
+          DEMANDE_PUBLIEE: "bg-purple-950 text-purple-300 border-purple-500/40",
+          ABANDONNEE: "bg-slate-800 text-slate-400 border-slate-700"
+        };
+        const outCls = badgeMap[r.outcome] || badgeMap.ABANDONNEE;
+        return `
+          <tr class="hover:bg-admin-bg/50">
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-white">${escAdminHtml(r.buyer_name || 'Acheteur')}</div>
+              <div class="text-[10px] text-slate-500 font-mono">${dt} · ${r.latency_ms || 0}ms</div>
+            </td>
+            <td class="py-2.5 px-3">${audioCell}</td>
+            <td class="py-2.5 px-3 max-w-[220px]">
+              <div class="italic text-slate-200">« ${escAdminHtml(r.transcript || '(vide)')} »</div>
+              ${vehStr ? `<div class="text-[10px] text-cyan-400 font-bold mt-0.5">🚗 ${escAdminHtml(vehStr)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="text-slate-300">${escAdminHtml(r.detected_part_label || '—')} <span class="text-[10px] font-mono text-slate-400">(${scorePct}%)</span></div>
+              ${r.final_part_label ? `<div class="text-emerald-400 font-black text-[11px]">→ ${escAdminHtml(r.final_part_label)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-black ${outCls}">${escAdminHtml(r.outcome)}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderVoiceTopUnrecognized() {
+      const box = document.getElementById("voice-top-unrecognized-list");
+      if (!box || !adminVoiceAnalyticsData) return;
+      const items = Array.isArray(adminVoiceAnalyticsData.topUnrecognized) ? adminVoiceAnalyticsData.topUnrecognized : [];
+      if (items.length === 0) {
+        box.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Aucun mot non reconnu sur les 7 derniers jours.</div>`;
+        return;
+      }
+      box.innerHTML = items.map((it, idx) => `
+        <div class="p-2 rounded-xl bg-admin-bg border border-admin-border flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-mono text-slate-500 w-4">${idx + 1}.</span>
+            <span class="font-bold text-white truncate">${escAdminHtml(it.word)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="px-1.5 py-0.5 rounded-md bg-orange-950 text-orange-300 font-mono text-[10px] font-black">${it.count}×</span>
+            <button onclick="quickAddWordToLexicon('${escAdminHtml(it.word)}')" title="Ajouter au lexique" class="px-2 py-0.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white text-[10px] font-black cursor-pointer">+ Lexique</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function quickAddWordToLexicon(word) {
+      switchAdminTab("lexicon");
+      const inp = document.getElementById("new-variant-text");
+      if (inp) { inp.value = word; inp.focus(); }
+    }
+
+    async function saveVoiceSettings(e) {
+      if (e) e.preventDefault();
+      const payload = {
+        threshold_high: Number(document.getElementById("voice-set-high").value),
+        threshold_medium: Number(document.getElementById("voice-set-med").value),
+        audio_retention_days: Number(document.getElementById("voice-set-retention").value),
+        asr_mode: document.getElementById("voice-set-asr").value
+      };
+      const res = await fetch(`${API_BASE}/voice-settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        alert("✅ Paramètres vocaux enregistrés (seuils & conservation audio mis à jour).");
+        await loadAdminVoiceAnalytics();
+      }
     }
   </script>
 

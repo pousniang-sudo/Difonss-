@@ -1,0 +1,101 @@
+code;categorie;nom_canonique;variantes_fr;variantes_wo
+P001;Freinage;Plaquettes de frein;plaquette de frein|plaquettes|garnitures de frein|patins de frein|plaquette avant|plaquette arriere|ferodo;plaket fren|plaket|ferodo
+P002;Freinage;Disque de frein;disques de frein|disque avant|disque arriere|disque ventile;disk fren|disk
+P003;Freinage;Étrier de frein;etrier|etriers de frein|pince de frein|caliper;etriye fren
+P004;Freinage;Maître-cylindre de frein;maitre cylindre|pompe de frein|cylindre maitre;pomp fren|metr silendr
+P005;Freinage;Tambour de frein;tambours de frein|tambour arriere;tambur fren
+P006;Freinage;Mâchoires de frein;machoire de frein|segments de frein|garnitures tambour;maswar fren
+P007;Freinage;Câble de frein à main;cable frein a main|cable de frein|frein a main;kabl fren a men
+P008;Freinage;Flexible de frein;durite de frein|tuyau de frein|flexible freinage;tuyo fren
+P009;Freinage;Servofrein;mastervac|booster de frein|assistance freinage;mastarvak|servo fren
+P010;Freinage;Capteur ABS;sonde abs|capteur de roue abs|capteur vitesse roue;kapteur abs
+P011;Suspension & Direction;Amortisseur;amortisseurs|amortiseur|amorto|amortisseur avant|amortisseur arriere|jambe de force;amortiseur|amorto
+P012;Suspension & Direction;Ressort d'amortisseur;ressort de suspension|ressort helicoidal|boudin;resor
+P013;Suspension & Direction;Triangle de suspension;bras de suspension|triangle avant|bras inferieur|bras superieur;triyangl|bra suspansyon
+P014;Suspension & Direction;Rotule de suspension;rotule inferieure|rotule superieure|rotule de triangle;rotil|rotul
+P015;Suspension & Direction;Rotule de direction;biellette de direction|embout de direction|rotule axiale;rotil direksyon
+P016;Suspension & Direction;Biellette de barre stabilisatrice;biellette stabilisatrice|biellette barre stab|biellette;biyelet
+P017;Suspension & Direction;Silent-bloc;silentbloc|caoutchouc triangle|caoutchouc barre stab|bague caoutchouc;silenblok|kawotchu
+P018;Suspension & Direction;Crémaillère de direction;cremaillere|boitier de direction|direction assistee;kremayer
+P019;Suspension & Direction;Pompe de direction assistée;pompe direction|pompe da|pompe hydraulique direction;pomp direksyon
+P020;Suspension & Direction;Coupelle d'amortisseur;butee d'amortisseur|semelle d'amortisseur|tete amortisseur;kupel
+P021;Distribution;Courroie de distribution;kit distribution|kit de distribution|courroie crantee|chaine de distribution|distribution;kurwa distribisyon|kit distribisyon|shen distribisyon
+P022;Distribution;Courroie d'accessoires;courroie alternateur|courroie poly v|courroie trapézoidale|courroie clim;kurwa alternateur|kurwa
+P023;Distribution;Galet tendeur;tendeur de courroie|galet enrouleur|poulie tendeur;gale tandeur
+P024;Distribution;Poulie damper;poulie vilebrequin|poulie moteur;puli damper
+P025;Embrayage & Transmission;Kit d'embrayage;kit embrayage|embrayage complet|plateau embrayage|mecanisme embrayage;kit anbrayaj|anbrayaj
+P026;Embrayage & Transmission;Disque d'embrayage;disque embrayage|ferodo embrayage;disk anbrayaj
+P027;Embrayage & Transmission;Butée d'embrayage;butee hydraulique|roulement embrayage;bute anbrayaj
+P028;Embrayage & Transmission;Volant moteur;volant bimasse|volant moteur bimasse;volan moteur
+P029;Embrayage & Transmission;Émetteur d'embrayage;pompe embrayage|cylindre emetteur;emeteur anbrayaj
+P030;Embrayage & Transmission;Récepteur d'embrayage;cylindre recepteur|piston embrayage;resepteur anbrayaj
+P031;Embrayage & Transmission;Cardan;arbre de transmission|tete de cardan|noix de cardan|demi arbre;kardan|tet kardan
+P032;Embrayage & Transmission;Soufflet de cardan;caoutchouc cardan|soufflet transmission;sufle kardan
+P033;Embrayage & Transmission;Boîte de vitesses;boite vitesse|boite manuelle|boite automatique|bva;bwat vites
+P034;Embrayage & Transmission;Support moteur;silentbloc moteur|cale moteur|patte moteur|support boite;sipor moteur|kal moteur
+P035;Moteur;Joint de culasse;pochette joint culasse|joint moteur|pochette rodage;jwen kilas
+P036;Moteur;Culasse;culasse moteur|culasse complete;kilas
+P037;Moteur;Segments de piston;jeu de segments|segmentation|segments moteur;segman
+P038;Moteur;Piston moteur;pistons|jeu de pistons|piston bielle;piston
+P039;Moteur;Coussinets de bielle;coussinets de palier|coussinets vilebrequin;kusine
+P040;Moteur;Soupape moteur;soupapes admission|soupapes echappement|jeu de soupapes;supap
+P041;Moteur;Turbocompresseur;turbo|cartouche turbo|chra turbo|turbine;tirbo|turbo
+P042;Moteur;Joint de cache-culbuteurs;joint couvre culasse|cache culbuteur;jwen kas kilbuteur
+P043;Moteur;Pompe à huile;pompe huile moteur;pomp diwlin
+P044;Moteur;Carter d'huile;carter moteur|bac a huile;karter
+P045;Moteur;Vilebrequin;arbre vilebrequin;vilbreken
+P046;Moteur;Arbre à cames;arbre a came|aac;arbr a kam
+P047;Moteur;Bielle moteur;bielles|jeu de bielles;biyel
+P048;Moteur;Joint spi;joint spy|bourrage huile|joint vilebrequin;jwen spi
+P049;Électricité & Démarrage;Alternateur;alternateur 12v|alternateur 24v|dynamo|charbon alternateur|regulateur alternateur;alternateur|dinamo
+P050;Électricité & Démarrage;Démarreur;demareur|lanceur demarreur|solenoide demarreur|bendix;demareur
+P051;Électricité & Démarrage;Batterie;batterie voiture|batterie 12v|batterie auto|accu;batri
+P052;Électricité & Démarrage;Bougie d'allumage;bougies|bougie essence|jeu de bougies;buji
+P053;Électricité & Démarrage;Bougie de préchauffage;bougies prechauffage|bougie diesel|bougie chauffe;buji presofaj
+P054;Électricité & Démarrage;Bobine d'allumage;bobine|rampe allumage|bobine crayon;bobin
+P055;Électricité & Démarrage;Capteur PMH;capteur vilebrequin|capteur regime moteur|capteur arbre a cames;kapteur pmh
+P056;Électricité & Démarrage;Débitmètre d'air;debitmetre|capteur maf|sonde air;debimetr
+P057;Électricité & Démarrage;Contacteur de démarrage;neiman|cle contact|barillet contact;neman
+P058;Électricité & Démarrage;Relais électrique;relais prechauffage|relais demarreur|boitier fusibles;rele
+P059;Électricité & Démarrage;Commodo;commodo phare|commodo essuie glace|manette clignotant;komodo
+P060;Électricité & Démarrage;Klaxon;avertisseur sonore|trompette klaxon;klakson
+P061;Refroidissement;Radiateur moteur;radiateur d'eau|radiateur refroidissement|radiateur alu;radyateur
+P062;Refroidissement;Pompe à eau;pompe eau moteur|pompe refroidissement;pomp a o|pomp ndox
+P063;Refroidissement;Thermostat;calorstat|boitier thermostat|boitier d'eau;termosta|kalorsta
+P064;Refroidissement;Ventilateur moteur;motoventilateur|helice radiateur|viscocoupleur;vantilateur
+P065;Refroidissement;Durite de refroidissement;durite radiateur|tuyau d'eau|durite superieure|durite inferieure;dirit|tuyo ndox
+P066;Refroidissement;Vase d'expansion;bocal d'eau|reservoir liquide refroidissement|bouchon radiateur;bokal ndox
+P067;Refroidissement;Sonde de température;capteur temperature eau|thermocontact;sond tanperatir
+P068;Filtration & Entretien;Filtre à huile;filtre huile|cartouche huile;filtr diwlin|filtr wil
+P069;Filtration & Entretien;Filtre à air;filtre air moteur|boite a air;filtr er
+P070;Filtration & Entretien;Filtre à carburant;filtre gasoil|filtre gazole|filtre essence|filtre diesel;filtr gazwal|filtr esans
+P071;Filtration & Entretien;Filtre d'habitacle;filtre clim|filtre pollen|filtre climatisation;filtr klim
+P072;Filtration & Entretien;Kit de vidange;kit filtres|pack vidange|filtres complet;kit vidanj
+P073;Filtration & Entretien;Balais d'essuie-glace;essuie glace|balai essuie glace|raclette pare brise;eswi glas
+P074;Alimentation & Injection;Injecteur;injecteurs|injecteur diesel|injecteur common rail|injecteur essence|nez injecteur;injekteur
+P075;Alimentation & Injection;Pompe à carburant;pompe gasoil|pompe essence|pompe gavage|pompe immergee;pomp gazwal|pomp esans
+P076;Alimentation & Injection;Pompe d'injection;pompe haute pression|pompe hp|pompe injection diesel;pomp enjeksyon
+P077;Alimentation & Injection;Vanne EGR;soupape egr|refroidisseur egr;van egr
+P078;Alimentation & Injection;Boîtier papillon;corps papillon|papillon admission;papiyon
+P079;Alimentation & Injection;Régulateur de pression;capteur pression rail|electrovanne pompe;regilateur presyon
+P080;Échappement;Pot d'échappement;silencieux arriere|silencieux echappement|marmite echappement;po deshapman|marmit
+P081;Échappement;Catalyseur;pot catalytique|filtre a particules|fap;katalizeur|fap
+P082;Échappement;Sonde lambda;capteur oxygene|sonde echappement;sond lanbda
+P083;Échappement;Collecteur d'échappement;tubulure echappement|tresse echappement|flexible echappement;kolekteur
+P084;Climatisation;Compresseur de climatisation;compresseur clim|compresseur ac|poulie clim;konpreseur klim
+P085;Climatisation;Condenseur de climatisation;radiateur clim|radiateur climatisation;radyateur klim
+P086;Climatisation;Évaporateur de climatisation;evaporateur clim|pulseur d'air|ventilateur habitacle;evaporateur klim
+P087;Climatisation;Détendeur de climatisation;bouteille deshydratante|filtre clim gaz;detandeur klim
+P088;Carrosserie & Éclairage;Phare avant;optique phare|optique avant|feu avant|phare droit|phare gauche;far|far avan
+P089;Carrosserie & Éclairage;Feu arrière;feux arriere|feu stop|optique arriere;fe aryer|stop
+P090;Carrosserie & Éclairage;Rétroviseur;retroviseur droit|retroviseur gauche|miroir retroviseur|glace retro;retro|retrovizeur
+P091;Carrosserie & Éclairage;Pare-chocs;pare choc avant|pare choc arriere|bouclier avant;parshok
+P092;Carrosserie & Éclairage;Pare-brise;vitre avant|glace pare brise;parbriz
+P093;Carrosserie & Éclairage;Lève-vitre;mecanisme leve vitre|moteur leve vitre|bouton vitre;lev vitr
+P094;Carrosserie & Éclairage;Clignotant;feu clignotant|repetiteur|antibrouillard|feu brouillard;klinyotan
+P095;Carrosserie & Éclairage;Poignée de porte;serrure porte|poignee exterieure|poignee interieure;pwanye port
+P096;Carrosserie & Éclairage;Aile avant;aile droite|aile gauche|capot moteur|calandre;el|kapo|kalandr
+P097;Roues & Roulements;Roulement de roue;roulement avant|roulement arriere|moyeu de roue|kit roulement;rulman|rulman ru
+P098;Roues & Roulements;Moyeu de roue;porte fusee|fusee de roue|goujon de roue;mwaye
+P099;Roues & Roulements;Pneu;pneus|pneumatique|jante|roue secours;pne|jant
+P100;Roues & Roulements;Joint homocinétique;tete cardan roue|tripode cardan;jwen omosinetik

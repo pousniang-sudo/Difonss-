@@ -8,6 +8,14 @@
     {
       "source": "/admin",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/lexique",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/recherche-vocale",
+      "destination": "/admin.html"
     }
   ]
 }
