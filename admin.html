@@ -1479,7 +1479,6 @@
 
     async function loadAllAdminData() {
       await Promise.all([
-        loadStats(),
         loadOrders(),
         loadAdminProducts(),
         loadDisputes(),
@@ -1488,6 +1487,7 @@
         loadAdminLexicon(),
         loadAdminVoiceAnalytics()
       ]);
+      recomputeAdminKpisFromSupabase();
       renderTransactionsTable();
       renderGuaranteeOrdersList();
       renderDisputesList();
@@ -1581,121 +1581,136 @@
     }
 
     async function loadOrders() {
+      let supaSuccess = false;
       let ords = [];
-      try {
-        const res = await fetch(`${API_BASE}/orders`);
-        if (res.ok) {
-          const bOrds = await res.json();
-          if (Array.isArray(bOrds)) ords = bOrds;
-        }
-      } catch (e) {}
 
+      // 1. Source de vérité unique : Supabase Postgres (tri strict du plus récent au plus ancien)
       if (supabaseClient) {
         try {
-          const { data } = await supabaseClient
+          const { data, error } = await supabaseClient
             .from('orders')
             .select('*')
             .order('created_at', { ascending: false });
-          if (data && data.length > 0) {
-            const ordMap = new Map();
-            ords.forEach(o => ordMap.set(o.id, o));
-            data.forEach(o => {
-              ordMap.set(o.id, {
-                id: o.id,
-                productId: o.product_id,
-                partName: o.part_name,
-                clientFirstName: o.client_first_name,
-                clientLastName: o.client_last_name,
-                clientName: o.client_name,
-                clientPhone: o.client_phone,
-                deliveryAddress: o.delivery_address,
-                deliveryNotes: o.delivery_notes,
-                deliveryGps: o.delivery_gps,
-                solvencyScore: o.solvency_score,
-                solvencyStatus: o.solvency_status,
-                vendorId: o.vendor_id,
-                vendorName: o.vendor_name,
-                vendorCode: o.vendor_code,
-                vendorShopLocation: o.vendor_shop_location,
-                vendorPhone: o.vendor_phone,
-                provider: o.payment_provider,
-                vendorBankPrice: Number(o.vendor_bank_price) || 0,
-                vendorNetPrice: Number(o.vendor_net_price) || 0,
-                commission: Number(o.commission) || 0,
-                platformRetainer: Number(o.platform_retainer) || 0,
-                totalPaid: Number(o.total_paid) || 0,
-                pickupCode: o.pickup_code,
-                step: o.step,
-                stepLabel: o.step_label,
-                vendorPaymentStatus: o.vendor_payment_status,
-                actionRequired: o.action_required,
-                timeline: o.timeline,
-                createdAt: o.created_at
-              });
-            });
-            ords = Array.from(ordMap.values());
+          if (!error && Array.isArray(data)) {
+            supaSuccess = true;
+            ords = data.map(o => ({
+              id: o.id,
+              productId: o.product_id,
+              partName: o.part_name,
+              clientFirstName: o.client_first_name,
+              clientLastName: o.client_last_name,
+              clientName: o.client_name,
+              clientPhone: o.client_phone,
+              deliveryAddress: o.delivery_address,
+              deliveryNotes: o.delivery_notes,
+              deliveryGps: o.delivery_gps,
+              solvencyScore: o.solvency_score,
+              solvencyStatus: o.solvency_status,
+              vendorId: o.vendor_id,
+              vendorName: o.vendor_name,
+              vendorCode: o.vendor_code,
+              vendorShopLocation: o.vendor_shop_location,
+              vendorPhone: o.vendor_phone,
+              provider: o.payment_provider || 'Wave',
+              vendorBankPrice: Number(o.vendor_bank_price) || 0,
+              vendorNetPrice: Number(o.vendor_net_price) || 0,
+              commission: Number(o.commission) || 0,
+              platformRetainer: Number(o.platform_retainer) || 0,
+              totalPaid: Number(o.total_paid) || 0,
+              pickupCode: o.pickup_code,
+              step: Number(o.step) || 2,
+              stepLabel: o.step_label,
+              vendorPaymentStatus: o.vendor_payment_status,
+              actionRequired: o.action_required,
+              timeline: o.timeline,
+              createdAt: o.created_at
+            }));
           }
         } catch (err) {}
       }
-      // Déduplication stricte + tri chronologique décroissant (dernière commande en haut)
-      adminOrders = dedupeAndSortAdminOrders(ords);
+
+      // 2. Fallback API uniquement si Supabase indisponible
+      if (!supaSuccess) {
+        try {
+          const res = await fetch(`${API_BASE}/orders`);
+          if (res.ok) {
+            const bOrds = await res.json();
+            if (Array.isArray(bOrds)) {
+              ords = bOrds;
+              supaSuccess = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Ne jamais écraser les commandes affichées en cas d'erreur réseau transitoire
+      if (supaSuccess) {
+        adminOrders = dedupeAndSortAdminOrders(ords);
+      }
     }
 
     let adminProducts = [];
     async function loadAdminProducts() {
+      let supaSuccess = false;
       let prods = [];
-      try {
-        const res = await fetch(`${API_BASE}/products`);
-        if (res.ok) {
-          const bProds = await res.json();
-          if (Array.isArray(bProds)) prods = bProds;
-        }
-      } catch (e) {}
 
       if (supabaseClient) {
         try {
-          const { data } = await supabaseClient
+          const { data, error } = await supabaseClient
             .from('products')
             .select('*')
             .order('created_at', { ascending: false });
-          if (data && data.length > 0) {
-            const pMap = new Map();
-            prods.forEach(p => pMap.set(p.id, p));
-            data.forEach(dbP => {
-              pMap.set(dbP.id, {
-                id: dbP.id,
-                name: dbP.name,
-                oem: dbP.oem,
-                vehicle: dbP.vehicle,
-                category: dbP.category,
-                condition: dbP.condition,
-                conditionLabel: dbP.condition_label,
-                bankPrice: Number(dbP.bank_price) || 0,
-                commission: Number(dbP.commission) || 0,
-                publicPrice: Number(dbP.public_price) || 0,
-                vendor: dbP.vendor,
-                vendorId: dbP.vendor_id,
-                vendorCode: dbP.vendor_code,
-                vendorPhone: dbP.vendor_phone,
-                hub: dbP.hub,
-                stock: Number(dbP.stock) || 1,
-                image: dbP.image,
-                compatibleCar: dbP.compatible_car,
-                createdAt: dbP.created_at
-              });
-            });
-            prods = Array.from(pMap.values());
+          if (!error && Array.isArray(data)) {
+            supaSuccess = true;
+            prods = data.map(dbP => ({
+              id: dbP.id,
+              name: dbP.name,
+              oem: dbP.oem,
+              vehicle: dbP.vehicle,
+              category: dbP.category,
+              condition: dbP.condition,
+              conditionLabel: dbP.condition_label,
+              bankPrice: Number(dbP.bank_price) || 0,
+              commission: Number(dbP.commission) || 0,
+              publicPrice: Number(dbP.public_price) || 0,
+              vendor: dbP.vendor,
+              vendorId: dbP.vendor_id,
+              vendorCode: dbP.vendor_code,
+              vendorPhone: dbP.vendor_phone,
+              hub: dbP.hub,
+              stock: Number(dbP.stock) || 1,
+              image: dbP.image,
+              compatibleCar: dbP.compatible_car,
+              createdAt: dbP.created_at
+            }));
           }
         } catch (err) {}
       }
-      adminProducts = dedupeAndSortAdminProducts(prods);
+
+      if (!supaSuccess) {
+        try {
+          const res = await fetch(`${API_BASE}/products`);
+          if (res.ok) {
+            const bProds = await res.json();
+            if (Array.isArray(bProds)) {
+              prods = bProds;
+              supaSuccess = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (supaSuccess) {
+        adminProducts = dedupeAndSortAdminProducts(prods);
+      }
     }
 
     async function loadDisputes() {
       try {
         const res = await fetch(`${API_BASE}/disputes`);
         if (res.ok) {
-          adminDisputes = await res.json();
+          const d = await res.json();
+          if (Array.isArray(d)) adminDisputes = d;
         }
       } catch (e) {}
     }
@@ -1704,50 +1719,83 @@
       try {
         const res = await fetch(`${API_BASE}/payouts`);
         if (res.ok) {
-          adminPayouts = await res.json();
+          const p = await res.json();
+          if (Array.isArray(p)) adminPayouts = p;
         }
       } catch (e) {}
     }
 
     async function loadActivities() {
+      let supaSuccess = false;
       let acts = [];
-      try {
-        const res = await fetch(`${API_BASE}/activities`);
-        if (res.ok) {
-          acts = await res.json();
-        }
-      } catch (e) {}
 
-      // Synchronisation directe avec Supabase
+      // Source de vérité unique : Supabase Postgres (zéro disparition au rafraîchissement)
       if (supabaseClient) {
         try {
-          const { data } = await supabaseClient
+          const { data, error } = await supabaseClient
             .from('activities')
             .select('*')
             .order('created_at', { ascending: false })
-            .limit(60);
-          if (data && data.length > 0) {
-            const seen = new Set(acts.map(a => a.id));
-            data.forEach(item => {
-              if (!seen.has(item.id)) {
-                acts.push({
-                  id: item.id,
-                  section: item.section,
-                  actor: item.actor,
-                  action: item.action,
-                  details: item.details,
-                  amount: Number(item.amount) || 0,
-                  icon: item.icon,
-                  timestamp: item.created_at
-                });
-                seen.add(item.id);
-              }
-            });
-            acts.sort((a, b) => new Date(b.timestamp || b.created_at) - new Date(a.timestamp || a.created_at));
+            .limit(120);
+          if (!error && Array.isArray(data)) {
+            supaSuccess = true;
+            acts = data.map(item => ({
+              id: item.id,
+              section: item.section,
+              actor: item.actor,
+              action: item.action,
+              details: item.details,
+              amount: Number(item.amount) || 0,
+              icon: item.icon,
+              timestamp: item.created_at
+            }));
           }
         } catch (err) {}
       }
-      adminActivities = acts;
+
+      if (!supaSuccess) {
+        try {
+          const res = await fetch(`${API_BASE}/activities`);
+          if (res.ok) {
+            const bActs = await res.json();
+            if (Array.isArray(bActs)) {
+              acts = bActs;
+              supaSuccess = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (supaSuccess) {
+        acts.sort((a, b) => new Date(b.timestamp || b.created_at || 0) - new Date(a.timestamp || a.created_at || 0));
+        adminActivities = acts;
+      }
+    }
+
+    function recomputeAdminKpisFromSupabase() {
+      let totGmv = 0, totRetainer = 0, totVendor = 0, activeCount = 0;
+      (adminOrders || []).forEach(o => {
+        if (Number(o.step) >= 5) return;
+        const total = Number(o.totalPaid) || 0;
+        const ret = o.platformRetainer != null ? Number(o.platformRetainer) : (Number(o.commission) || Math.round(total * 0.10));
+        const vNet = o.vendorNetPrice != null ? Number(o.vendorNetPrice) : (Number(o.vendorBankPrice) || Math.max(0, total - ret));
+        totGmv += total;
+        totRetainer += ret;
+        totVendor += vNet;
+        if (Number(o.step) < 4) activeCount++;
+      });
+      const openDisp = (adminDisputes || []).filter(d => d.status === 'OPEN');
+      const dispAmt = openDisp.reduce((acc, d) => acc + (Number(d.amount) || 0), 0);
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+      setTxt("stat-gmv", formatCFA(totGmv));
+      setTxt("stat-vendor-payouts", formatCFA(totVendor));
+      setTxt("stat-commissions", formatCFA(totRetainer));
+      setTxt("stat-disputes-amount", formatCFA(dispAmt));
+      setTxt("stat-active-orders-label", `${activeCount} active(s) · ${adminOrders.length} total`);
+      setTxt("stat-open-disputes-label", `${openDisp.length} litige(s)`);
+      setTxt("badge-guarantee-orders", String(adminOrders.length));
+      setTxt("badge-open-disputes", String(openDisp.length));
     }
 
     function formatCFA(num) {
@@ -1908,62 +1956,112 @@
 
     // -------------------------------------------------------------
     // RENDU DE LA GARANTIE DE CONFORMITÉ 2 JOURS & GESTION DES RETOURS
+    // Affiche TOUTES les commandes (Remise, Essai 48H, Validées, Retours/Annulées) sans jamais les faire disparaître !
     // -------------------------------------------------------------
+    let guaranteeStatusFilter = "ALL";
+    function setGuaranteeFilter(f) {
+      guaranteeStatusFilter = f;
+      renderGuaranteeOrdersList();
+    }
+
     function renderGuaranteeOrdersList() {
       const container = document.getElementById("guarantee-orders-list");
       if (!container) return;
 
-      const activeGuaranteeOrders = adminOrders.filter(o => o.step === 2 || o.step === 3);
-      if (activeGuaranteeOrders.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-500 italic p-4">Aucune pièce actuellement sous délai d'essai 48h. Toutes les commandes sont validées ou clôturées.</p>`;
+      const allSorted = [...adminOrders].sort((a, b) => getAdminTimestampMs(b) - getAdminTimestampMs(a));
+      const cWait = allSorted.filter(o => Number(o.step) === 2).length;
+      const cTrial = allSorted.filter(o => Number(o.step) === 3).length;
+      const cValid = allSorted.filter(o => Number(o.step) === 4).length;
+      const cRet = allSorted.filter(o => Number(o.step) >= 5).length;
+
+      const filtered = allSorted.filter(o => {
+        const st = Number(o.step);
+        if (guaranteeStatusFilter === "WAIT") return st === 2;
+        if (guaranteeStatusFilter === "TRIAL") return st === 3;
+        if (guaranteeStatusFilter === "VALID") return st === 4;
+        if (guaranteeStatusFilter === "RETURNED") return st >= 5;
+        return true;
+      });
+
+      const pill = (key, label, count) => {
+        const active = guaranteeStatusFilter === key;
+        return `<button type="button" onclick="setGuaranteeFilter('${key}')" class="px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all cursor-pointer whitespace-nowrap ${active ? 'bg-admin-accent text-slate-950 border-admin-accent' : 'bg-admin-bg text-slate-300 border-admin-border hover:text-white'}">${label} (${count})</button>`;
+      };
+
+      const filterBar = `
+        <div class="flex flex-wrap items-center gap-1.5 pb-3 border-b border-admin-border/60">
+          ${pill('ALL', 'Toutes', allSorted.length)}
+          ${pill('WAIT', 'À remettre', cWait)}
+          ${pill('TRIAL', 'Essai 48H (Remises)', cTrial)}
+          ${pill('VALID', 'Validées Conformes', cValid)}
+          ${pill('RETURNED', 'Retours & Annulées', cRet)}
+        </div>
+      `;
+
+      if (filtered.length === 0) {
+        container.innerHTML = filterBar + `<p class="text-xs text-slate-500 italic p-4">Aucune commande dans ce statut pour le moment.</p>`;
         return;
       }
 
-      container.innerHTML = activeGuaranteeOrders.map(o => `
+      container.innerHTML = filterBar + filtered.map(o => {
+        const st = Number(o.step);
+        let statusBadge = `<span class="text-[10px] font-black bg-amber-950 text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-700">À remettre au coursier</span>`;
+        if (st === 3) {
+          statusBadge = `<span class="text-[10px] font-black bg-sky-950 text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-700 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span><span>Remise OK · Essai 48H</span></span>`;
+        } else if (st === 4) {
+          statusBadge = `<span class="text-[10px] font-black bg-emerald-950 text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-700">✓ Validée Conforme</span>`;
+        } else if (st >= 5) {
+          const isCancelled = (o.vendorPaymentStatus || "").includes("CANCELLED") || (o.stepLabel || "").toLowerCase().includes("annul");
+          statusBadge = `<span class="text-[10px] font-black bg-red-950 text-red-300 px-2.5 py-0.5 rounded-full border border-red-700">${isCancelled ? '✕ Annulée · Remboursée' : '↩ Retournée · Remboursée'}</span>`;
+        }
+
+        const dtStr = o.createdAt ? new Date(o.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+        return `
         <div onclick="openAdminOrderModal('${o.id}')" class="p-4 rounded-xl bg-admin-bg border border-admin-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/40 cursor-pointer transition-colors group">
           <div class="space-y-1">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="font-mono font-extrabold text-admin-accent group-hover:text-orange-400 transition-colors">${o.id}</span>
               <span class="text-white font-bold">${o.partName}</span>
-              <span class="text-[10px] font-black bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-800 flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Garantie 2 Jours Max</span>
-              </span>
+              ${statusBadge}
+              <span class="text-[10px] font-mono text-slate-500">${dtStr}</span>
             </div>
             <p class="text-[11px] text-slate-400">
-              Acheteur : <strong class="text-slate-200">${o.clientName}</strong> | Vendeur : <strong class="text-slate-200">${o.vendorName}</strong> | Mode : ${o.provider}
+              Acheteur : <strong class="text-slate-200">${o.clientName}</strong> (${o.clientPhone || '—'}) | Vendeur : <strong class="text-slate-200">${o.vendorName}</strong> | Mode : ${o.provider}
             </p>
-            <p class="text-[10px] text-slate-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[13px] text-admin-emerald">timer</span>
-              <span>Délai d'essai atelier : <strong>48 heures maximum</strong>. Si non conforme, l'acheteur retourne la pièce et est remboursé intégralement.</span>
+            <p class="text-[10px] text-slate-400">
+              ${o.stepLabel || ''}
             </p>
           </div>
 
           <div class="flex items-center gap-3" onclick="event.stopPropagation()">
             <div class="text-right">
-              <span class="text-[10px] uppercase text-slate-400 block font-bold">Montant Remboursable</span>
+              <span class="text-[10px] uppercase text-slate-400 block font-bold">Montant</span>
               <span class="text-base font-black text-admin-emerald price-num">${formatCFA(o.totalPaid)}</span>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              ${o.step === 2 ? `
+              ${st === 2 ? `
                 <button onclick="adminAdvanceOrder('${o.id}')" title="Valider la remise au coursier" class="px-3 py-2 bg-amber-600 hover:bg-amber-500 border border-amber-400/50 text-white font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                   <span class="material-symbols-outlined text-[15px]">local_shipping</span>
                   <span>Valider Remise</span>
                 </button>
-              ` : `
+              ` : ''}
+              ${st === 3 ? `
                 <button onclick="adminConfirmConformity('${o.id}')" title="Confirmer la conformité et clôturer la garantie" class="px-3 py-2 bg-admin-emerald border border-emerald-400 text-slate-950 font-extrabold text-xs rounded-xl hover:bg-emerald-400 transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                   <span class="material-symbols-outlined text-[15px]">check_circle</span>
                   <span>Valider Conforme</span>
                 </button>
-              `}
-              <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher retour et remboursement" class="px-3 py-2 bg-red-950/80 hover:bg-red-800 text-red-200 font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 border border-red-700/70 shadow-sm cursor-pointer whitespace-nowrap">
-                <span class="material-symbols-outlined text-[15px]">replay</span>
-                <span>Retour</span>
-              </button>
-              <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2.5 py-2 bg-red-950/60 hover:bg-red-800 text-red-300 font-bold text-xs rounded-xl transition-all inline-flex items-center justify-center border border-red-800/70 cursor-pointer whitespace-nowrap">
-                <span class="material-symbols-outlined text-[15px]">cancel</span>
-              </button>
+              ` : ''}
+              ${st < 4 ? `
+                <button onclick="adminProcessReturnRefund('${o.id}')" title="Déclencher retour et remboursement" class="px-3 py-2 bg-red-950/80 hover:bg-red-800 text-red-200 font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 border border-red-700/70 shadow-sm cursor-pointer whitespace-nowrap">
+                  <span class="material-symbols-outlined text-[15px]">replay</span>
+                  <span>Retour</span>
+                </button>
+                <button onclick="adminCancelOrder('${o.id}')" title="Annuler la commande" class="px-2.5 py-2 bg-red-950/60 hover:bg-red-800 text-red-300 font-bold text-xs rounded-xl transition-all inline-flex items-center justify-center border border-red-800/70 cursor-pointer whitespace-nowrap">
+                  <span class="material-symbols-outlined text-[15px]">cancel</span>
+                </button>
+              ` : ''}
               <button onclick="openAdminOrderModal('${o.id}')" title="Voir les détails complets" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-white font-extrabold text-xs rounded-xl transition-all inline-flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap">
                 <span class="material-symbols-outlined text-[15px]">visibility</span>
                 <span>Fiche</span>
@@ -1971,7 +2069,8 @@
             </div>
           </div>
         </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     async function adminAdvanceOrder(orderId) {

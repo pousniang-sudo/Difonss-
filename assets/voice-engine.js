@@ -18,9 +18,10 @@
   ]);
 
   const WOLOF_FILLERS = new Set([
-    'dama', 'soxla', 'begg', 'naa', 'ci', 'bi', 'yi', 'gi', 'ji', 'mi', 'si', 'wi',
-    'sama', 'sa', 'ak', 'ngir', 'ndax', 'am', 'ngen', 'benn', 'nyaar', 'salam',
-    'malekum', 'assalamu', 'alaykum', 'nanga', 'def', 'maa', 'ngi', 'wut', 'di'
+    'dama', 'soxla', 'sokhla', 'sohla', 'begg', 'beug', 'bugg', 'naa', 'ci', 'bi', 'yi', 'gi', 'ji', 'mi', 'si', 'wi',
+    'bu', 'yu', 'gu', 'ju', 'mu', 'su', 'wu', 'sama', 'sa', 'ak', 'ngir', 'ndax', 'am', 'ngen', 'benn', 'nyaar', 'salam',
+    'malekum', 'assalamu', 'alaykum', 'nanga', 'def', 'maa', 'ngi', 'wut', 'di', 'oto', 'woto', 'dafa', 'toj', 'dee',
+    'jeex', 'jex', 'baxul', 'baaxul', 'laa', 'la', 'ma', 'ko', 'amna', 'fii', 'waaw', 'waw', 'jox', 'may', 'maay', 'damay'
   ]);
 
   const FRENCH_UNITS = {
@@ -37,17 +38,42 @@
   function stripDiacritics(str) {
     return String(str || '')
       .toLowerCase()
+      .replace(/ŋ/g, 'n')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
   }
 
-  // Convertit les années prononcées en français (« deux mille dix » -> 2010, « mille neuf cent quatre vingt dix huit » -> 1998)
+  // Convertit les années prononcées en français ET en wolof (« deux mille dix » / « ñaari junni ak fukk » -> 2010)
   function convertSpokenFrenchYears(text) {
     let s = stripDiacritics(text)
       .replace(/['’\-]/g, ' ')
       .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+
+    // Conversion rapide des années parlées en wolof (ñaari junni = 2000)
+    const wolofYearPhrases = [
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+juroom\s+benn\b/g, '2026'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+juroom\b/g, '2025'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+(neent|nyeent)\b/g, '2024'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+(nett|nyett)\b/g, '2023'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+(naar|nyaar)\b/g, '2022'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+benn\b/g, '2021'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\b/g, '2020'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\s+(neent|nyeent)\b/g, '2019'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\s+(nett|nyett)\b/g, '2018'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\s+(naar|nyaar)\b/g, '2017'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\s+benn\b/g, '2016'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\b/g, '2015'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+(neent|nyeent)\b/g, '2014'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+(nett|nyett)\b/g, '2013'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+(naar|nyaar)\b/g, '2012'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+benn\b/g, '2011'],
+      [/\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\b/g, '2010']
+    ];
+    for (const [re, yr] of wolofYearPhrases) {
+      s = s.replace(re, yr);
+    }
 
     function parseUnder100(tokens) {
       if (!tokens || tokens.length === 0) return null;
@@ -140,12 +166,12 @@
   function stripFrenchStopwords(normalizedText) {
     return String(normalizedText || '')
       .split(' ')
-      .filter(w => w && !FRENCH_STOPWORDS.has(w))
+      .filter(w => w && !FRENCH_STOPWORDS.has(w) && !WOLOF_FILLERS.has(w))
       .join(' ')
       .trim();
   }
 
-  // §4.2 Algorithme phonétique adapté au français (Phonex FR simplifié)
+  // §4.2 Algorithme phonétique adapté au français & au wolof (Phonex FR-WO)
   function frenchPhonex(text) {
     let s = stripDiacritics(text)
       .replace(/[^a-z0-9\s]/g, ' ')
@@ -156,6 +182,8 @@
     return s.split(' ').map(w => {
       if (/^\d+$/.test(w)) return w;
       let p = w
+        .replace(/kh/g, 'k')
+        .replace(/x/g, 'k')
         .replace(/ph/g, 'f')
         .replace(/qu/g, 'k')
         .replace(/gu([eiy])/g, 'g$1')
@@ -168,6 +196,7 @@
         .replace(/an|am|en|em/g, 'A')
         .replace(/on|om/g, 'O')
         .replace(/in|im|ain|ein|yn|ym/g, 'I')
+        .replace(/ng$/g, 'n')
         .replace(/y/g, 'i')
         .replace(/w/g, 'v')
         .replace(/z/g, 's')

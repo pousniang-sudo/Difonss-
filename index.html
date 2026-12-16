@@ -463,14 +463,6 @@
               <span>S'inscrire en tant que Vendeur</span>
             </button>
           </div>
-
-          <!-- Connexion Démo Rapide 1-Clic -->
-          <div class="text-center pt-0.5">
-            <button type="button" onclick="demoLogin('seller')" class="text-[11px] font-bold text-slate-400 hover:text-orange-400 hover:underline flex items-center justify-center gap-1 mx-auto cursor-pointer transition-colors">
-              <span class="material-symbols-outlined text-[14px] text-orange-400">bolt</span>
-              <span>Connexion rapide compte démo (Modou Ndiaye · VND-4512)</span>
-            </button>
-          </div>
         </div>
 
       </div>
@@ -637,8 +629,12 @@
           </div>
         </div>
 
-        <!-- Seul et unique bouton Espace Vendeur (+ Aide vocale Wolof) -->
+        <!-- Notifications Acheteur + Aide vocale Wolof + Seul bouton Espace Vendeur -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openNotificationsModal('buyer')" id="btn-buyer-notifications" title="Mes notifications commandes" class="relative w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-[17px]">notifications</span>
+            <span id="buyer-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
+          </button>
           <button onclick="playWolofAudio('buyer')" title="Aide vocale Wolof" class="w-8 h-8 rounded-xl bg-[#141825] hover:bg-[#1a2030] border border-[#222a3d] flex items-center justify-center text-amber-400 transition-colors cursor-pointer shrink-0">
             <span class="material-symbols-outlined text-[17px]">volume_up</span>
           </button>
@@ -1181,8 +1177,12 @@
           </div>
         </div>
 
-        <!-- Bascule Acheteur & Quitter -->
-        <div class="flex items-center gap-1">
+        <!-- Notifications Vendeur, Bascule Acheteur & Quitter -->
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="openNotificationsModal('seller')" id="btn-seller-notifications" title="Notifications de vos ventes" class="relative w-8 h-8 rounded-xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#20273a] flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-[17px]">notifications</span>
+            <span id="seller-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
+          </button>
           <button onclick="showScreen('buyer')" class="px-2.5 py-1.5 bg-[#141b2a] hover:bg-[#1d273c] text-slate-200 border border-[#20273a] font-bold text-[10px] rounded-xl transition-colors flex items-center gap-1 cursor-pointer">
             <span class="material-symbols-outlined text-[13px] text-[#ff4500]">handyman</span>
             <span>Acheteur</span>
@@ -2238,6 +2238,32 @@
     </div>
   </div>
 
+  <!-- ================= MODALE : NOTIFICATIONS ACHETEUR & VENDEUR ================= -->
+  <div id="notifications-modal" class="hidden fixed inset-0 z-[115] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="auto-card rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl border border-[#24304a] max-h-[88vh] flex flex-col text-white">
+      <div class="flex items-center justify-between border-b border-[#1c2436] pb-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md">
+            <span class="material-symbols-outlined text-[20px]">notifications_active</span>
+          </div>
+          <div>
+            <h3 class="font-black text-sm text-white" id="notifications-modal-title">Mes Notifications</h3>
+            <p class="text-[10px] text-slate-400" id="notifications-modal-sub">Alertes en temps réel sur vos commandes</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeNotificationsModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+          <span class="material-symbols-outlined text-[22px]">close</span>
+        </button>
+      </div>
+      <div id="notifications-modal-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        <div class="text-xs text-slate-400 text-center py-6">Chargement des notifications...</div>
+      </div>
+      <button type="button" onclick="closeNotificationsModal()" class="w-full py-2.5 rounded-xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-slate-300 font-black text-xs cursor-pointer shrink-0">
+        Fermer
+      </button>
+    </div>
+  </div>
+
   <!-- ================= MODALE : RECHERCHE VOCALE DE PIÈCES (WOLOF / FR §1 - §7) ================= -->
   <div id="voice-search-modal" class="hidden fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
     <div class="auto-card rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl border border-[#24304a] max-h-[92vh] overflow-y-auto text-white">
@@ -2317,7 +2343,7 @@
           <div class="space-y-1">
             <div id="voice-rec-timer" class="font-mono text-lg font-black text-white tracking-wider">00:00 / 00:20</div>
             <p id="voice-rec-hint" class="text-[11px] text-slate-400">
-              Appuyez sur le micro, dites la pièce et le véhicule (ex : <em>« plaquettes de frein Corolla 2010 »</em>), puis appuyez sur <strong>Stop</strong>.
+              <strong class="text-orange-400">🇸🇳 Waxal ci Wolof walla Français :</strong> dites la pièce et le véhicule (ex : <em>« Dama soxla fereŋ Corolla 2010 »</em>, <em>« Sama bateri dafa dee »</em>), puis <strong>Stop</strong>.
             </p>
           </div>
 
@@ -2326,27 +2352,29 @@
           </div>
         </div>
 
-        <!-- Saisie rapide / Test vocal sans micro (fallback) -->
+        <!-- Saisie rapide / Test vocal Wolof & Français -->
         <div class="p-3.5 rounded-2xl bg-[#0a0e18] border border-[#222d44] space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">keyboard</span>
-              <span>Ou saisir / tester une phrase vocale</span>
+              <span class="material-symbols-outlined text-[14px]">translate</span>
+              <span>Wolof &amp; Français · Exemples rapides</span>
             </span>
-            <span class="text-[9px] font-mono text-slate-500">Catalogue auto</span>
+            <span class="text-[9px] font-mono text-emerald-400 font-bold">WO + FR actifs</span>
           </div>
           <div class="flex gap-1.5">
-            <input type="text" id="voice-simulated-input" placeholder="Ex: dama soxla alternateur Hilux 2015" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
+            <input type="text" id="voice-simulated-input" placeholder="Ex: Dama soxla fereŋ Corolla 2010 / Sama bateri dafa dee" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
             <button type="button" onclick="runSimulatedVoiceSearch()" class="px-3.5 py-2 rounded-xl bg-[#ff4500] hover:bg-[#e63900] text-white font-black text-xs shrink-0 cursor-pointer flex items-center gap-1">
               <span class="material-symbols-outlined text-[15px]">search</span>
               <span>Chercher</span>
             </button>
           </div>
           <div class="flex flex-wrap gap-1.5 pt-0.5">
-            <button type="button" onclick="fillAndRunSimulatedVoice('dama soxla alternateur pour Hilux')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Alternateur Hilux</button>
-            <button type="button" onclick="fillAndRunSimulatedVoice('dama soxla plaquettes de frein pour Corolla 2010')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Plaquettes Corolla 2010</button>
-            <button type="button" onclick="fillAndRunSimulatedVoice('amortiseur arrière')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Amortiseur arrière</button>
-            <button type="button" onclick="fillAndRunSimulatedVoice('kit distribution 406')" class="px-2 py-1 rounded-lg bg-[#141c2e] hover:bg-[#1d2842] border border-[#25324e] text-[10px] text-slate-300 font-semibold cursor-pointer">Kit distribution 406</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Dama soxla fereŋ yi pour Corolla 2010')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Fereŋ Corolla 2010</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Sama bateri Hilux dafa dee')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Bateri Hilux</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Dama begg diwu moteur 406')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Diwu moteur 406</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Dama soxla filtaru gasoil')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Filtaru gasoil</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Dama soxla pompu ndox Hilux')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Pompu ndox</button>
+            <button type="button" onclick="fillAndRunSimulatedVoice('Sama pne dafa toj')" class="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-[#ff4500] border border-orange-500/40 text-[10px] text-orange-200 hover:text-white font-bold cursor-pointer">🇸🇳 Pne dafa toj</button>
           </div>
         </div>
       </div>
@@ -3526,23 +3554,8 @@
         } catch (err) {}
       }
 
-      // 3. LocalStorage fallback (comptes créés sur cet appareil)
+      // 3. LocalStorage fallback (comptes créés sur cet appareil — zéro compte fictif)
       getLocalSellerAccounts().forEach(addCandidate);
-
-      // 4. Compte démo Modou Ndiaye toujours joignable même hors-ligne
-      addCandidate({
-        id: "usr_seller_1",
-        vendorCode: "VND-4512",
-        role: "seller",
-        firstName: "Modou",
-        lastName: "Ndiaye",
-        phone: "+221 77 890 45 12",
-        shopName: "Boutique Modou Pièces Auto",
-        location: "Pikine - Marché Tilène",
-        hub: "Pikine",
-        availableBalance: 570000,
-        totalSales: 2390000
-      });
 
       // Filtrer les correspondances
       const matches = Array.from(candidatesMap.values()).filter(u => {
@@ -3813,10 +3826,21 @@
         if (count > 0) dBadge.classList.remove("hidden");
         else dBadge.classList.add("hidden");
       }
-      const oCount = (buyerOrders || []).filter(o => o.step < 4).length;
+      // RÈGLE STRICTE : Badge "Commandes" uniquement pour les commandes réelles du client connecté (0 pour invité)
+      let oCount = 0;
+      if (currentBuyer && !currentBuyer.isGuest && (currentBuyer.phone || currentBuyer.email)) {
+        const cDig = (currentBuyer.phone || "").replace(/[^0-9]/g, "").slice(-9);
+        const cEm = (currentBuyer.email || "").trim().toLowerCase();
+        oCount = (buyerOrders || []).filter(o => {
+          if (Number(o.step) >= 4) return false;
+          const oDig = (o.clientPhone || "").replace(/[^0-9]/g, "").slice(-9);
+          const oEm = (o.clientEmail || o.client_email || "").trim().toLowerCase();
+          return (cDig && oDig && oDig === cDig) || (cEm && oEm && oEm === cEm);
+        }).length;
+      }
       const oBadge = document.getElementById("buyer-bottom-orders-badge");
       if (oBadge) {
-        oBadge.innerText = oCount;
+        oBadge.innerText = String(oCount);
         if (oCount > 0) oBadge.classList.remove("hidden");
         else oBadge.classList.add("hidden");
       }
@@ -4495,26 +4519,18 @@
         }
       } catch (e) {}
 
-      // Déduplication stricte + tri du plus récent au plus ancien
+      // Déduplication stricte + tri du plus récent au plus ancien (zéro donnée fictive)
       prods = dedupeAndSortProducts(prods);
       ords = dedupeAndSortOrders(ords);
 
-      // Fallback si totalement vide
-      if (prods.length === 0) {
-        prods = [
-          { id: "p1", name: "Plaquettes de Frein Avant Céramique Brembo", oem: "04465-05240", vehicle: "Toyota Hilux Vigo 2.5 D-4D", category: "Freinage", conditionLabel: "Neuf d'Origine OEM", publicPrice: 49500, bankPrice: 45000, commission: 4500, vendor: "Boutique Modou", hub: "Pikine", image: "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=600&q=80" },
-          { id: "p2", name: "Alternateur 150A Original Valéo", oem: "27060-0L040", vehicle: "Toyota Hilux / Fortuner 2.5", category: "Électricité", conditionLabel: "Occasion Testée", publicPrice: 55000, bankPrice: 50000, commission: 5000, vendor: "Comptoir Colobane Pièces", hub: "Colobane", image: "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80" },
-          { id: "p3", name: "Injecteur Common Rail Bosch", oem: "0445110368", vehicle: "Toyota Hilux 2KD-FTV", category: "Moteur", conditionLabel: "Neuf d'Origine OEM", publicPrice: 88000, bankPrice: 80000, commission: 8000, vendor: "Boutique Modou", hub: "Pikine", image: "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=600&q=80" }
-        ];
-      }
-
       buyerProducts = prods;
-      if (ords.length > 0) buyerOrders = ords;
+      buyerOrders = ords;
 
       renderBuyerProducts();
       renderBuyerOrders();
       renderCart();
       updateCartBadges();
+      refreshNotificationsBadges();
     }
 
     function setCategoryFilter(cat) {
@@ -5010,6 +5026,16 @@
             </div>
           </div>
 
+          <!-- ANNULATION POSSIBLE PAR L'ACHETEUR AVANT LIVRAISON (ÉTAPE 2) -->
+          ${o.step === 2 ? `
+            <div class="pt-0.5 flex items-center justify-end">
+              <button type="button" onclick="cancelBuyerOrder('${o.id}')" class="px-3 py-2 bg-[#241416] hover:bg-red-900/80 border border-red-500/50 text-red-300 hover:text-white font-black text-[10px] rounded-xl flex items-center gap-1 transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[14px]">cancel</span>
+                <span>Annuler ma commande</span>
+              </button>
+            </div>
+          ` : ''}
+
           <!-- ACTIONS SOUS GARANTIE DE CONFORMITÉ 2 JOURS MAX -->
           ${o.step === 3 ? `
             <div class="p-2.5 bg-[#0d2218] border border-emerald-500/50 rounded-xl text-[10px] text-emerald-300 flex items-center justify-between">
@@ -5020,14 +5046,18 @@
               <span class="text-[9px] bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-black">Retour Garanti</span>
             </div>
 
-            <div class="pt-0.5 flex items-center gap-1.5">
+            <div class="pt-0.5 flex flex-wrap items-center gap-1.5">
               <button onclick="confirmBuyerMontage('${o.id}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] rounded-xl shadow-[0_2px_10px_rgba(16,185,129,0.3)] flex items-center justify-center gap-1 cursor-pointer">
                 <span class="material-symbols-outlined text-[14px]">check_circle</span>
                 <span>Pièce Conforme (Valider)</span>
               </button>
               <button onclick="requestBuyerReturn('${o.id}')" class="px-2.5 py-2 bg-[#241416] hover:bg-[#331a1e] border border-red-500/40 text-red-300 font-bold text-[10px] rounded-xl flex items-center gap-1 cursor-pointer">
                 <span class="material-symbols-outlined text-[14px]">replay</span>
-                <span>Retourner Pièce (Remboursement)</span>
+                <span>Retourner</span>
+              </button>
+              <button type="button" onclick="cancelBuyerOrder('${o.id}')" class="px-2.5 py-2 bg-[#1c1014] hover:bg-red-950 border border-red-700/50 text-red-400 font-bold text-[10px] rounded-xl flex items-center gap-1 cursor-pointer">
+                <span class="material-symbols-outlined text-[14px]">cancel</span>
+                <span>Annuler</span>
               </button>
             </div>
           ` : ''}
@@ -5041,16 +5071,145 @@
 
           ${o.step >= 5 ? `
             <div class="p-2.5 bg-[#1e1022] border border-purple-500/40 rounded-xl text-[10px] text-purple-200 space-y-1">
-              <div class="font-black flex items-center gap-1 text-purple-300">
-                <span class="material-symbols-outlined text-[14px]">replay</span>
-                <span>Pièce Retournée · Remboursement Effectué</span>
+              <div class="font-black flex items-center gap-1 ${(o.vendorPaymentStatus || '').includes('CANCELLED') ? 'text-red-300' : 'text-purple-300'}">
+                <span class="material-symbols-outlined text-[14px]">${(o.vendorPaymentStatus || '').includes('CANCELLED') ? 'cancel' : 'replay'}</span>
+                <span>${(o.vendorPaymentStatus || '').includes('CANCELLED') ? 'Commande Annulée · Remboursement Déclenché' : 'Pièce Retournée · Remboursement Effectué'}</span>
               </div>
-              <p class="text-slate-400 leading-tight">Garantie 2 jours exécutée : remboursement de <strong class="text-white">${formatCFA(o.totalPaid)}</strong> émis. Le coursier restitue la pièce au vendeur.</p>
+              <p class="text-slate-400 leading-tight">${escapeHtml(o.timeline || ('Remboursement intégral de ' + formatCFA(o.totalPaid) + ' déclenché.'))}</p>
             </div>
           ` : ''}
         </div>
       `).join("");
     }
+
+    async function cancelBuyerOrder(orderId) {
+      const reason = prompt("Indiquez le motif d'annulation de votre commande (optionnel) :", "Changement d'avis / Erreur de commande");
+      if (reason === null) return;
+      if (!confirm(`Voulez-vous vraiment annuler la commande ${orderId} ?\n\nLe remboursement intégral sera déclenché et le vendeur sera notifié immédiatement.`)) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/orders/cancel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: orderId, reason: reason || "Annulée par l'acheteur", cancelledBy: "buyer" })
+        });
+        if (res.ok) {
+          alert(`✅ Commande ${orderId} annulée avec succès !\nVotre remboursement est déclenché et une notification a été envoyée aux deux parties.`);
+          await loadBuyerData();
+          await refreshNotificationsBadges();
+        } else {
+          alert("Impossible d'annuler la commande pour le moment. Réessayez.");
+        }
+      } catch (e) {
+        alert("Erreur réseau lors de l'annulation.");
+      }
+    }
+
+    // =========================================================================
+    // NOTIFICATIONS BILATÉRALES EN TEMPS RÉEL (ACHETEUR & VENDEUR)
+    // =========================================================================
+    async function fetchPartyNotifications(role) {
+      try {
+        const params = new URLSearchParams({ role });
+        if (role === 'buyer') {
+          if (!currentBuyer || currentBuyer.isGuest || (!currentBuyer.phone && !currentBuyer.email)) return [];
+          if (currentBuyer.phone) params.set('phone', currentBuyer.phone);
+          if (currentBuyer.email) params.set('email', currentBuyer.email);
+        } else if (role === 'seller') {
+          if (!currentSeller || (!currentSeller.phone && !currentSeller.vendorCode)) return [];
+          if (currentSeller.phone) params.set('phone', currentSeller.phone);
+          if (currentSeller.vendorCode) params.set('vendorCode', currentSeller.vendorCode);
+        }
+        const res = await fetch(`${API_BASE}/notifications?${params.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          return Array.isArray(data) ? data : [];
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    async function refreshNotificationsBadges() {
+      const bNotifs = await fetchPartyNotifications('buyer');
+      const bUnread = bNotifs.filter(n => !n.is_read).length;
+      const bEl = document.getElementById("buyer-notif-badge");
+      if (bEl) {
+        bEl.innerText = String(bUnread);
+        bEl.classList.toggle("hidden", bUnread === 0);
+      }
+
+      const sNotifs = await fetchPartyNotifications('seller');
+      const sUnread = sNotifs.filter(n => !n.is_read).length;
+      const sEl = document.getElementById("seller-notif-badge");
+      if (sEl) {
+        sEl.innerText = String(sUnread);
+        sEl.classList.toggle("hidden", sUnread === 0);
+      }
+    }
+
+    async function openNotificationsModal(role) {
+      const modal = document.getElementById("notifications-modal");
+      const titleEl = document.getElementById("notifications-modal-title");
+      const subEl = document.getElementById("notifications-modal-sub");
+      const listEl = document.getElementById("notifications-modal-list");
+      if (!modal || !listEl) return;
+
+      if (titleEl) titleEl.innerText = role === 'seller' ? "Notifications Vendeur" : "Notifications Acheteur";
+      if (subEl) subEl.innerText = role === 'seller' ? "Ventes, remises coursier, validations et annulations" : "Confirmations, livraisons 48H et remboursements";
+      listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Chargement...</div>`;
+      modal.classList.remove("hidden");
+
+      if (role === 'buyer' && (!currentBuyer || currentBuyer.isGuest || (!currentBuyer.phone && !currentBuyer.email))) {
+        listEl.innerHTML = `
+          <div class="p-4 rounded-2xl bg-[#0a0e18] border border-emerald-500/30 text-center space-y-2.5">
+            <p class="text-xs text-slate-300 font-bold">Connectez-vous à votre compte client pour consulter vos notifications de commande.</p>
+            <button type="button" onclick="closeNotificationsModal(); openBuyerAuthScreen('login')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs cursor-pointer">Se connecter</button>
+          </div>
+        `;
+        return;
+      }
+
+      const items = await fetchPartyNotifications(role);
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-8">Aucune notification pour le moment.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(n => {
+        const dt = n.created_at ? new Date(n.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const isUnread = !n.is_read;
+        return `
+          <div class="p-3 rounded-2xl border ${isUnread ? 'bg-[#101a2d] border-emerald-500/50' : 'bg-[#0a0e18] border-[#1f283d]'} space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-black text-xs text-white flex items-center gap-1.5">
+                ${isUnread ? '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>' : ''}
+                <span>${escapeHtml(n.subject || 'Notification Difonsé')}</span>
+              </span>
+              <span class="text-[9px] font-mono text-slate-400 shrink-0">${dt}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-snug">${escapeHtml(n.message || '')}</p>
+            ${n.order_id ? `<div class="text-[9px] font-mono text-orange-400 font-bold">Commande : ${escapeHtml(n.order_id)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Marquer automatiquement comme lues à l'ouverture
+      const unreadIds = items.filter(n => !n.is_read && n.id).map(n => n.id);
+      if (unreadIds.length > 0) {
+        fetch(`${API_BASE}/notifications/read`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: unreadIds })
+        }).then(() => refreshNotificationsBadges()).catch(() => {});
+      }
+    }
+
+    function closeNotificationsModal() {
+      const m = document.getElementById("notifications-modal");
+      if (m) m.classList.add("hidden");
+    }
+
+    setInterval(refreshNotificationsBadges, 10000);
 
     async function requestBuyerReturn(orderId) {
       const reason = prompt("Précisez pourquoi la pièce n'est pas conforme sur le véhicule (ex: Entraxe fixation incompatible, référence différente, défectueux) :", "Non-conformité constatée en atelier");
@@ -6705,7 +6864,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: currentBuyer.fullName || "Amadou Diallo",
+            name: currentBuyer.fullName || "Client Difonsé",
             shopName: shopName,
             hub: hub,
             boxNumber: box,

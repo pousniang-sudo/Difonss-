@@ -202,7 +202,7 @@ public static class DifonseVoiceFast {
             string w = words[i];
             if (Regex.IsMatch(w, @"^\d+$")) continue;
             string p = w;
-            p = p.Replace("ph", "f").Replace("qu", "k");
+            p = p.Replace("kh", "k").Replace("x", "k").Replace("ph", "f").Replace("qu", "k");
             p = Regex.Replace(p, @"gu([eiy])", "g$1");
             p = Regex.Replace(p, @"c([eiy])", "s$1");
             p = p.Replace("c", "k");
@@ -213,6 +213,7 @@ public static class DifonseVoiceFast {
             p = Regex.Replace(p, @"an|am|en|em", "A");
             p = Regex.Replace(p, @"on|om", "O");
             p = Regex.Replace(p, @"in|im|ain|ein|yn|ym", "I");
+            p = Regex.Replace(p, @"ng$", "n");
             p = p.Replace("y", "i").Replace("w", "v").Replace("z", "s").Replace("h", "");
             p = Regex.Replace(p, @"(.)\1+", "$1");
             if (p.Length > 3) p = Regex.Replace(p, @"[estxd]$", "");
@@ -275,13 +276,14 @@ foreach ($sw in @('le','la','les','l','de','du','des','d','un','une','pour','mon
     [void]$script:FrenchStopwords.Add($sw)
 }
 $script:WolofFillers = New-Object 'System.Collections.Generic.HashSet[string]'
-foreach ($wf in @('dama','soxla','begg','naa','ci','bi','yi','gi','ji','mi','si','wi','sama','sa','ak','ngir','ndax','am','ngen','benn','nyaar','salam','malekum','assalamu','alaykum','nanga','def','maa','ngi','wut','di')) {
+foreach ($wf in @('dama','soxla','sokhla','sohla','begg','beug','bugg','naa','ci','bi','yi','gi','ji','mi','si','wi','bu','yu','gu','ju','mu','su','wu','sama','sa','ak','ngir','ndax','am','ngen','benn','nyaar','salam','malekum','assalamu','alaykum','nanga','def','maa','ngi','wut','di','oto','woto','dafa','toj','dee','jeex','jex','baxul','baaxul','laa','la','ma','ko','amna','fii','waaw','waw','jox','may','maay','damay')) {
     [void]$script:WolofFillers.Add($wf)
 }
 
 function Voice-StripDiacritics([string]$str) {
     if ([string]::IsNullOrEmpty($str)) { return "" }
-    $norm = $str.ToLowerInvariant().Normalize([System.Text.NormalizationForm]::FormD)
+    $str = $str.ToLowerInvariant().Replace([char]0x014B, 'n')
+    $norm = $str.Normalize([System.Text.NormalizationForm]::FormD)
     $sb = New-Object System.Text.StringBuilder
     foreach ($ch in $norm.ToCharArray()) {
         if ([System.Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [System.Globalization.UnicodeCategory]::NonSpacingMark) {
@@ -313,6 +315,12 @@ function Voice-NormalizeText([string]$text) {
     $s = ($s -replace "['’\-]", " ") -replace "[^a-z0-9\s]", " "
     $s = ($s -replace "\s+", " ").Trim()
     if ([string]::IsNullOrEmpty($s)) { return "" }
+    # Conversion des années parlées en wolof (ñaari junni = 2000)
+    $s = $s -replace '\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\s+ak\s+juroom\b', '2025'
+    $s = $s -replace '\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+(naar|nyaar|niar)\s+fukk\b', '2020'
+    $s = $s -replace '\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+juroom\b', '2015'
+    $s = $s -replace '\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\s+ak\s+(naar|nyaar)\b', '2012'
+    $s = $s -replace '\b(naari|nyaari|niari)\s+(junni|diouni|djouni)\s+ak\s+fukk\b', '2010'
     $words = $s.Split(' ')
     $out = New-Object System.Collections.ArrayList
     $i = 0
@@ -349,7 +357,7 @@ function Voice-NormalizeText([string]$text) {
 
 function Voice-StripStopwords([string]$norm) {
     if ([string]::IsNullOrWhiteSpace($norm)) { return "" }
-    $kept = @($norm.Split(' ') | Where-Object { $_ -and -not $script:FrenchStopwords.Contains($_) })
+    $kept = @($norm.Split(' ') | Where-Object { $_ -and -not $script:FrenchStopwords.Contains($_) -and -not $script:WolofFillers.Contains($_) })
     return ($kept -join ' ').Trim()
 }
 
@@ -626,6 +634,90 @@ function Helper-SyncUserProfileToSupabase($u) {
     } catch {}
 }
 
+function Helper-NotifyBothParties($ord, [string]$eventType, [string]$reason = "", [string]$cancelledBy = "admin", [string]$buyerEmail = "") {
+    if ($null -eq $ord) { return }
+    $oid = [string]$ord.id
+    $part = if ($ord.partName) { [string]$ord.partName } else { "Pièce Auto" }
+    $total = [int]$ord.totalPaid
+    $vNet = if ($null -ne $ord.vendorNetPrice) { [int]$ord.vendorNetPrice } else { [int]$ord.vendorBankPrice }
+    $prov = if ($ord.provider) { [string]$ord.provider } else { "Wave" }
+    $pk = if ($ord.pickupCode) { [string]$ord.pickupCode } else { "PK" }
+
+    $bSub = ""; $bMsg = ""; $sSub = ""; $sMsg = ""
+    switch ($eventType) {
+        "ORDER_PLACED" {
+            $bSub = "Commande $oid confirmée"
+            $bMsg = "Votre commande $oid ($part · $total FCFA) est confirmée. Livraison en préparation avec garantie 48H."
+            $sSub = "Nouvelle vente $oid !"
+            $sMsg = "Nouvelle commande payée $oid pour « $part » ($vNet FCFA net). Code retrait coursier : $pk."
+        }
+        "ORDER_ADVANCE" {
+            $bSub = "Commande $oid en livraison (Essai 48H)"
+            $bMsg = "Votre pièce « $part » ($oid) a été remise au coursier. Votre délai d'essai atelier 48H est activé."
+            $sSub = "Remise coursier validée · $oid"
+            $sMsg = "Remise confirmée au coursier pour $oid (« $part »). L'acheteur dispose de 48H d'essai."
+        }
+        "ORDER_CONFIRMED" {
+            $bSub = "Commande $oid validée conforme"
+            $bMsg = "Merci ! La conformité de votre pièce « $part » ($oid) est validée. Transaction clôturée."
+            $sSub = "Transaction $oid clôturée conforme ✓"
+            $sMsg = "Conformité validée pour « $part » ($oid). Vente définitivement clôturée ($vNet FCFA net)."
+        }
+        "ORDER_RETURNED" {
+            $bSub = "Retour & remboursement $oid exécuté"
+            $bMsg = "Retour validé sous garantie 48H pour $oid (« $part »). Remboursement de $total FCFA via $prov." + $(if ($reason) { " Motif : $reason" } else { "" })
+            $sSub = "Retour pièce sous garantie 48H · $oid"
+            $sMsg = "La pièce « $part » ($oid) est retournée sous garantie 48H par le coursier." + $(if ($reason) { " Motif : $reason" } else { "" })
+        }
+        "ORDER_CANCELLED" {
+            $whoB = if ($cancelledBy -eq "buyer") { " à votre demande" } else { " par Difonsé" }
+            $whoS = if ($cancelledBy -eq "buyer") { " par l'acheteur" } else { " par l'administration" }
+            $bSub = "Commande $oid annulée · Remboursement"
+            $bMsg = "Votre commande $oid (« $part ») a été annulée$whoB. Remboursement intégral de $total FCFA via $prov." + $(if ($reason) { " Motif : $reason" } else { "" })
+            $sSub = "Commande $oid annulée"
+            $sMsg = "La commande $oid (« $part ») a été annulée$whoS." + $(if ($reason) { " Motif : $reason" } else { "" }) + " Ne remettez pas la pièce au coursier."
+        }
+        default { return }
+    }
+
+    $nowIso = [DateTime]::UtcNow.ToString("o")
+    Helper-SupabasePost "notifications" @{
+        order_id = $oid; recipient_role = "buyer"; recipient_name = ([string]$ord.clientName); recipient_phone = ([string]$ord.clientPhone); recipient_email = $buyerEmail; vendor_code = $null; channel = "in_app_sms"; subject = $bSub; message = $bMsg; status = "SENT"; is_read = $false; created_at = $nowIso
+    }
+    Helper-SupabasePost "notifications" @{
+        order_id = $oid; recipient_role = "seller"; recipient_name = ([string]$ord.vendorName); recipient_phone = ([string]$ord.vendorPhone); recipient_email = ""; vendor_code = ([string]$ord.vendorCode); channel = "in_app_sms"; subject = $sSub; message = $sMsg; status = "SENT"; is_read = $false; created_at = $nowIso
+    }
+}
+
+function Helper-MapSupaOrder($o) {
+    return [PSCustomObject]@{
+        id = $o.id; productId = $o.product_id; partName = $o.part_name
+        clientFirstName = $o.client_first_name; clientLastName = $o.client_last_name; clientName = $o.client_name; clientPhone = $o.client_phone
+        deliveryAddress = $o.delivery_address; deliveryNotes = $o.delivery_notes; deliveryGps = $o.delivery_gps
+        solvencyScore = $o.solvency_score; solvencyStatus = $o.solvency_status
+        vendorId = $o.vendor_id; vendorName = $o.vendor_name; vendorCode = $o.vendor_code; vendorShopLocation = $o.vendor_shop_location; vendorPhone = $o.vendor_phone
+        provider = if ($o.payment_provider) { $o.payment_provider } else { "Wave" }
+        vendorBankPrice = [int]$o.vendor_bank_price; vendorNetPrice = [int]$o.vendor_net_price; commission = [int]$o.commission; platformRetainer = [int]$o.platform_retainer; totalPaid = [int]$o.total_paid
+        pickupCode = $o.pickup_code; step = [int]$o.step; stepLabel = $o.step_label; vendorPaymentStatus = $o.vendor_payment_status; actionRequired = $o.action_required; timeline = $o.timeline; createdAt = $o.created_at
+    }
+}
+
+function Helper-GetOrdersAuthoritative {
+    $dbOrds = Helper-SupabaseGet "orders?select=*&order=created_at.desc"
+    if ($null -ne $dbOrds) {
+        return @($dbOrds | ForEach-Object { Helper-MapSupaOrder $_ })
+    }
+    return @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
+}
+
+function Helper-GetOrderById([string]$oid) {
+    if ([string]::IsNullOrWhiteSpace($oid)) { return $null }
+    $rows = Helper-SupabaseGet ("orders?select=*&id=eq." + [Uri]::EscapeDataString($oid))
+    if ($rows -and @($rows).Count -gt 0) { return (Helper-MapSupaOrder @($rows)[0]) }
+    $loc = @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
+    return ($loc | Where-Object { $_.id -eq $oid } | Select-Object -First 1)
+}
+
 function Helper-LogActivity($section, $actor, $action, $details, $amount, $icon) {
     try {
         $actsJson = Helper-ReadJsonFile "activities.json"
@@ -700,13 +792,15 @@ while ($listener.IsListening) {
                 try { $bodyObj = $bodyText | ConvertFrom-Json } catch { $bodyObj = $null }
             }
 
-            # 1. GET /api/stats (Platform global aggregated audit metrics)
+            # 1. GET /api/stats (Calculé directement depuis Supabase)
             if ($rawPath -eq "/api/stats" -and $request.HttpMethod -eq "GET") {
-                $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                $acts = (Helper-ReadJsonFile "activities.json") | ConvertFrom-Json
-                $prods = (Helper-ReadJsonFile "products.json") | ConvertFrom-Json
-                $disputes = (Helper-ReadJsonFile "disputes.json") | ConvertFrom-Json
-                $payouts = (Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json
+                $orders = Helper-GetOrdersAuthoritative
+                $dbActs = Helper-SupabaseGet "activities?select=*&order=created_at.desc&limit=120"
+                $acts = if ($null -ne $dbActs) { @($dbActs) } else { @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json) }
+                $dbProds = Helper-SupabaseGet "products?select=id"
+                $prods = if ($null -ne $dbProds) { @($dbProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
+                $disputes = @((Helper-ReadJsonFile "disputes.json") | ConvertFrom-Json)
+                $payouts = @((Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json)
 
                 $totRetainer = 0
                 $totVendorPayouts = 0
@@ -715,12 +809,13 @@ while ($listener.IsListening) {
                 $totPendingRefunds = 0
 
                 foreach ($o in $orders) {
-                    $totGmv += $o.totalPaid
+                    if ([int]$o.step -ge 5) { continue }
+                    $totGmv += [int]$o.totalPaid
                     $ret = if ($null -ne $o.platformRetainer) { [int]$o.platformRetainer } elseif ($null -ne $o.commission) { [int]$o.commission } else { [int][Math]::Round($o.vendorBankPrice * 0.10) }
                     $totRetainer += $ret
-                    $vNet = if ($null -ne $o.vendorNetPrice) { [int]$o.vendorNetPrice } elseif ($null -ne $o.vendorBankPrice) { [int]$o.vendorBankPrice } else { ($o.totalPaid - $ret) }
+                    $vNet = if ($null -ne $o.vendorNetPrice) { [int]$o.vendorNetPrice } elseif ($null -ne $o.vendorBankPrice) { [int]$o.vendorBankPrice } else { ([int]$o.totalPaid - $ret) }
                     $totVendorPayouts += $vNet
-                    if ($o.step -lt 4) {
+                    if ([int]$o.step -lt 4) {
                         $activeCount++
                     }
                 }
@@ -759,15 +854,18 @@ while ($listener.IsListening) {
                     }
                 }
             }
-            # 2. GET /api/activities
+            # 2. GET /api/activities (Direct depuis Supabase, plus récentes en premier)
             elseif ($rawPath -eq "/api/activities" -and $request.HttpMethod -eq "GET") {
                 $sec = $request.QueryString["section"]
-                $all = (Helper-ReadJsonFile "activities.json") | ConvertFrom-Json
-                if ($null -eq $all) { $all = @() }
+                $dbActs = Helper-SupabaseGet "activities?select=*&order=created_at.desc&limit=120"
+                $all = if ($null -ne $dbActs) {
+                    @($dbActs | ForEach-Object { [PSCustomObject]@{ id=$_.id; section=$_.section; actor=$_.actor; action=$_.action; details=$_.details; amount=[int]$_.amount; icon=$_.icon; timestamp=$_.created_at } })
+                } else {
+                    @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json)
+                }
 
                 if (-not [string]::IsNullOrWhiteSpace($sec) -and $sec -ne "all") {
-                    $filtered = $all | Where-Object { $_.section -eq $sec }
-                    $respObj = @($filtered)
+                    $respObj = @($all | Where-Object { $_.section -eq $sec })
                 } else {
                     $respObj = @($all)
                 }
@@ -981,10 +1079,9 @@ while ($listener.IsListening) {
                     $respObj = @{ success = $true; id = $bodyObj.id }
                 }
             }
-            # 6. GET /api/orders (Triées du plus récent au plus ancien)
+            # 6. GET /api/orders (Direct depuis Supabase, triées du plus récent au plus ancien)
             elseif ($rawPath -eq "/api/orders" -and $request.HttpMethod -eq "GET") {
-                $rawOrds = @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
-                $respObj = @($rawOrds | Sort-Object { if ($_.createdAt) { try { [DateTime]::Parse($_.createdAt) } catch { [DateTime]::MinValue } } else { [DateTime]::MinValue } } -Descending)
+                $respObj = Helper-GetOrdersAuthoritative
             }
             # 7. POST /api/orders (Paiement Direct Vendeur & Retainer Plateforme - Unitaire ou Panier Multi-pièces)
             elseif ($rawPath -eq "/api/orders" -and $request.HttpMethod -eq "POST") {
@@ -1132,6 +1229,9 @@ while ($listener.IsListening) {
                             solvencyScore = $newO.solvencyScore
                             solvencyStatus = $newO.solvencyStatus
                         }
+
+                        $cEmail = if ($item.clientEmail) { [string]$item.clientEmail } elseif ($bodyObj.clientEmail) { [string]$bodyObj.clientEmail } else { "" }
+                        Helper-NotifyBothParties $newO "ORDER_PLACED" "" "buyer" $cEmail
                     }
 
                     Helper-WriteJsonFile "orders.json" $orders
@@ -1145,174 +1245,94 @@ while ($listener.IsListening) {
                     }
                 }
             }
-            # 8. POST /api/orders/advance (Vendor hands over to courier)
+            # 8. POST /api/orders/advance (Persiste dans Supabase + notifications bilatérales)
             elseif ($rawPath -eq "/api/orders/advance" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
-                    $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                    $found = $null
-                    foreach ($o in $orders) {
-                        if ($o.id -eq $bodyObj.id) {
-                            $o.step = 3
-                            $o.stepLabel = "Pièce livrée au Garage · Montage & Essai en cours (48h)"
-                            $o.actionRequired = "Mécanicien : Tester la pièce sur le véhicule et valider conformité"
-                            $o.timeline = "Remise effectuée au coursier avec code " + $o.pickupCode + ". Délai d'essai démarré."
-                            $found = $o
-                        }
-                    }
-                    Helper-WriteJsonFile "orders.json" $orders
-
+                    $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
+                    $found = Helper-GetOrderById $oid
                     if ($null -ne $found) {
+                        $found.step = 3
+                        $found.stepLabel = "Pièce livrée au Garage · Montage & Essai en cours (48h)"
+                        $found.actionRequired = "Mécanicien : Tester la pièce sur le véhicule et valider conformité"
+                        $found.timeline = "Remise effectuée au coursier avec code " + $found.pickupCode + ". Délai d'essai 48h démarré."
+
+                        Helper-SupabasePatch ("orders?id=eq." + [Uri]::EscapeDataString($found.id)) @{
+                            step = 3; step_label = $found.stepLabel; action_required = $found.actionRequired; timeline = $found.timeline
+                        }
                         Helper-LogActivity "seller" $found.vendorName "COURIER_PICKUP" ("Pièce remise au coursier pour " + $found.id + " contre code " + $found.pickupCode) 0 "local_shipping"
                         Helper-LogActivity "platform" "Plateforme Difonsé" "TEST_PERIOD_STARTED" ("Délai d'essai 48h démarré pour " + $found.id) 0 "timer"
+                        Helper-NotifyBothParties $found "ORDER_ADVANCE"
                     }
-
                     $respObj = @{ success = $true; order = $found }
                 }
             }
-            # 9. POST /api/orders/confirm (Mechanic confirms conformity & transaction closes)
+            # 9. POST /api/orders/confirm (Persiste dans Supabase + notifications bilatérales)
             elseif ($rawPath -eq "/api/orders/confirm" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
-                    $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                    $found = $null
-                    foreach ($o in $orders) {
-                        if ($o.id -eq $bodyObj.id) {
-                            $o.step = 4
-                            $o.stepLabel = "Pièce Conforme Validée · Transaction Clôturée"
-                            $o.actionRequired = "Aucune action requise (Terminé)"
-                            $o.timeline = "Validé conforme par le mécanicien au garage. Transaction finalisée avec succès (Vendeur payé directement à la commande)."
-                            $found = $o
+                    $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
+                    $found = Helper-GetOrderById $oid
+                    if ($null -ne $found) {
+                        $found.step = 4
+                        $found.stepLabel = "Pièce Conforme Validée · Transaction Clôturée"
+                        $found.actionRequired = "Aucune action requise (Terminé)"
+                        $found.timeline = "Validé conforme par le mécanicien / superviseur. Transaction finalisée avec succès."
+
+                        Helper-SupabasePatch ("orders?id=eq." + [Uri]::EscapeDataString($found.id)) @{
+                            step = 4; step_label = $found.stepLabel; action_required = $found.actionRequired; timeline = $found.timeline
                         }
+                        Helper-LogActivity "buyer" $found.clientName "CONFORMITY_CONFIRMED" ("Montage validé conforme pour " + $found.id) 0 "verified"
+                        Helper-LogActivity "platform" "Plateforme Difonsé" "TRANSACTION_FINALIZED" ("Transaction " + $found.id + " clôturée : Vendeur " + $found.vendorName + " rémunéré directement") 0 "task_alt"
+                        Helper-NotifyBothParties $found "ORDER_CONFIRMED"
                     }
-                    Helper-WriteJsonFile "orders.json" $orders
-
-                    $users = (Helper-ReadJsonFile "users.json") | ConvertFrom-Json
-                    foreach ($u in $users) {
-                        if ($u.shopName -eq $found.vendorName -or $u.id -eq $found.vendorId) {
-                            if ($found.vendorPaymentStatus -ne "PAID_DIRECT") {
-                                $vNet = if ($null -ne $found.vendorNetPrice) { [int]$found.vendorNetPrice } else { [int]$found.vendorBankPrice }
-                                $u.availableBalance += $vNet
-                                $u.totalSales += $vNet
-                            }
-                        }
-                    }
-                    Helper-WriteJsonFile "users.json" $users
-
-                    Helper-LogActivity "buyer" $found.clientName "CONFORMITY_CONFIRMED" ("Montage validé conforme pour " + $found.id) 0 "verified"
-                    Helper-LogActivity "platform" "Plateforme Difonsé" "TRANSACTION_FINALIZED" ("Transaction " + $found.id + " clôturée : Vendeur " + $found.vendorName + " rémunéré directement, retainer encaissé") 0 "task_alt"
-
                     $respObj = @{ success = $true; order = $found }
                 }
             }
-            # 9b. POST /api/orders/return (Garantie de conformité 2 jours max : Retour pièce non conforme & Remboursement)
+            # 9b. POST /api/orders/return (Persiste dans Supabase + notifications bilatérales)
             elseif ($rawPath -eq "/api/orders/return" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
-                    $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                    $orderId = if ($bodyObj.id) { $bodyObj.id } else { $bodyObj.orderId }
-                    $found = $null
-                    foreach ($o in $orders) {
-                        if ($o.id -eq $orderId) {
-                            Helper-SetProp $o "step" 5
-                            Helper-SetProp $o "status" "RETURNED_REFUNDED"
-                            Helper-SetProp $o "stepLabel" "Pièce Non Conforme Retournée · Remboursement Effectué (Garantie 2 Jours)"
-                            Helper-SetProp $o "actionRequired" "Coursier Tiak-Tiak : Restituer la pièce au vendeur · Acheteur remboursé via Wave/OM"
-                            $reasonText = if ($bodyObj.reason) { $bodyObj.reason } else { "Pièce non conforme retournée" }
-                            Helper-SetProp $o "timeline" ("Garantie conformité 2 jours invoquée : " + $reasonText + ". Remboursement intégral de " + $o.totalPaid + " FCFA exécuté vers l'acheteur via " + $o.provider + ".")
-                            $found = $o
-                        }
-                    }
-                    Helper-WriteJsonFile "orders.json" $orders
-
+                    $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
+                    $found = Helper-GetOrderById $oid
                     if ($null -ne $found) {
-                        $payouts = (Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json
-                        if ($null -eq $payouts) { $payouts = @() }
+                        $reasonText = if ($bodyObj.reason) { [string]$bodyObj.reason } else { "Pièce non conforme retournée" }
+                        $found.step = 5
+                        $found.vendorPaymentStatus = "RETURNED_REFUNDED"
+                        $found.stepLabel = "Pièce Non Conforme Retournée · Remboursement Effectué (Garantie 2 Jours)"
+                        $found.actionRequired = "Coursier Tiak-Tiak : Restituer la pièce au vendeur · Acheteur remboursé via Wave/OM"
+                        $found.timeline = "Garantie conformité 2 jours invoquée : $reasonText. Remboursement intégral de $($found.totalPaid) FCFA exécuté."
 
-                        $newRefund = [PSCustomObject]@{
-                            id = "PAY-REF-" + (Get-Random -Minimum 1000 -Maximum 9999)
-                            vendor = $found.clientName
-                            phone = if ($found.clientPhone) { $found.clientPhone } else { "+221 77 450 12 34" }
-                            amount = [int]$found.totalPaid
-                            provider = if ($found.provider) { $found.provider } else { "Wave" }
-                            status = "COMPLETED"
-                            statusLabel = "Remboursement Exécuté (Garantie 2 Jours)"
-                            type = "REFUND_NON_COMPLIANT_PART"
-                            orderId = $found.id
-                            createdAt = [DateTime]::UtcNow.ToString("o")
+                        Helper-SupabasePatch ("orders?id=eq." + [Uri]::EscapeDataString($found.id)) @{
+                            step = 5; step_label = $found.stepLabel; action_required = $found.actionRequired; timeline = $found.timeline; vendor_payment_status = "RETURNED_REFUNDED"
                         }
-
-                        $allPayouts = @($newRefund) + @($payouts)
-                        Helper-WriteJsonFile "payouts.json" $allPayouts
-
-                        Helper-LogActivity "buyer" $found.clientName "PART_RETURN_REQUESTED" ("Retour pièce non conforme sous garantie 2 jours pour " + $found.id + " (" + $found.partName + ")") $found.totalPaid "replay"
-                        Helper-LogActivity "platform" "Plateforme Difonsé" "BUYER_REFUNDED" ("Remboursement intégral effectué : " + $found.totalPaid + " FCFA à " + $found.clientName + " via " + $found.provider + " (Garantie 48h conformité)") $found.totalPaid "payments"
-                        Helper-LogActivity "seller" $found.vendorName "RETURN_DISPATCHED" ("Coursier Tiak-Tiak mandaté pour restitution de " + $found.partName + " au vendeur") 0 "local_shipping"
+                        Helper-LogActivity "buyer" $found.clientName "PART_RETURN_REQUESTED" ("Retour pièce non conforme sous garantie 2 jours pour " + $found.id) $found.totalPaid "replay"
+                        Helper-LogActivity "platform" "Plateforme Difonsé" "BUYER_REFUNDED" ("Remboursement intégral effectué : " + $found.totalPaid + " FCFA à " + $found.clientName) $found.totalPaid "payments"
+                        Helper-NotifyBothParties $found "ORDER_RETURNED" $reasonText
                     }
-
                     $respObj = @{ success = $true; order = $found }
                 }
             }
-            # 9c. POST /api/orders/cancel (Super Admin cancels order and refunds buyer)
+            # 9c. POST /api/orders/cancel (Annulation par l'acheteur OU Super Admin + Supabase + notifications bilatérales)
             elseif ($rawPath -eq "/api/orders/cancel" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
-                    $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                    $orderId = if ($bodyObj.id) { $bodyObj.id } else { $bodyObj.orderId }
-                    $found = $null
-                    foreach ($o in $orders) {
-                        if ($o.id -eq $orderId) {
-                            Helper-SetProp $o "step" 5
-                            Helper-SetProp $o "status" "CANCELLED"
-                            Helper-SetProp $o "vendorPaymentStatus" "CANCELLED_REFUNDED"
-                            Helper-SetProp $o "stepLabel" "Commande Annulée par le Super Admin · Acheteur Remboursé"
-                            Helper-SetProp $o "actionRequired" ("Superviseur : Commande annulée. Remboursement intégral acheteur via " + $o.provider)
-                            $reasonText = if ($bodyObj.reason) { $bodyObj.reason } else { "Annulation par le Superviseur Difonsé" }
-                            Helper-SetProp $o "timeline" ("Commande annulée par le Super Admin : " + $reasonText + ". Remboursement de " + $o.totalPaid + " FCFA exécuté vers l'acheteur via " + $o.provider + ".")
-                            $found = $o
-                        }
-                    }
-                    Helper-WriteJsonFile "orders.json" $orders
-
+                    $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
+                    $cancelledBy = if ($bodyObj.cancelledBy) { ([string]$bodyObj.cancelledBy).ToLower() } else { "admin" }
+                    $found = Helper-GetOrderById $oid
                     if ($null -ne $found) {
-                        $users = (Helper-ReadJsonFile "users.json") | ConvertFrom-Json
-                        foreach ($u in $users) {
-                            if ($u.shopName -eq $found.vendorName -or $u.id -eq $found.vendorId -or ($found.vendorCode -and $u.vendorCode -eq $found.vendorCode)) {
-                                $vNet = if ($null -ne $found.vendorNetPrice) { [int]$found.vendorNetPrice } else { [int]$found.vendorBankPrice }
-                                $ret = if ($null -ne $found.platformRetainer) { [int]$found.platformRetainer } else { [int]$found.commission }
-                                Helper-SetProp $u "availableBalance" ([Math]::Max(0, [int]$u.availableBalance - $vNet))
-                                Helper-SetProp $u "totalSales" ([Math]::Max(0, [int]$u.totalSales - $vNet))
-                                Helper-SetProp $u "totalRetainerPaid" ([Math]::Max(0, [int]$u.totalRetainerPaid - $ret))
-                            }
+                        $reasonText = if ($bodyObj.reason) { [string]$bodyObj.reason } elseif ($cancelledBy -eq "buyer") { "Annulation demandée par l'acheteur" } else { "Annulation par le Superviseur Difonsé" }
+                        $found.step = 5
+                        $found.vendorPaymentStatus = if ($cancelledBy -eq "buyer") { "CANCELLED_BY_BUYER" } else { "CANCELLED_REFUNDED" }
+                        $found.stepLabel = if ($cancelledBy -eq "buyer") { "Commande Annulée par l'Acheteur · Remboursement Déclenché" } else { "Commande Annulée par le Super Admin · Acheteur Remboursé" }
+                        $found.actionRequired = "Commande annulée. Remboursement intégral acheteur via " + $found.provider
+                        $found.timeline = "$($found.stepLabel) : $reasonText. Remboursement de $($found.totalPaid) FCFA exécuté."
+
+                        Helper-SupabasePatch ("orders?id=eq." + [Uri]::EscapeDataString($found.id)) @{
+                            step = 5; step_label = $found.stepLabel; action_required = $found.actionRequired; timeline = $found.timeline; vendor_payment_status = $found.vendorPaymentStatus
                         }
-                        Helper-WriteJsonFile "users.json" $users
-
-                        $payouts = (Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json
-                        if ($null -eq $payouts) { $payouts = @() }
-
-                        $newRefund = [PSCustomObject]@{
-                            id = "PAY-CAN-" + (Get-Random -Minimum 1000 -Maximum 9999)
-                            vendor = $found.clientName
-                            phone = if ($found.clientPhone) { $found.clientPhone } else { "+221 77 450 12 34" }
-                            amount = [int]$found.totalPaid
-                            provider = if ($found.provider) { $found.provider } else { "Wave" }
-                            status = "COMPLETED"
-                            statusLabel = "Commande Annulée · Remboursement Effectué"
-                            type = "ORDER_CANCELLED_REFUND"
-                            orderId = $found.id
-                            createdAt = [DateTime]::UtcNow.ToString("o")
-                        }
-                        $allPayouts = @($newRefund) + @($payouts)
-                        Helper-WriteJsonFile "payouts.json" $allPayouts
-
-                        Helper-LogActivity "platform" "Super Admin" "ORDER_CANCELLED" ("Commande " + $found.id + " annulée par le superviseur. Remboursement intégral de " + $found.totalPaid + " FCFA déclenché.") $found.totalPaid "cancel"
-
-                        Helper-SupabasePost "orders" @{
-                            id = $found.id
-                            step = 5
-                            step_label = $found.stepLabel
-                            action_required = $found.actionRequired
-                            timeline = $found.timeline
-                            vendor_payment_status = "CANCELLED_REFUNDED"
-                        }
+                        $actSec = if ($cancelledBy -eq "buyer") { "buyer" } else { "platform" }
+                        $actWho = if ($cancelledBy -eq "buyer") { $found.clientName } else { "Super Admin" }
+                        $actCode = if ($cancelledBy -eq "buyer") { "ORDER_CANCELLED_BY_BUYER" } else { "ORDER_CANCELLED" }
+                        Helper-LogActivity $actSec $actWho $actCode ("Commande " + $found.id + " annulée (" + $reasonText + "). Remboursement de " + $found.totalPaid + " FCFA déclenché.") $found.totalPaid "cancel"
+                        Helper-NotifyBothParties $found "ORDER_CANCELLED" $reasonText $cancelledBy
                     }
-
                     $respObj = @{ success = $true; order = $found }
                 }
             }
@@ -1628,26 +1648,69 @@ while ($listener.IsListening) {
                     $respObj = @{ success = $true; profile = $profItem }
                 }
             }
-            # 20. POST /api/notifications (Envoi & archivage notification SMS / Email après commande)
+            # 20-A. GET /api/notifications (Notifications pour acheteur ou vendeur)
+            elseif ($rawPath -eq "/api/notifications" -and $request.HttpMethod -eq "GET") {
+                $roleQ = ([string]$request.QueryString["role"]).ToLower()
+                $phoneQ = ([string]$request.QueryString["phone"]) -replace '[^0-9]', ''
+                if ($phoneQ.Length -gt 9) { $phoneQ = $phoneQ.Substring($phoneQ.Length - 9) }
+                $emailQ = ([string]$request.QueryString["email"]).Trim().ToLower()
+                $vCodeQ = ([string]$request.QueryString["vendorCode"]).Trim()
+
+                $qStr = "notifications?select=*&order=created_at.desc&limit=100"
+                if ($roleQ) { $qStr += "&recipient_role=eq." + [Uri]::EscapeDataString($roleQ) }
+                $rows = Helper-SupabaseGet $qStr
+                if ($null -eq $rows) { $rows = @() }
+
+                $filtered = @($rows | Where-Object {
+                    if ($roleQ -eq "seller") {
+                        $nPh = ([string]$_.recipient_phone) -replace '[^0-9]', ''
+                        if ($nPh.Length -gt 9) { $nPh = $nPh.Substring($nPh.Length - 9) }
+                        if ($vCodeQ -and $_.vendor_code -eq $vCodeQ) { return $true }
+                        if ($phoneQ -and $nPh -and $nPh -eq $phoneQ) { return $true }
+                        return (-not $vCodeQ -and -not $phoneQ)
+                    } elseif ($roleQ -eq "buyer") {
+                        $nPh = ([string]$_.recipient_phone) -replace '[^0-9]', ''
+                        if ($nPh.Length -gt 9) { $nPh = $nPh.Substring($nPh.Length - 9) }
+                        $nEm = ([string]$_.recipient_email).Trim().ToLower()
+                        if ($phoneQ -and $nPh -and $nPh -eq $phoneQ) { return $true }
+                        if ($emailQ -and $nEm -and $nEm -eq $emailQ) { return $true }
+                        return (-not $phoneQ -and -not $emailQ)
+                    }
+                    return $true
+                })
+                $respObj = $filtered
+            }
+            # 20-B. POST /api/notifications/read
+            elseif ($rawPath -eq "/api/notifications/read" -and $request.HttpMethod -eq "POST") {
+                if ($bodyObj -and $bodyObj.id) {
+                    Helper-SupabasePatch ("notifications?id=eq." + [Uri]::EscapeDataString([string]$bodyObj.id)) @{ is_read = $true }
+                } elseif ($bodyObj -and $bodyObj.ids) {
+                    foreach ($nid in @($bodyObj.ids)) {
+                        Helper-SupabasePatch ("notifications?id=eq." + [Uri]::EscapeDataString([string]$nid)) @{ is_read = $true }
+                    }
+                }
+                $respObj = @{ success = $true }
+            }
+            # 20-C. POST /api/notifications
             elseif ($rawPath -eq "/api/notifications" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
-                    $notifs = @((Helper-ReadJsonFile "notifications.json") | ConvertFrom-Json)
-                    $newNotif = [PSCustomObject]@{
-                        id = "ntf_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-                        orderId = if ($bodyObj.orderId) { [string]$bodyObj.orderId } else { "" }
-                        recipientName = if ($bodyObj.recipientName) { [string]$bodyObj.recipientName } else { "Client" }
-                        recipientPhone = if ($bodyObj.recipientPhone) { [string]$bodyObj.recipientPhone } else { "" }
-                        recipientEmail = if ($bodyObj.recipientEmail) { [string]$bodyObj.recipientEmail } else { "" }
+                    $row = @{
+                        order_id = if ($bodyObj.orderId) { [string]$bodyObj.orderId } else { "" }
+                        recipient_role = if ($bodyObj.recipientRole) { [string]$bodyObj.recipientRole } else { "buyer" }
+                        recipient_name = if ($bodyObj.recipientName) { [string]$bodyObj.recipientName } else { "Client" }
+                        recipient_phone = if ($bodyObj.recipientPhone) { [string]$bodyObj.recipientPhone } else { "" }
+                        recipient_email = if ($bodyObj.recipientEmail) { [string]$bodyObj.recipientEmail } else { "" }
+                        vendor_code = if ($bodyObj.vendorCode) { [string]$bodyObj.vendorCode } else { $null }
                         channel = if ($bodyObj.channel) { [string]$bodyObj.channel } else { "sms" }
                         subject = if ($bodyObj.subject) { [string]$bodyObj.subject } else { "Confirmation commande Difonsé" }
                         message = if ($bodyObj.message) { [string]$bodyObj.message } else { "" }
                         status = "SENT"
-                        createdAt = [DateTime]::UtcNow.ToString("o")
+                        is_read = $false
+                        created_at = [DateTime]::UtcNow.ToString("o")
                     }
-                    $notifs = @($newNotif) + $notifs
-                    Helper-WriteJsonFile "notifications.json" $notifs
-                    Helper-LogActivity "platform" $newNotif.recipientName "NOTIFICATION_SENT" ("Notification " + $newNotif.channel.ToUpper() + " envoyée pour " + $newNotif.orderId + " (" + $newNotif.recipientPhone + $(if ($newNotif.recipientEmail) { " / " + $newNotif.recipientEmail } else { "" }) + ")") 0 "mark_email_read"
-                    $respObj = @{ success = $true; notification = $newNotif }
+                    Helper-SupabasePost "notifications" $row
+                    Helper-LogActivity "platform" $row.recipient_name "NOTIFICATION_SENT" ("Notification " + $row.recipient_role.ToUpper() + " envoyée pour " + $row.order_id) 0 "mark_email_read"
+                    $respObj = @{ success = $true; notification = $row }
                 }
             }
             # 21. POST /api/admin/login (Authentification sécurisée Super Admin)
