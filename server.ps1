@@ -660,7 +660,7 @@ function Helper-NotifyBothParties($ord, [string]$eventType, [string]$reason = ""
         "ORDER_CONFIRMED" {
             $bSub = "Commande $oid validée conforme"
             $bMsg = "Merci ! La conformité de votre pièce « $part » ($oid) est validée. Transaction clôturée."
-            $sSub = "Transaction $oid clôturée conforme ✓"
+            $sSub = "Transaction $oid clôturée conforme (OK)"
             $sMsg = "Conformité validée pour « $part » ($oid). Vente définitivement clôturée ($vNet FCFA net)."
         }
         "ORDER_RETURNED" {
