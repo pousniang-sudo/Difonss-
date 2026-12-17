@@ -575,7 +575,7 @@ module.exports = async function handler(req, res) {
     liveOrders.forEach(o => {
       if (o.step >= 5) return; // Exclure annulées / retournées du GMV actif
       totGmv += (o.totalPaid || 0);
-      const ret = (o.platformRetainer != null) ? o.platformRetainer : (o.commission || Math.round((o.vendorBankPrice || 0) * 0.10));
+      const ret = (o.platformRetainer != null) ? o.platformRetainer : (o.commission || Math.round((o.vendorBankPrice || 0) * 0.05));
       totRetainer += ret;
       const vNet = (o.vendorNetPrice != null) ? o.vendorNetPrice : (o.vendorBankPrice || (o.totalPaid - ret));
       totVendorPayouts += vNet;
@@ -637,7 +637,7 @@ module.exports = async function handler(req, res) {
   if (route === '/products' && req.method === 'POST') {
     const body = await parseBody();
     const bPrice = Number(body.bankPrice) || 0;
-    const comm = Math.round(bPrice * 0.10);
+    const comm = Math.round(bPrice * 0.05);
     const pubPrice = bPrice + comm;
 
     const img = (body.image && typeof body.image === 'string') ? body.image.trim() : "";
@@ -756,7 +756,7 @@ module.exports = async function handler(req, res) {
     if (!body || !body.id) return sendJson(400, { error: "ID de pièce requis" });
     const found = products.find(p => p.id === body.id);
     const bPrice = body.bankPrice != null ? (Number(body.bankPrice) || 0) : (found ? Number(found.bankPrice) || 0 : 0);
-    const comm = Math.round(bPrice * 0.10);
+    const comm = Math.round(bPrice * 0.05);
     const pubPrice = bPrice + comm;
     const condVal = body.condition || (found ? found.condition : "occasion");
     const condLbl = condVal === "neuf" ? "Neuf d'Origine OEM" : (condVal === "occasion" ? "Occasion Testée" : "Adaptable Certifié");
@@ -853,7 +853,7 @@ module.exports = async function handler(req, res) {
       const pkCode = item.pickupCode || (rawItems.length === 1 && body.pickupCode) || ("PK-" + Math.floor(100 + Math.random() * 900));
       const ordCreatedAt = item.createdAt || body.createdAt || new Date().toISOString();
       const vBank = Number(item.vendorBankPrice) || Number(item.vendorNetPrice) || Number(item.bankPrice) || 0;
-      const retainer = Number(item.platformRetainer) || Number(item.commission) || Math.round(vBank * 0.10);
+      const retainer = Number(item.platformRetainer) || Number(item.commission) || Math.round(vBank * 0.05);
       const total = Number(item.totalPaid) || (vBank + retainer);
 
       const clientFirstName = item.clientFirstName || body.clientFirstName || (body.clientName ? body.clientName.split(' ')[0] : 'Acheteur');

@@ -247,7 +247,7 @@
 
         <div class="bg-admin-card p-4 rounded-2xl border border-admin-border space-y-2">
           <div class="flex items-center justify-between text-admin-gold text-xs font-bold">
-            <span>RETAINERS DIFONSÉ (10%)</span>
+            <span>RETAINERS DIFONSÉ (5%)</span>
             <span class="material-symbols-outlined text-admin-gold text-[20px]">savings</span>
           </div>
           <div class="text-2xl font-black text-admin-gold price-num" id="stat-commissions">0 FCFA</div>
@@ -317,7 +317,7 @@
                 <th class="py-3 px-4">Acheteur &amp; Garage</th>
                 <th class="py-3 px-4">Vendeur &amp; Hub</th>
                 <th class="py-3 px-4">Prix Client</th>
-                <th class="py-3 px-4">Retainer (10%)</th>
+                <th class="py-3 px-4">Retainer (5%)</th>
                 <th class="py-3 px-4">Net Vendeur Payé</th>
                 <th class="py-3 px-4">Statut &amp; Garantie</th>
                 <th class="py-3 px-4 text-right">Action Requise</th>
@@ -1777,7 +1777,7 @@
       (adminOrders || []).forEach(o => {
         if (Number(o.step) >= 5) return;
         const total = Number(o.totalPaid) || 0;
-        const ret = o.platformRetainer != null ? Number(o.platformRetainer) : (Number(o.commission) || Math.round(total * 0.10));
+        const ret = o.platformRetainer != null ? Number(o.platformRetainer) : (Number(o.commission) || Math.round(total * 0.05));
         const vNet = o.vendorNetPrice != null ? Number(o.vendorNetPrice) : (Number(o.vendorBankPrice) || Math.max(0, total - ret));
         totGmv += total;
         totRetainer += ret;
@@ -1833,7 +1833,7 @@
         let statusText = o.stepLabel || "En cours";
         let actionButton = "";
 
-        const retainer = o.platformRetainer != null ? o.platformRetainer : (o.commission || Math.round((Number(o.vendorBankPrice) || Number(o.totalPaid) || 0) * 0.10));
+        const retainer = o.platformRetainer != null ? o.platformRetainer : (o.commission || Math.round((Number(o.vendorBankPrice) || Number(o.totalPaid) || 0) * 0.05));
         const netVendor = o.vendorNetPrice != null ? o.vendorNetPrice : ((Number(o.vendorBankPrice) || Number(o.totalPaid) || 0) - retainer);
 
         if (o.step === 2) {
@@ -2259,7 +2259,7 @@
       if (partOem) partOem.innerText = prod ? `OEM : ${prod.oem || 'Standard'}` : '';
 
       // Financier
-      const retainer = order.platformRetainer != null ? order.platformRetainer : (order.commission || Math.round((Number(order.totalPaid) || 0) * 0.10));
+      const retainer = order.platformRetainer != null ? order.platformRetainer : (order.commission || Math.round((Number(order.totalPaid) || 0) * 0.05));
       const netVendor = order.vendorNetPrice != null ? order.vendorNetPrice : (order.vendorBankPrice || ((Number(order.totalPaid) || 0) - retainer));
       
       document.getElementById("modal-order-fin-total").innerText = formatCFA(order.totalPaid || 0);
@@ -2605,12 +2605,12 @@
 
       if (vendorOrds.length > 0) {
         totalSales = vendorOrds.reduce((sum, o) => sum + (Number(o.totalPaid) || Number(o.vendorNetPrice) || 0), 0);
-        totalRetainers = vendorOrds.reduce((sum, o) => sum + (Number(o.platformRetainer) || Number(o.commission) || Math.round((Number(o.totalPaid) || 0) * 0.10)), 0);
+        totalRetainers = vendorOrds.reduce((sum, o) => sum + (Number(o.platformRetainer) || Number(o.commission) || Math.round((Number(o.totalPaid) || 0) * 0.05)), 0);
         netBalance = totalSales - totalRetainers;
       } else {
         totalSales = Number(vendor.total_sales || vendor.totalSales) || 0;
         netBalance = Number(vendor.available_balance != null ? vendor.available_balance : vendor.availableBalance) || 0;
-        totalRetainers = Math.round(totalSales * 0.10);
+        totalRetainers = Math.round(totalSales * 0.05);
       }
 
       // Remplissage DOM
@@ -2646,8 +2646,8 @@
         piecesTbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500 italic">Aucune pièce publiée par ce vendeur au catalogue.</td></tr>`;
       } else {
         piecesTbody.innerHTML = vendorProds.map(p => {
-          const net = p.bankPrice || Math.round((p.publicPrice || 0) / 1.10);
-          const pub = p.publicPrice || (net + Math.round(net * 0.10));
+          const net = p.bankPrice || Math.round((p.publicPrice || 0) / 1.05);
+          const pub = p.publicPrice || (net + Math.round(net * 0.05));
           const cond = p.conditionLabel || (p.condition === 'neuf' ? "Neuf OEM" : "Occasion Testée");
           return `
             <tr class="hover:bg-slate-800/40">
@@ -2679,7 +2679,7 @@
       } else {
         ordersTbody.innerHTML = vendorOrds.map(o => {
           const net = o.vendorNetPrice || o.vendorBankPrice || (o.totalPaid - (o.platformRetainer || 0));
-          const ret = o.platformRetainer || o.commission || Math.round((o.totalPaid || 0) * 0.10);
+          const ret = o.platformRetainer || o.commission || Math.round((o.totalPaid || 0) * 0.05);
           return `
             <tr class="hover:bg-slate-800/40">
               <td class="py-2.5 px-3 font-mono font-bold text-orange-400">${o.id}</td>
@@ -3579,7 +3579,7 @@
           <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-[#ff4500]/40 space-y-1">
             <span class="text-[10px] font-bold text-orange-400 uppercase block">Retainers Difonsé</span>
             <div id="modal-vendor-kpi-retainers" class="text-base font-black text-orange-400 price-num">0 FCFA</div>
-            <span class="text-[9px] text-orange-400">10% commission retenue</span>
+            <span class="text-[9px] text-orange-400">5% commission retenue</span>
           </div>
           <div class="p-3.5 rounded-2xl bg-[#0e121d] border border-[#20273a] space-y-1">
             <span class="text-[10px] font-bold text-slate-400 uppercase block">Pièces &amp; Ventes</span>
@@ -3613,7 +3613,7 @@
                     <th class="py-2.5 px-3">OEM / Réf</th>
                     <th class="py-2.5 px-3">État</th>
                     <th class="py-2.5 px-3 text-right">Prix Net Vendeur</th>
-                    <th class="py-2.5 px-3 text-right">Prix Client (+10%)</th>
+                    <th class="py-2.5 px-3 text-right">Prix Client (+5%)</th>
                     <th class="py-2.5 px-3 text-center">Stock</th>
                   </tr>
                 </thead>
@@ -3634,7 +3634,7 @@
                     <th class="py-2.5 px-3">Pièce Vendue</th>
                     <th class="py-2.5 px-3">Acheteur &amp; Livraison</th>
                     <th class="py-2.5 px-3 text-right">Net Vendeur</th>
-                    <th class="py-2.5 px-3 text-right">Retainer 10%</th>
+                    <th class="py-2.5 px-3 text-right">Retainer 5%</th>
                     <th class="py-2.5 px-3 text-center">Statut</th>
                   </tr>
                 </thead>
@@ -3747,7 +3747,7 @@
                 <span id="modal-order-fin-total" class="font-black text-white text-xs price-num">0 FCFA</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-[10px] text-orange-400">Retainer Difonsé (10%) :</span>
+                <span class="text-[10px] text-orange-400">Retainer Difonsé (5%) :</span>
                 <span id="modal-order-fin-retainer" class="font-black text-orange-400 text-xs price-num">0 FCFA</span>
               </div>
               <div class="flex items-center justify-between border-t border-[#1b2336] pt-1">

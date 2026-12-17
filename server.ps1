@@ -811,7 +811,7 @@ while ($listener.IsListening) {
                 foreach ($o in $orders) {
                     if ([int]$o.step -ge 5) { continue }
                     $totGmv += [int]$o.totalPaid
-                    $ret = if ($null -ne $o.platformRetainer) { [int]$o.platformRetainer } elseif ($null -ne $o.commission) { [int]$o.commission } else { [int][Math]::Round($o.vendorBankPrice * 0.10) }
+                    $ret = if ($null -ne $o.platformRetainer) { [int]$o.platformRetainer } elseif ($null -ne $o.commission) { [int]$o.commission } else { [int][Math]::Round($o.vendorBankPrice * 0.05) }
                     $totRetainer += $ret
                     $vNet = if ($null -ne $o.vendorNetPrice) { [int]$o.vendorNetPrice } elseif ($null -ne $o.vendorBankPrice) { [int]$o.vendorBankPrice } else { ([int]$o.totalPaid - $ret) }
                     $totVendorPayouts += $vNet
@@ -888,7 +888,7 @@ while ($listener.IsListening) {
                     if ($null -eq $prods) { $prods = @() }
 
                     $bPrice = [int]$bodyObj.bankPrice
-                    $comm = [Math]::Round($bPrice * 0.10)
+                    $comm = [Math]::Round($bPrice * 0.05)
                     $pubPrice = $bPrice + $comm
                     $oemCode = if ($bodyObj.oem) { $bodyObj.oem } else { "OEM-" + (Get-Random -Minimum 1000 -Maximum 9999) }
                     $veh = if ($bodyObj.vehicle) { $bodyObj.vehicle } else { "Toyota Hilux Vigo 2.5 D-4D" }
@@ -1016,7 +1016,7 @@ while ($listener.IsListening) {
                     $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
                     $found = $prods | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
                     $bPrice = if ($null -ne $bodyObj.bankPrice) { [int]$bodyObj.bankPrice } elseif ($found) { [int]$found.bankPrice } else { 0 }
-                    $comm = [int][Math]::Round($bPrice * 0.10)
+                    $comm = [int][Math]::Round($bPrice * 0.05)
                     $pubPrice = $bPrice + $comm
                     $condVal = if ($bodyObj.condition) { [string]$bodyObj.condition } elseif ($found) { [string]$found.condition } else { "occasion" }
                     $condLbl = if ($condVal -eq "neuf") { "Neuf d'Origine OEM" } elseif ($condVal -eq "occasion") { "Occasion Testée" } else { "Adaptable Certifié" }
@@ -1113,7 +1113,7 @@ while ($listener.IsListening) {
                         $cStatus = if ($item.solvencyStatus) { $item.solvencyStatus } elseif ($bodyObj.solvencyStatus) { $bodyObj.solvencyStatus } else { "Solvable Vérifié" }
 
                         $vBank = if ($null -ne $item.vendorNetPrice) { [int]$item.vendorNetPrice } elseif ($null -ne $item.vendorBankPrice) { [int]$item.vendorBankPrice } elseif ($null -ne $item.bankPrice) { [int]$item.bankPrice } else { 0 }
-                        $retainer = if ($null -ne $item.platformRetainer) { [int]$item.platformRetainer } elseif ($null -ne $item.commission) { [int]$item.commission } else { [int][Math]::Round($vBank * 0.10) }
+                        $retainer = if ($null -ne $item.platformRetainer) { [int]$item.platformRetainer } elseif ($null -ne $item.commission) { [int]$item.commission } else { [int][Math]::Round($vBank * 0.05) }
                         $total = if ($null -ne $item.totalPaid) { [int]$item.totalPaid } else { ($vBank + $retainer) }
                         $prov = if ($item.provider) { $item.provider } elseif ($bodyObj.provider) { $bodyObj.provider } else { "Wave" }
 
