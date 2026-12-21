@@ -1182,20 +1182,15 @@
 
           <!-- FORMULAIRE RAPIDE SIMPLE & INTUITIF -->
           <form id="seller-hero-form" onsubmit="handleSellerHeroAddPiece(event)" class="space-y-3 text-xs">
-            
-            <div>
-              <label class="block text-[11px] font-black text-slate-300 uppercase mb-1">Nom de la pièce :</label>
-              <input type="text" id="seller-piece-name" required placeholder="Ex: Plaquettes de frein avant, Alternateur 150A..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0a0d14] border-2 border-[#1e273a] font-extrabold text-sm text-white outline-none focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] transition-all" />
-            </div>
 
-            <!-- Rattachement au lexique Difonsé (§5.1) + Variantes clients (§5.3) -->
+            <!-- Champ unique Pièce (relié au lexique Difonsé + Variantes clients) -->
             <div class="grid grid-cols-1 gap-2 p-3 rounded-2xl bg-[#0a0d14] border border-[#1e273a]">
               <div>
                 <label class="block text-[10px] font-black text-emerald-400 uppercase mb-1 flex items-center gap-1">
                   <span class="material-symbols-outlined text-[13px]">menu_book</span>
-                  <span>Pièce standard du lexique (pour la recherche vocale) :</span>
+                  <span>Nom de la pièce (lexique Difonsé) :</span>
                 </label>
-                <input type="text" id="seller-piece-term" list="seller-part-terms-datalist" placeholder="Choisir dans le lexique (ex: Plaquettes de frein, Amortisseur...)" class="w-full px-3 py-2 rounded-xl bg-[#111625] border border-[#24304a] font-bold text-xs text-white outline-none focus:border-emerald-400 transition-all placeholder:text-slate-500" />
+                <input type="text" id="seller-piece-term" required list="seller-part-terms-datalist" placeholder="Choisir dans le lexique (ex: Plaquettes de frein, Amortisseur...)" class="w-full px-3 py-2.5 rounded-xl bg-[#111625] border-2 border-[#24304a] font-extrabold text-sm text-white outline-none focus:border-emerald-400 transition-all placeholder:text-slate-500" />
                 <datalist id="seller-part-terms-datalist"></datalist>
               </div>
               <div>
@@ -5518,8 +5513,8 @@
       closeSellerHistoryModal();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setTimeout(() => {
-        const nameInp = document.getElementById("seller-piece-name");
-        if (nameInp) nameInp.focus();
+        const termInp = document.getElementById("seller-piece-term");
+        if (termInp) termInp.focus();
       }, 280);
     }
 
@@ -5971,11 +5966,17 @@
       extractedName = extractedName.replace(/toyota|hilux|vigo|corolla|peugeot|fcfa|mille|franc/gi, "").trim();
       if (!extractedName) extractedName = text;
 
-      const nameInput = document.getElementById("seller-piece-name");
+      const termInput = document.getElementById("seller-piece-term");
       const carInput = document.getElementById("seller-piece-car");
       const priceInput = document.getElementById("seller-bank-price");
 
-      if (nameInput) nameInput.value = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
+      let finalPieceLabel = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
+      if (window.DifonseVoiceEngine && Array.isArray(difonseLexiconTerms) && difonseLexiconTerms.length > 0) {
+        const autoMatch = window.DifonseVoiceEngine.matchProductToLexiconTerm(text, difonseLexiconTerms);
+        if (autoMatch && autoMatch.label) finalPieceLabel = autoMatch.label;
+      }
+
+      if (termInput) termInput.value = finalPieceLabel;
       if (carInput) carInput.value = extractedCar;
       if (extractedPrice && priceInput) {
         priceInput.value = extractedPrice;
@@ -6014,7 +6015,7 @@
     // PUBLICATION DE LA PIÈCE VIA LE HERO FORM
     async function handleSellerHeroAddPiece(e) {
       if (e) e.preventDefault();
-      const name = (document.getElementById("seller-piece-name").value || "").trim();
+      const name = (document.getElementById("seller-piece-term")?.value || "").trim();
       const carModel = (document.getElementById("seller-piece-car").value || "").trim();
       const carYear = (document.getElementById("seller-piece-year")?.value || "").trim();
       const condition = document.getElementById("seller-piece-condition").value;
