@@ -1111,49 +1111,11 @@
         </div>
       </header>
 
-      <!-- Contenu Vendeur Ultra-Simplifié : 2 Boutons & Mettre en Vente en Grand -->
+      <!-- Contenu Vendeur Ultra-Simplifié : Mettre en Vente en Grand -->
       <div class="p-3.5 space-y-4 flex-1 overflow-y-auto">
 
         <!-- ============================================================== -->
-        <!-- 1. LES DEUX BOUTONS CLÉS AU SOMMET : HISTORIQUE & SOLDE        -->
-        <!-- ============================================================== -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <!-- BOUTON 1 : HISTORIQUE DE MES VENTES (5 DERNIÈRES TRANSACTIONS) -->
-          <button type="button" onclick="openSellerHistoryModal()" class="auto-card p-3.5 rounded-2xl border-2 border-[#20273a] hover:border-[#ff4500]/70 text-left transition-all flex flex-col justify-between group active:scale-98 cursor-pointer hover:shadow-[0_4px_20px_rgba(255,69,0,0.15)]">
-            <div class="flex items-center justify-between w-full">
-              <div class="w-9 h-9 rounded-xl bg-[#1e130c] border border-[#ff4500]/40 text-[#ff4500] flex items-center justify-center font-black">
-                <span class="material-symbols-outlined text-[20px]">receipt_long</span>
-              </div>
-              <span class="text-[9px] bg-[#1e130c] text-orange-300 border border-[#ff4500]/40 px-2 py-0.5 rounded-full font-black uppercase">
-                5 Dernières
-              </span>
-            </div>
-            <div class="mt-2.5 space-y-0.5">
-              <span class="text-xs font-black text-white block group-hover:text-orange-400 transition-colors">Historique de mes Ventes</span>
-              <p class="text-[10px] text-slate-400 font-medium leading-tight">5 dernières ventes &amp; mes pièces</p>
-            </div>
-          </button>
-
-          <!-- BOUTON 2 : SOLDE DE MES TRANSACTIONS (LES 2 CHIFFRES CLÉS) -->
-          <button type="button" onclick="openSellerBalanceModal()" class="auto-card p-3.5 rounded-2xl border-2 border-[#20273a] hover:border-emerald-500/70 text-left transition-all flex flex-col justify-between group active:scale-98 cursor-pointer hover:shadow-[0_4px_20px_rgba(16,185,129,0.15)]">
-            <div class="flex items-center justify-between w-full">
-              <div class="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-black">
-                <span class="material-symbols-outlined text-[20px]">payments</span>
-              </div>
-              <span class="text-[9px] bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-black uppercase">
-                Encaissé
-              </span>
-            </div>
-            <div class="mt-2.5 space-y-0.5">
-              <span class="text-xs font-black text-white block group-hover:text-emerald-400 transition-colors">Solde de mes Ventes</span>
-              <div class="text-xs font-black text-emerald-400 price-num" id="seller-btn-balance-display">0 FCFA</div>
-              <p class="text-[10px] text-slate-400 leading-tight">Solde vendu &amp; retenue Difonsé</p>
-            </div>
-          </button>
-        </div>
-
-        <!-- ============================================================== -->
-        <!-- 2. EN GRAND AU CENTRE : METTRE EN VENTE UNE PIÈCE              -->
+        <!-- EN GRAND AU CENTRE : METTRE EN VENTE UNE PIÈCE                 -->
         <!-- ============================================================== -->
         <div class="auto-card rounded-3xl p-4 sm:p-5 border-2 border-[#20273a] space-y-4 relative overflow-hidden shadow-2xl">
           
