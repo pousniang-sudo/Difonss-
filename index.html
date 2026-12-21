@@ -832,99 +832,20 @@
 
         </div>
 
-        <!-- ========================================================== -->
-        <!-- SOUS-VUE 3 : SUIVI DES COMMANDES & COMPTE CLIENT           -->
-        <!-- ========================================================== -->
-        <div id="buyer-tabview-orders" class="hidden space-y-4">
-          
-          <!-- BANDEAU COMPTE CLIENT (Connecté vs Visiteur sans compte) -->
-          <div id="buyer-account-banner">
-            <!-- Injecté dynamiquement par renderBuyerOrders() -->
-          </div>
-
-          <!-- 5. SUIVI DE COMMANDES & ESSAI EN ATELIER 48H -->
-          <div class="auto-card rounded-3xl p-4 space-y-3 border-[#20273a]">
-            <div class="flex items-center justify-between border-b border-[#20273a] pb-2">
-              <div class="flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[18px] text-emerald-400">verified</span>
-                <h3 class="font-extrabold text-xs text-white">Historique de vos Commandes (Essai 48h)</h3>
-              </div>
-              <button onclick="loadBuyerData()" class="text-[10px] text-slate-400 hover:text-white font-bold transition-colors cursor-pointer">Actualiser</button>
-            </div>
-
-            <div id="buyer-orders-list" class="space-y-2.5">
-              <!-- Injecté dynamiquement : 0 historique sans compte -->
-            </div>
-          </div>
-
-          <!-- 6. PASSEPORT DE SOLVABILITÉ (Visible uniquement si client connecté) -->
-          <div id="buyer-passport-card" class="hidden auto-card-glow rounded-3xl p-4 shadow-xl border border-orange-500/30 space-y-3">
-            <div class="flex items-center justify-between border-b border-[#20273a] pb-2.5">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-xl bg-emerald-950 border border-emerald-700 text-emerald-400 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">verified_user</span>
-                </span>
-                <div>
-                  <h4 class="font-black text-xs text-white">Passeport de Solvabilité Client</h4>
-                  <p class="text-[9px] text-slate-400">Traçabilité nominative des commandes</p>
-                </div>
-              </div>
-              <button onclick="openSolvencyModal()" class="text-[10px] text-orange-400 hover:underline font-bold cursor-pointer">Voir détails</button>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="bg-[#0e1320] p-2.5 rounded-2xl border border-[#20273a]">
-                <span class="text-[9px] text-slate-400 uppercase font-bold block">Score Solvable</span>
-                <span class="text-sm font-black text-emerald-400" id="passport-score">98 / 100</span>
-                <span class="text-[8px] text-emerald-300 block font-bold">Certifié Wave</span>
-              </div>
-              <div class="bg-[#0e1320] p-2.5 rounded-2xl border border-[#20273a]">
-                <span class="text-[9px] text-slate-400 uppercase font-bold block">Commandes</span>
-                <span class="text-sm font-black text-white" id="passport-count">0</span>
-                <span class="text-[8px] text-slate-400 block">Enregistrées</span>
-              </div>
-              <div class="bg-[#0e1320] p-2.5 rounded-2xl border border-[#20273a]">
-                <span class="text-[9px] text-slate-400 uppercase font-bold block">Conformité</span>
-                <span class="text-sm font-black text-orange-400">100%</span>
-                <span class="text-[8px] text-slate-400 block">Garantie 48H</span>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-[#0a0d14] rounded-2xl border border-[#20273a] text-[10px] text-slate-300 flex items-start gap-2">
-              <span class="material-symbols-outlined text-[15px] text-emerald-400 shrink-0 mt-0.5">check_circle</span>
-              <p>
-                Client identifié : <strong class="text-white" id="passport-client-name">Acheteur Difonsé</strong>. Votre solvabilité est reconnue par les vendeurs de Pikine : expédition immédiate Tiak-Tiak autorisée.
-              </p>
-            </div>
-          </div>
-
-        </div>
-
       </div>
 
-      <!-- Navigation Fixe Bas Mobile Acheteur (Style Rivet Auto) -->
-      <nav class="fixed bottom-0 max-w-[480px] w-full bg-[#090d16]/95 backdrop-blur-md border-t border-[#1a2233] px-3 py-2 flex items-center justify-around z-40 text-[10px] font-bold text-slate-400 shadow-[0_-8px_25px_rgba(0,0,0,0.6)]">
-        <button onclick="switchBuyerTab('catalog')" id="buyer-nav-catalog" class="flex flex-col items-center gap-0.5 text-[#ff4500] font-black transition-colors">
-          <span class="material-symbols-outlined text-[20px]">storefront</span>
-          <span>Pièces</span>
+      <!-- Navigation Fixe Bas Mobile Acheteur : Uniquement Catalogue & Panier -->
+      <nav class="fixed bottom-0 max-w-[480px] w-full bg-[#090d16]/95 backdrop-blur-md border-t border-[#1a2233] px-4 py-2 grid grid-cols-2 gap-2 z-40 text-[11px] font-bold text-slate-400 shadow-[0_-8px_25px_rgba(0,0,0,0.6)]">
+        <button onclick="switchBuyerTab('catalog')" id="buyer-nav-catalog" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[#ff4500] font-black transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[22px]">storefront</span>
+          <span>Catalogue</span>
         </button>
-        <button onclick="switchBuyerTab('cart')" id="buyer-nav-cart" class="relative flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-[20px]">shopping_cart</span>
-          <span id="buyer-bottom-cart-badge" class="hidden absolute -top-1 right-2 bg-[#ff4500] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-sm">0</span>
+        <button onclick="switchBuyerTab('cart')" id="buyer-nav-cart" class="relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-400 hover:text-white transition-colors cursor-pointer">
+          <span class="relative inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">shopping_cart</span>
+            <span id="buyer-bottom-cart-badge" class="hidden absolute -top-1.5 -right-2.5 bg-[#ff4500] text-white text-[9px] font-black min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-sm">0</span>
+          </span>
           <span>Panier</span>
-        </button>
-        <button onclick="switchBuyerTab('orders')" id="buyer-nav-orders" class="relative flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-[20px]">receipt_long</span>
-          <span id="buyer-bottom-orders-badge" class="hidden absolute -top-1 right-3 bg-amber-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-sm">0</span>
-          <span>Commandes</span>
-        </button>
-        <button onclick="openVoiceSearchModal()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors cursor-pointer">
-          <span class="material-symbols-outlined text-[20px]">mic</span>
-          <span>Vocal</span>
-        </button>
-        <button onclick="goToSellerPortal()" class="flex flex-col items-center gap-0.5 text-orange-400 hover:text-orange-300 font-black transition-colors cursor-pointer">
-          <span class="material-symbols-outlined text-[20px]">store</span>
-          <span>Vendeur</span>
         </button>
       </nav>
 
@@ -3087,10 +3008,10 @@
       });
       logAction("buyer", currentBuyer.fullName, mode === "register" ? "BUYER_REGISTERED" : "LOGIN", `${mode === "register" ? "Création compte" : "Connexion"} Client : ${currentBuyer.fullName} (${ph}${email ? ' · ' + email : ''})`, 0, "person");
 
-      activeBuyerTab = "orders";
+      activeBuyerTab = "catalog";
       showScreen('buyer');
       await loadBuyerData();
-      switchBuyerTab('orders');
+      switchBuyerTab('catalog');
     }
 
     // Connexion d'un client ayant déjà un compte (Téléphone ou Email)
@@ -3844,35 +3765,31 @@
     }
 
     function switchBuyerTab(tab) {
-      activeBuyerTab = tab;
+      const targetTab = (tab === "cart") ? "cart" : "catalog";
+      activeBuyerTab = targetTab;
       const viewCat = document.getElementById("buyer-tabview-catalog");
       const viewCart = document.getElementById("buyer-tabview-cart");
-      const viewOrders = document.getElementById("buyer-tabview-orders");
 
       const navCat = document.getElementById("buyer-nav-catalog");
       const navCart = document.getElementById("buyer-nav-cart");
-      const navOrders = document.getElementById("buyer-nav-orders");
 
       if (viewCat) viewCat.classList.add("hidden");
       if (viewCart) viewCart.classList.add("hidden");
-      if (viewOrders) viewOrders.classList.add("hidden");
 
-      if (navCat) navCat.className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors";
-      if (navCart) navCart.className = "relative flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors";
-      if (navOrders) navOrders.className = "relative flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors";
+      const activeCls = "relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[#ff4500] font-black transition-colors cursor-pointer";
+      const idleCls = "relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-400 hover:text-white transition-colors cursor-pointer";
 
-      if (tab === "catalog") {
-        if (viewCat) viewCat.classList.remove("hidden");
-        if (navCat) navCat.className = "flex flex-col items-center gap-0.5 text-[#ff4500] font-black transition-colors";
-        renderBuyerProducts();
-      } else if (tab === "cart") {
+      if (navCat) navCat.className = idleCls;
+      if (navCart) navCart.className = idleCls;
+
+      if (targetTab === "cart") {
         if (viewCart) viewCart.classList.remove("hidden");
-        if (navCart) navCart.className = "relative flex flex-col items-center gap-0.5 text-[#ff4500] font-black transition-colors";
+        if (navCart) navCart.className = activeCls;
         renderCart();
-      } else if (tab === "orders") {
-        if (viewOrders) viewOrders.classList.remove("hidden");
-        if (navOrders) navOrders.className = "relative flex flex-col items-center gap-0.5 text-[#ff4500] font-black transition-colors";
-        renderBuyerOrders();
+      } else {
+        if (viewCat) viewCat.classList.remove("hidden");
+        if (navCat) navCat.className = activeCls;
+        renderBuyerProducts();
       }
       window.scrollTo(0, 0);
     }
@@ -4343,7 +4260,7 @@
       });
 
       await loadBuyerData();
-      if (!currentBuyer.isGuest) switchBuyerTab('orders');
+      switchBuyerTab('catalog');
     }
 
     // Helpers de déduplication stricte & tri chronologique (du plus récent au plus ancien)
