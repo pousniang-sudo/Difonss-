@@ -702,20 +702,17 @@
             </div>
           </div>
 
-          <!-- 2. BARRE DE RECHERCHE PAR PIÈCE, MODÈLE DE VÉHICULE, ANNÉE & MICRO VOCAL (§1) -->
+          <!-- 2. BARRE DE RECHERCHE PAR PIÈCE, MODÈLE DE VÉHICULE & ANNÉE -->
           <div class="auto-card p-3 rounded-2xl space-y-2.5 border-[#20273a]">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
                 <span class="absolute left-3 top-2.5 material-symbols-outlined text-[18px] text-slate-500">search</span>
                 <input type="text" id="buyer-search" oninput="filterBuyerProducts()" placeholder="Pièce ou modèle (ex: Corolla, Plaquettes...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
               </div>
-              <div class="relative w-20 shrink-0">
-                <span class="absolute left-2 top-2.5 material-symbols-outlined text-[14px] text-slate-500">calendar_today</span>
-                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-7 pr-1.5 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
+              <div class="relative w-24 shrink-0">
+                <span class="absolute left-2.5 top-2.5 material-symbols-outlined text-[15px] text-slate-500">calendar_today</span>
+                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-8 pr-2 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
               </div>
-              <button type="button" onclick="openVoiceSearchModal()" id="btn-searchbar-mic" title="Recherche vocale (Wolof / Français)" class="w-10 h-9 rounded-xl bg-gradient-to-br from-[#ff4500] to-[#e63900] hover:brightness-110 text-white flex items-center justify-center shadow-[0_3px_14px_rgba(255,69,0,0.45)] border border-orange-400/50 transition-all active:scale-95 shrink-0 cursor-pointer">
-                <span class="material-symbols-outlined text-[20px]">mic</span>
-              </button>
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto text-[10px] font-bold text-slate-400 pt-0.5">
