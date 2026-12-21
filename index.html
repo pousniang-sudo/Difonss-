@@ -1095,17 +1095,13 @@
           </div>
         </div>
 
-        <!-- Notifications Vendeur, Bascule Acheteur & Quitter -->
+        <!-- Notifications Vendeur & Quitter -->
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="openNotificationsModal('seller')" id="btn-seller-notifications" title="Notifications de vos ventes" class="relative w-8 h-8 rounded-xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#20273a] flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0">
             <span class="material-symbols-outlined text-[17px]">notifications</span>
             <span id="seller-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span>
           </button>
-          <button onclick="showScreen('buyer')" class="px-2.5 py-1.5 bg-[#141b2a] hover:bg-[#1d273c] text-slate-200 border border-[#20273a] font-bold text-[10px] rounded-xl transition-colors flex items-center gap-1 cursor-pointer">
-            <span class="material-symbols-outlined text-[13px] text-[#ff4500]">handyman</span>
-            <span>Acheteur</span>
-          </button>
-          <button onclick="logoutSeller()" title="Se déconnecter" class="w-8 h-8 rounded-xl bg-[#141b2a] hover:bg-[#201518] hover:text-red-400 border border-[#20273a] flex items-center justify-center text-slate-400 transition-colors cursor-pointer">
+          <button onclick="logoutSeller()" title="Quitter et revenir à l'espace acheteur" class="w-8 h-8 rounded-xl bg-[#141b2a] hover:bg-[#201518] hover:text-red-400 border border-[#20273a] flex items-center justify-center text-slate-400 transition-colors cursor-pointer">
             <span class="material-symbols-outlined text-[16px]">logout</span>
           </button>
         </div>
@@ -1274,10 +1270,6 @@
         <button onclick="openSellerHistoryModal()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
           <span class="material-symbols-outlined text-[20px]">receipt_long</span>
           <span>Historique &amp; Solde</span>
-        </button>
-        <button onclick="showScreen('buyer')" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-[20px]">handyman</span>
-          <span>Espace Acheteur</span>
         </button>
         <button onclick="logoutSeller()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-red-400 transition-colors">
           <span class="material-symbols-outlined text-[20px]">logout</span>
