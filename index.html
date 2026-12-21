@@ -1263,15 +1263,22 @@
 
       <!-- Navigation Fixe Bas Mobile Vendeur (Style Rivet Auto) -->
       <nav class="fixed bottom-0 max-w-[480px] w-full bg-[#090d16]/95 backdrop-blur-md border-t border-[#1a2233] px-3 py-2 flex items-center justify-around z-40 text-[10px] font-bold text-slate-400 shadow-[0_-8px_25px_rgba(0,0,0,0.6)]">
-        <button onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex flex-col items-center gap-0.5 text-[#ff4500] font-black">
+        <button onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex flex-col items-center gap-0.5 text-[#ff4500] font-black cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">add_circle</span>
           <span>Mettre en Vente</span>
         </button>
-        <button onclick="openSellerHistoryModal()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors">
+        <button onclick="openSellerCatalogModal('all')" class="relative flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors cursor-pointer">
+          <div class="relative">
+            <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+            <span id="seller-nav-catalog-count" class="hidden absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[9px] font-black flex items-center justify-center">0</span>
+          </div>
+          <span>Catalogue</span>
+        </button>
+        <button onclick="openSellerHistoryModal()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">receipt_long</span>
           <span>Historique &amp; Solde</span>
         </button>
-        <button onclick="logoutSeller()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-red-400 transition-colors">
+        <button onclick="logoutSeller()" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-red-400 transition-colors cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">logout</span>
           <span>Quitter</span>
         </button>
@@ -1346,9 +1353,15 @@
 
       <!-- VUE SOUS-ONGLET 2 : GESTION DES PIÈCES PUBLIÉES -->
       <div id="seller-history-tabview-pieces" class="hidden space-y-2.5">
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
-          <span class="font-bold text-slate-300">Pièces actuellement en vente :</span>
-          <button type="button" onclick="closeSellerHistoryModal(); window.scrollTo({top:0, behavior:'smooth'})" class="text-[10px] text-orange-400 font-black hover:underline">+ Mettre en vente</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="goToAddPieceFormFromModal()" class="flex-1 py-2.5 rounded-xl racing-btn text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md">
+            <span class="material-symbols-outlined text-[16px]">add_circle</span>
+            <span>Ajouter une pièce</span>
+          </button>
+          <button type="button" onclick="refreshLiveProductsFromDatabase(true)" title="Actualiser depuis la base de données" class="px-3 py-2.5 rounded-xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-emerald-400 font-bold text-xs flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">sync</span>
+            <span>Actualiser</span>
+          </button>
         </div>
         <div id="seller-history-products-list" class="space-y-2">
           <!-- Injecté dynamiquement -->
@@ -1356,6 +1369,71 @@
       </div>
 
       <button type="button" onclick="closeSellerHistoryModal()" class="w-full py-2.5 bg-[#141b2a] hover:bg-[#1d273c] text-slate-300 font-black text-xs rounded-xl transition-all border border-[#20273a] cursor-pointer">
+        Fermer
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= MODALE VENDEUR : CATALOGUE ACTUEL & MES PIÈCES (SYNC BASE DE DONNÉES) ================= -->
+  <div id="seller-catalog-modal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="auto-card rounded-3xl w-full max-w-md p-4 sm:p-5 space-y-3.5 shadow-2xl border border-[#20273a] max-h-[92vh] overflow-y-auto text-white">
+      <div class="flex items-center justify-between border-b border-[#1c2436] pb-3 gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-black shrink-0">
+            <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-black text-sm text-white truncate">Catalogue &amp; Mes Pièces</h3>
+            <p class="text-[10px] text-emerald-400 font-bold truncate flex items-center gap-1" id="seller-catalog-sync-label">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+              <span>Synchronisé avec la base de données</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="refreshLiveProductsFromDatabase(true)" id="btn-seller-catalog-refresh" title="Actualiser le catalogue depuis Supabase" class="px-2.5 py-1.5 rounded-xl bg-[#141b2a] hover:bg-[#1d273c] border border-[#24304a] text-emerald-400 text-[10px] font-black flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]" id="seller-catalog-refresh-icon">sync</span>
+            <span>Actualiser</span>
+          </button>
+          <button type="button" onclick="closeSellerCatalogModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+            <span class="material-symbols-outlined text-[22px]">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bascule Sous-onglet Catalogue Actuel / Mes Pièces -->
+      <div class="flex items-center gap-1.5 bg-[#0a0d14] p-1 rounded-2xl text-xs font-black border border-[#1e273a]">
+        <button type="button" onclick="switchSellerCatalogTab('all')" id="btn-subtab-seller-cat-all" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black">
+          Catalogue Actuel (<span id="seller-catalog-all-count">0</span>)
+        </button>
+        <button type="button" onclick="switchSellerCatalogTab('mine')" id="btn-subtab-seller-cat-mine" class="flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold">
+          Mes Pièces (<span id="seller-catalog-mine-count">0</span>)
+        </button>
+      </div>
+
+      <!-- VUE 1 : TOUTES LES PIÈCES ACTUELLES DU CATALOGUE (BASE DE DONNÉES EN DIRECT) -->
+      <div id="seller-catalog-tabview-all" class="space-y-2.5">
+        <div class="relative">
+          <span class="absolute left-3 top-2.5 material-symbols-outlined text-[16px] text-slate-500">search</span>
+          <input type="text" id="seller-catalog-search" oninput="renderSellerCatalogModal()" placeholder="Rechercher une pièce, un véhicule ou une boutique..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
+        </div>
+        <div id="seller-catalog-all-list" class="space-y-2 max-h-[52vh] overflow-y-auto pr-0.5">
+          <!-- Injecté dynamiquement depuis Supabase -->
+        </div>
+      </div>
+
+      <!-- VUE 2 : MES PIÈCES (AJOUTER, MODIFIER, RETIRER DU CATALOGUE) -->
+      <div id="seller-catalog-tabview-mine" class="hidden space-y-2.5">
+        <button type="button" onclick="goToAddPieceFormFromModal()" class="w-full py-2.5 rounded-xl racing-btn text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md">
+          <span class="material-symbols-outlined text-[17px]">add_circle</span>
+          <span>+ Ajouter une pièce dans Mes Pièces</span>
+        </button>
+        <div id="seller-catalog-mine-list" class="space-y-2 max-h-[50vh] overflow-y-auto pr-0.5">
+          <!-- Injecté dynamiquement -->
+        </div>
+      </div>
+
+      <button type="button" onclick="closeSellerCatalogModal()" class="w-full py-2.5 bg-[#141b2a] hover:bg-[#1d273c] text-slate-300 font-black text-xs rounded-xl transition-all border border-[#20273a] cursor-pointer">
         Fermer
       </button>
     </div>
@@ -2600,6 +2678,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       // Aucun profil par défaut dans l'espace acheteur (accès catalogue libre)
       loadLexiconForFrontend();
+      initProductsRealtimeSync();
 
       // Persistance de session vendeur UNIQUEMENT si on actualise (F5) en étant déjà dans l'espace vendeur
       const lastScreen = localStorage.getItem("difonse_active_screen");
@@ -4119,8 +4198,9 @@
         }
       }
 
+      let cartOrderApiOk = false;
       try {
-        await fetch(`${API_BASE}/orders`, {
+        const res = await fetch(`${API_BASE}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -4138,7 +4218,15 @@
             solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié"
           })
         });
+        cartOrderApiOk = res.ok;
       } catch (err) {}
+
+      // Fallback actualisation stock Supabase si l'API n'a pas répondu
+      if (!cartOrderApiOk && supabaseClient) {
+        for (const item of itemsPayload) {
+          await decrementProductStockDirectSupabase(item.productId, item.qty || 1);
+        }
+      }
 
       closeCartCheckoutModal();
       const paidIds = new Set(selectedItems.map(i => i.id));
@@ -4243,39 +4331,19 @@
         if (oRes.ok) ords = await oRes.json();
       } catch (e) {}
 
-      // 2. Chargement direct Supabase pour garantir que chaque pièce vendeur ajoutée est visible en temps réel
+      // 2. Chargement direct Supabase (source de vérité unique pour que toute vente/retrait soit immédiatement reflété)
+      let supaProductsLoaded = false;
       if (supabaseClient) {
         try {
-          const { data: supaProds } = await supabaseClient
+          const { data: supaProds, error: supaProdErr } = await supabaseClient
             .from('products')
             .select('*')
             .order('created_at', { ascending: false });
-          if (supaProds && supaProds.length > 0) {
-            const mappedSupa = supaProds.map(dbP => ({
-              id: dbP.id,
-              name: dbP.name || dbP.title || "",
-              title: dbP.name || dbP.title || "",
-              oem: dbP.oem || "OEM-STD",
-              vehicle: dbP.vehicle || "Toyota Hilux",
-              category: dbP.category || "moteur",
-              condition: dbP.condition || "neuf",
-              conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
-              bankPrice: Number(dbP.bank_price) || 0,
-              commission: Number(dbP.commission) || 0,
-              publicPrice: Number(dbP.public_price) || 0,
-              vendor: dbP.vendor || "Boutique Vendeur",
-              vendorId: dbP.vendor_id || "usr_seller_1",
-              vendorCode: dbP.vendor_code || "",
-              vendorPhone: dbP.vendor_phone || "",
-              hub: dbP.hub || "Dakar",
-              stock: Number(dbP.stock) || 1,
-              image: dbP.image || "",
-              compatibleCar: dbP.compatible_car || dbP.vehicle,
-              partTermId: dbP.part_term_id || null,
-              partTermCode: dbP.part_term_code || null,
-              createdAt: dbP.created_at
-            }));
-            prods = [...mappedSupa, ...prods];
+          if (!supaProdErr && Array.isArray(supaProds)) {
+            supaProductsLoaded = true;
+            prods = supaProds
+              .filter(dbP => dbP.stock == null || Number(dbP.stock) > 0)
+              .map(mapSupabaseProductRow);
           }
         } catch (err) {}
 
@@ -4322,24 +4390,29 @@
         } catch (err) {}
       }
 
-      // 3. Fusionner les pièces enregistrées localement par les vendeurs
-      try {
-        const localCustom = localStorage.getItem("difonse_seller_custom_pieces");
-        if (localCustom) {
-          const parsed = JSON.parse(localCustom);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            prods = [...parsed, ...prods];
+      // 3. Fallback cache local UNIQUEMENT si Supabase et l'API sont indisponibles
+      if (!supaProductsLoaded && prods.length === 0) {
+        try {
+          const localCustom = localStorage.getItem("difonse_seller_custom_pieces");
+          if (localCustom) {
+            const parsed = JSON.parse(localCustom);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              prods = [...parsed, ...prods];
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      } else if (supaProductsLoaded) {
+        try { localStorage.removeItem("difonse_seller_custom_pieces"); } catch (e) {}
+      }
 
       // Déduplication stricte + tri du plus récent au plus ancien (zéro donnée fictive)
-      prods = dedupeAndSortProducts(prods);
+      prods = dedupeAndSortProducts(prods.filter(p => p.stock == null || Number(p.stock) > 0));
       ords = dedupeAndSortOrders(ords);
 
       buyerProducts = prods;
       buyerOrders = ords;
 
+      updateSellerNavCatalogBadge();
       renderBuyerProducts();
       renderBuyerOrders();
       renderCart();
@@ -5179,36 +5252,14 @@
         } catch (err) {}
       }
 
-      // Fusionner les pièces & commandes Supabase pour que le vendeur voie toutes ses créations sans doublon
+      // Source de vérité Supabase pour les pièces & commandes (toute vente ou retrait est reflété en direct)
       if (supabaseClient) {
         try {
-          const { data: supaProds } = await supabaseClient.from('products').select('*').order('created_at', { ascending: false });
-          if (supaProds && supaProds.length > 0) {
-            const mappedSupa = supaProds.map(dbP => ({
-              id: dbP.id,
-              name: dbP.name || dbP.title || "",
-              title: dbP.name || dbP.title || "",
-              oem: dbP.oem || "OEM-STD",
-              vehicle: dbP.vehicle || "Toyota Hilux",
-              category: dbP.category || "moteur",
-              condition: dbP.condition || "neuf",
-              conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
-              bankPrice: Number(dbP.bank_price) || 0,
-              commission: Number(dbP.commission) || 0,
-              publicPrice: Number(dbP.public_price) || 0,
-              vendor: dbP.vendor,
-              vendorId: dbP.vendor_id,
-              vendorCode: dbP.vendor_code,
-              vendorPhone: dbP.vendor_phone,
-              hub: dbP.hub,
-              stock: Number(dbP.stock) || 1,
-              image: dbP.image,
-              compatibleCar: dbP.compatible_car,
-              partTermId: dbP.part_term_id || null,
-              partTermCode: dbP.part_term_code || null,
-              createdAt: dbP.created_at
-            }));
-            buyerProducts = [...mappedSupa, ...buyerProducts];
+          const { data: supaProds, error: supaProdErr } = await supabaseClient.from('products').select('*').order('created_at', { ascending: false });
+          if (!supaProdErr && Array.isArray(supaProds)) {
+            buyerProducts = supaProds
+              .filter(dbP => dbP.stock == null || Number(dbP.stock) > 0)
+              .map(mapSupabaseProductRow);
           }
         } catch (err) {}
 
@@ -5253,8 +5304,11 @@
       }
 
       // Déduplication stricte + tri du plus récent au plus ancien
-      buyerProducts = dedupeAndSortProducts(buyerProducts);
+      buyerProducts = dedupeAndSortProducts(buyerProducts.filter(p => p.stock == null || Number(p.stock) > 0));
       sellerOrders = dedupeAndSortOrders(sellerOrders);
+      updateSellerNavCatalogBadge();
+      renderSellerCatalogModal();
+      renderSellerHistoryModalProducts();
 
       // Persistance finale du profil vendeur
       try {
@@ -5294,6 +5348,300 @@
       if (modalRetEl) modalRetEl.innerText = formatCFA(retainers);
     }
 
+    // =========================================================================
+    // SYNCHRONISATION TEMPS RÉEL CATALOGUE & MODALE VENDEUR (CATALOGUE / MES PIÈCES)
+    // =========================================================================
+    let sellerCatalogActiveTab = "all";
+    let productsRealtimeChannel = null;
+
+    function mapSupabaseProductRow(dbP) {
+      return {
+        id: dbP.id,
+        name: dbP.name || dbP.title || "",
+        title: dbP.name || dbP.title || "",
+        oem: dbP.oem || "OEM-STD",
+        vehicle: dbP.vehicle || "Toyota Hilux",
+        category: dbP.category || "moteur",
+        condition: dbP.condition || "neuf",
+        conditionLabel: dbP.condition_label || "Neuf d'Origine OEM",
+        bankPrice: Number(dbP.bank_price) || 0,
+        commission: Number(dbP.commission) || 0,
+        publicPrice: Number(dbP.public_price) || 0,
+        vendor: dbP.vendor || "Boutique Vendeur",
+        vendorId: dbP.vendor_id || "usr_seller_1",
+        vendorCode: dbP.vendor_code || "",
+        vendorPhone: dbP.vendor_phone || "",
+        hub: dbP.hub || "Dakar",
+        stock: dbP.stock != null ? Number(dbP.stock) : 1,
+        image: dbP.image || "",
+        compatibleCar: dbP.compatible_car || dbP.vehicle,
+        partTermId: dbP.part_term_id || null,
+        partTermCode: dbP.part_term_code || null,
+        createdAt: dbP.created_at
+      };
+    }
+
+    function isProductOwnedByCurrentSeller(p) {
+      if (!p || !currentSeller) return false;
+      const cleanSellerPhone = (currentSeller.phone || "").replace(/[^0-9]/g, "").slice(-9);
+      const isDemoModou = (currentSeller.id === "usr_seller_1" && cleanSellerPhone === "778904512");
+      if (isDemoModou) return p.vendorId === "usr_seller_1";
+      const pPhone = (p.vendorPhone || "").replace(/[^0-9]/g, "").slice(-9);
+      return (currentSeller.vendorCode && p.vendorCode === currentSeller.vendorCode) ||
+             (currentSeller.id && p.vendorId === currentSeller.id) ||
+             (cleanSellerPhone && pPhone && pPhone === cleanSellerPhone);
+    }
+
+    function updateSellerNavCatalogBadge() {
+      const activeCount = (buyerProducts || []).filter(p => p.stock == null || Number(p.stock) > 0).length;
+      const navBadge = document.getElementById("seller-nav-catalog-count");
+      if (navBadge) {
+        navBadge.innerText = String(activeCount);
+        navBadge.classList.toggle("hidden", activeCount === 0);
+      }
+    }
+
+    async function decrementProductStockDirectSupabase(productId, qty = 1) {
+      if (!supabaseClient || !productId) return;
+      try {
+        const { data: row } = await supabaseClient.from('products').select('id, stock').eq('id', productId).maybeSingle();
+        if (!row) return;
+        const nextStock = (row.stock != null ? Number(row.stock) : 1) - Math.max(1, Number(qty) || 1);
+        if (nextStock <= 0) {
+          await supabaseClient.from('products').delete().eq('id', productId);
+        } else {
+          await supabaseClient.from('products').update({ stock: nextStock }).eq('id', productId);
+        }
+      } catch (e) {}
+    }
+
+    async function refreshLiveProductsFromDatabase(showFeedback = false) {
+      const iconEl = document.getElementById("seller-catalog-refresh-icon");
+      const syncLbl = document.getElementById("seller-catalog-sync-label");
+      if (showFeedback && iconEl) iconEl.classList.add("animate-spin");
+
+      let fetched = null;
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('products')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data)) {
+            fetched = data
+              .filter(dbP => dbP.stock == null || Number(dbP.stock) > 0)
+              .map(mapSupabaseProductRow);
+          }
+        } catch (e) {}
+      }
+
+      if (fetched === null) {
+        try {
+          const res = await fetch(`${API_BASE}/products`, { cache: "no-store" });
+          if (res.ok) {
+            const arr = await res.json();
+            if (Array.isArray(arr)) {
+              fetched = arr.filter(p => p.stock == null || Number(p.stock) > 0);
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (fetched !== null) {
+        buyerProducts = dedupeAndSortProducts(fetched);
+        try { localStorage.removeItem("difonse_seller_custom_pieces"); } catch (e) {}
+      }
+
+      updateSellerNavCatalogBadge();
+      renderSellerCatalogModal();
+      renderSellerHistoryModalProducts();
+      renderBuyerProducts();
+
+      if (syncLbl) {
+        const nowStr = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        syncLbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span><span>Base de données à jour (${nowStr})</span>`;
+      }
+      if (iconEl) setTimeout(() => iconEl.classList.remove("animate-spin"), 350);
+    }
+
+    function initProductsRealtimeSync() {
+      if (!supabaseClient || productsRealtimeChannel) return;
+      try {
+        productsRealtimeChannel = supabaseClient
+          .channel('difonse-products-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+            refreshLiveProductsFromDatabase(false);
+          })
+          .subscribe();
+      } catch (e) {}
+    }
+
+    function openSellerCatalogModal(tab = 'all') {
+      const modal = document.getElementById("seller-catalog-modal");
+      if (!modal) return;
+      switchSellerCatalogTab(tab || 'all');
+      modal.classList.remove("hidden");
+      refreshLiveProductsFromDatabase(true);
+    }
+
+    function closeSellerCatalogModal() {
+      const modal = document.getElementById("seller-catalog-modal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function switchSellerCatalogTab(tab) {
+      sellerCatalogActiveTab = tab === 'mine' ? 'mine' : 'all';
+      const allView = document.getElementById("seller-catalog-tabview-all");
+      const mineView = document.getElementById("seller-catalog-tabview-mine");
+      const btnAll = document.getElementById("btn-subtab-seller-cat-all");
+      const btnMine = document.getElementById("btn-subtab-seller-cat-mine");
+
+      const activeCls = "flex-1 py-2 rounded-xl bg-gradient-to-r from-[#ff4500] to-[#e63900] text-white shadow-md text-center transition-all cursor-pointer font-black";
+      const idleCls = "flex-1 py-2 rounded-xl text-slate-400 hover:text-white text-center transition-all cursor-pointer font-bold";
+
+      if (sellerCatalogActiveTab === 'all') {
+        if (allView) allView.classList.remove("hidden");
+        if (mineView) mineView.classList.add("hidden");
+        if (btnAll) btnAll.className = activeCls;
+        if (btnMine) btnMine.className = idleCls;
+      } else {
+        if (allView) allView.classList.add("hidden");
+        if (mineView) mineView.classList.remove("hidden");
+        if (btnAll) btnAll.className = idleCls;
+        if (btnMine) btnMine.className = activeCls;
+      }
+      renderSellerCatalogModal();
+    }
+
+    function goToAddPieceFormFromModal() {
+      closeSellerCatalogModal();
+      closeSellerHistoryModal();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        const nameInp = document.getElementById("seller-piece-name");
+        if (nameInp) nameInp.focus();
+      }, 280);
+    }
+
+    function renderSellerCatalogModal() {
+      const allContainer = document.getElementById("seller-catalog-all-list");
+      const mineContainer = document.getElementById("seller-catalog-mine-list");
+      const allCountEl = document.getElementById("seller-catalog-all-count");
+      const mineCountEl = document.getElementById("seller-catalog-mine-count");
+
+      const activeCatalog = (buyerProducts || []).filter(p => p.stock == null || Number(p.stock) > 0);
+      const myPieces = activeCatalog.filter(isProductOwnedByCurrentSeller);
+
+      if (allCountEl) allCountEl.innerText = activeCatalog.length;
+      if (mineCountEl) mineCountEl.innerText = myPieces.length;
+
+      if (allContainer) {
+        const rawQ = (document.getElementById("seller-catalog-search")?.value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        const filteredAll = activeCatalog.filter(p => {
+          if (!rawQ) return true;
+          const hay = `${p.name || ''} ${p.vehicle || ''} ${p.oem || ''} ${p.vendor || ''} ${p.hub || ''}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          return hay.includes(rawQ);
+        });
+
+        if (filteredAll.length === 0) {
+          allContainer.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 italic border border-[#20273a]">Aucune pièce actuellement disponible dans le catalogue.</div>`;
+        } else {
+          allContainer.innerHTML = filteredAll.map(p => {
+            const isMine = isProductOwnedByCurrentSeller(p);
+            const netPrice = p.bankPrice || (p.publicPrice ? Math.round(p.publicPrice / 1.05) : 0);
+            const pubPrice = p.publicPrice || (netPrice + Math.round(netPrice * 0.05));
+            const stockQty = p.stock != null ? p.stock : 1;
+
+            return `
+              <div class="p-3 auto-card rounded-2xl border ${isMine ? 'border-emerald-500/45 bg-[#0a1412]' : 'border-[#20273a]'} space-y-2">
+                <div class="flex gap-2.5 items-start">
+                  <div class="w-14 h-14 rounded-xl bg-[#0c0f17] overflow-hidden shrink-0 border border-[#20273a] p-1 flex items-center justify-center">
+                    ${renderProductThumbHtml(p.image, p.name)}
+                  </div>
+                  <div class="flex-1 min-w-0 space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#0a0d14] border border-[#1e273a] text-slate-300 font-mono truncate">${p.oem || 'Standard'}</span>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${isMine ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">Ma pièce</span>` : ''}
+                        <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#141b2a] text-cyan-300 border border-cyan-500/30">Stock: ${stockQty}</span>
+                      </div>
+                    </div>
+                    <h4 class="font-extrabold text-xs text-white truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
+                    <p class="text-[10px] text-slate-400 truncate">🚗 ${escapeHtml(p.vehicle || 'Compatible multi-modèles')}</p>
+                    <div class="flex items-center justify-between pt-0.5 text-[10px]">
+                      <span class="text-slate-400 truncate max-w-[165px]">📍 ${escapeHtml(p.hub || 'Dakar')} · ${escapeHtml(p.vendor || 'Boutique')}</span>
+                      <span class="font-black text-emerald-400 price-num shrink-0">${formatCFA(pubPrice)}</span>
+                    </div>
+                  </div>
+                </div>
+                ${isMine ? `
+                <div class="flex items-center gap-2 pt-1.5 border-t border-[#1c2436]">
+                  <button type="button" onclick="closeSellerCatalogModal(); openEditProductModal('${p.id}')" class="flex-1 py-1.5 bg-[#1e130c] hover:bg-[#281910] text-orange-300 font-black text-[11px] rounded-xl border border-[#ff4500]/40 flex items-center justify-center gap-1 transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-[13px] text-[#ff4500]">edit</span>
+                    <span>Modifier</span>
+                  </button>
+                  <button type="button" onclick="deleteSellerProduct('${p.id}')" class="px-3 py-1.5 bg-[#241416] hover:bg-[#331a1e] text-red-300 font-bold text-[11px] rounded-xl border border-red-500/40 flex items-center justify-center gap-1 transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-[13px]">delete</span>
+                    <span>Retirer</span>
+                  </button>
+                </div>` : ''}
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      if (mineContainer) {
+        if (myPieces.length === 0) {
+          mineContainer.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 italic border border-[#20273a]">Vous n'avez aucune pièce en vente actuellement. Cliquez sur <strong>« + Ajouter une pièce »</strong> ci-dessus pour publier un article.</div>`;
+        } else {
+          mineContainer.innerHTML = myPieces.map(p => {
+            const netPrice = p.bankPrice || (p.publicPrice ? Math.round(p.publicPrice / 1.05) : 0);
+            const pubPrice = p.publicPrice || (netPrice + Math.round(netPrice * 0.05));
+            const stockQty = p.stock != null ? p.stock : 1;
+
+            return `
+              <div class="p-3 auto-card rounded-2xl border border-[#20273a] hover:border-[#ff4500]/50 transition-all space-y-2">
+                <div class="flex gap-2.5 items-start">
+                  <div class="w-14 h-14 rounded-xl bg-[#0c0f17] overflow-hidden shrink-0 border border-[#20273a] p-1 flex items-center justify-center">
+                    ${renderProductThumbHtml(p.image, p.name)}
+                  </div>
+                  <div class="flex-1 min-w-0 space-y-0.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#0a0d14] border border-[#1e273a] text-slate-300 font-mono">OEM: ${p.oem || 'Standard'}</span>
+                      <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">Stock: ${stockQty}</span>
+                    </div>
+                    <h4 class="font-extrabold text-xs text-white truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
+                    <p class="text-[10px] text-slate-400 truncate">🚗 ${escapeHtml(p.vehicle || 'Compatible')}</p>
+                  </div>
+                </div>
+                <div class="p-2 bg-[#0c0f17] rounded-xl border border-[#1c2436] flex items-center justify-between text-[11px]">
+                  <div>
+                    <span class="text-[8px] uppercase font-bold text-slate-500 block">Votre Net</span>
+                    <span class="font-black text-emerald-400 price-num">${formatCFA(netPrice)}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-[8px] uppercase font-bold text-slate-500 block">Prix Client (+5%)</span>
+                    <span class="font-black text-white price-num">${formatCFA(pubPrice)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 pt-1 border-t border-[#1c2436]">
+                  <button type="button" onclick="closeSellerCatalogModal(); openEditProductModal('${p.id}')" class="flex-1 py-1.5 bg-[#1e130c] hover:bg-[#281910] text-orange-300 font-black text-[11px] rounded-xl border border-[#ff4500]/40 flex items-center justify-center gap-1 transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-[13px] text-[#ff4500]">edit</span>
+                    <span>Modifier</span>
+                  </button>
+                  <button type="button" onclick="deleteSellerProduct('${p.id}')" class="px-3 py-1.5 bg-[#241416] hover:bg-[#331a1e] text-red-300 font-bold text-[11px] rounded-xl border border-red-500/40 flex items-center justify-center gap-1 transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-[13px]">delete</span>
+                    <span>Retirer</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+    }
+
     // MODALE UNIFIÉE : HISTORIQUE (5 DERNIÈRES VENTES) & SOLDE VENDEUR
     function openSellerHistoryModal() {
       updateSellerBalanceDisplay();
@@ -5302,6 +5650,7 @@
       renderSellerHistoryModalProducts();
       const modal = document.getElementById("seller-history-modal");
       if (modal) modal.classList.remove("hidden");
+      refreshLiveProductsFromDatabase(false);
     }
 
     function closeSellerHistoryModal() {
@@ -5829,9 +6178,9 @@
 
       alert(`🎉 Pièce « ${name} » mise en vente avec succès sur Difonsé !\n\nCode Vendeur : ${vendorCode}\nPrix net vendeur : ${formatCFA(bankPrice)}\nPrix affiché client : ${formatCFA(pubPrice)}\n\nVotre pièce est immédiatement ajoutée à votre catalogue et visible par les acheteurs.`);
 
-      // Ouverture directe de la modale sur l'onglet "Mes Pièces" pour que le vendeur la voie immédiatement !
-      openSellerHistoryModal();
-      switchSellerHistoryTab('pieces');
+      // Ouverture directe de la modale Catalogue sur l'onglet "Mes Pièces" synchronisée avec la base de données !
+      await refreshLiveProductsFromDatabase(false);
+      openSellerCatalogModal('mine');
     }
 
     // ACHETEUR : RECHERCHE PAR PHOTO ET VOCAL WOLOF
@@ -6741,8 +7090,7 @@
       logAction("seller", currentSeller.shopName || "Vendeur", "UPDATE_PRODUCT", `Modification pièce : ${name} (Prix net : ${formatCFA(bankPrice)}, Stock : ${stock})`, bankPrice, "edit");
 
       closeEditProductModal();
-      renderSellerHistoryModalProducts();
-      renderBuyerProducts();
+      await refreshLiveProductsFromDatabase(false);
       alert("✅ Pièce modifiée et synchronisée avec succès !");
     }
 
@@ -6792,9 +7140,8 @@
 
       logAction("seller", currentSeller.shopName || "Vendeur", "DELETE_PRODUCT", `Pièce supprimée du catalogue : ${name}`, 0, "delete");
 
-      renderSellerHistoryModalProducts();
-      renderBuyerProducts();
-      alert(`✅ « ${name} » a été supprimée du catalogue Difonsé.`);
+      await refreshLiveProductsFromDatabase(false);
+      alert(`✅ « ${name} » a été retirée du catalogue Difonsé.`);
     }
 
     async function advanceSellerOrder(orderId) {
@@ -7119,13 +7466,19 @@
         } catch (e) {}
       }
 
+      let singleOrderApiOk = false;
       try {
-        await fetch(`${API_BASE}/orders`, {
+        const res = await fetch(`${API_BASE}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(orderData)
         });
+        singleOrderApiOk = res.ok;
       } catch (e) {}
+
+      if (!singleOrderApiOk && supabaseClient && orderData.productId) {
+        await decrementProductStockDirectSupabase(orderData.productId, 1);
+      }
 
       closeCheckoutModal();
       logAction("buyer", cFullName, "ORDER_PLACED", `Commande payée via ${selectedPay} : ${activeCheckoutItem.name} (${formatCFA(activeCheckoutItem.publicPrice)}) - Destinataire : ${cFullName} (${ph}) - Livraison : ${addr}`, activeCheckoutItem.publicPrice, "shopping_bag");

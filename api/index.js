@@ -107,7 +107,7 @@ function mapDbProduct(p) {
     vendorCode: p.vendor_code,
     vendorPhone: p.vendor_phone,
     hub: p.hub,
-    stock: Number(p.stock) || 1,
+    stock: p.stock != null ? Number(p.stock) : 1,
     image: p.image || '',
     gallery: p.image ? [p.image] : [],
     compatibleCar: p.compatible_car || p.vehicle,
@@ -984,10 +984,44 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      // Actualisation immédiate du stock catalogue dans la base de données après vente
+      const soldQty = Math.max(1, Number(item.qty || item.quantity) || 1);
+      if (newO.productId) {
+        const localProdIdx = products.findIndex(p => p.id === newO.productId);
+        if (localProdIdx !== -1) {
+          const curLocalStock = products[localProdIdx].stock != null ? Number(products[localProdIdx].stock) : 1;
+          const nextLocalStock = curLocalStock - soldQty;
+          if (nextLocalStock <= 0) {
+            products.splice(localProdIdx, 1);
+          } else {
+            products[localProdIdx].stock = nextLocalStock;
+          }
+        }
+        if (supabaseServerClient) {
+          try {
+            const { data: prodRow } = await supabaseServerClient
+              .from('products')
+              .select('id, stock')
+              .eq('id', newO.productId)
+              .maybeSingle();
+            if (prodRow) {
+              const curDbStock = prodRow.stock != null ? Number(prodRow.stock) : 1;
+              const nextDbStock = curDbStock - soldQty;
+              if (nextDbStock <= 0) {
+                await supabaseServerClient.from('products').delete().eq('id', newO.productId);
+              } else {
+                await supabaseServerClient.from('products').update({ stock: nextDbStock }).eq('id', newO.productId);
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
       // Notification automatique aux 2 parties (Acheteur + Vendeur)
       await notifyBothParties(newO, 'ORDER_PLACED', { buyerEmail: clientEmail });
     }
 
+    saveDataFile('products.json', products);
     saveDataFile('orders.json', orders);
     saveDataFile('users.json', users);
 

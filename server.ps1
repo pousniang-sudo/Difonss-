@@ -1244,6 +1244,39 @@ while ($listener.IsListening) {
                             solvencyStatus = $newO.solvencyStatus
                         }
 
+                        # Actualisation immédiate du stock produit en base après vente
+                        $soldQty = if ($item.qty) { [Math]::Max(1, [int]$item.qty) } elseif ($item.quantity) { [Math]::Max(1, [int]$item.quantity) } else { 1 }
+                        if ($newO.productId) {
+                            try {
+                                $pRows = Helper-SupabaseGet ("products?select=id,stock&id=eq." + [Uri]::EscapeDataString([string]$newO.productId))
+                                if ($pRows -and @($pRows).Count -gt 0) {
+                                    $pRow = @($pRows)[0]
+                                    $curDbStock = if ($null -ne $pRow.stock) { [int]$pRow.stock } else { 1 }
+                                    $nextDbStock = $curDbStock - $soldQty
+                                    if ($nextDbStock -le 0) {
+                                        Helper-SupabaseDelete ("products?id=eq." + [Uri]::EscapeDataString([string]$newO.productId))
+                                    } else {
+                                        Helper-SupabasePatch ("products?id=eq." + [Uri]::EscapeDataString([string]$newO.productId)) @{ stock = $nextDbStock }
+                                    }
+                                }
+                                $localProds = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
+                                $updatedLocalProds = @()
+                                foreach ($lp in $localProds) {
+                                    if ($lp.id -eq $newO.productId) {
+                                        $curS = if ($null -ne $lp.stock) { [int]$lp.stock } else { 1 }
+                                        $nxtS = $curS - $soldQty
+                                        if ($nxtS -gt 0) {
+                                            $lp.stock = $nxtS
+                                            $updatedLocalProds += @($lp)
+                                        }
+                                    } else {
+                                        $updatedLocalProds += @($lp)
+                                    }
+                                }
+                                Helper-WriteJsonFile "products.json" $updatedLocalProds
+                            } catch {}
+                        }
+
                         $cEmail = if ($item.clientEmail) { [string]$item.clientEmail } elseif ($bodyObj.clientEmail) { [string]$bodyObj.clientEmail } else { "" }
                         Helper-NotifyBothParties $newO "ORDER_PLACED" "" "buyer" $cEmail
                     }
