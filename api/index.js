@@ -374,9 +374,9 @@ async function loadLexiconDataset() {
   if (supabaseServerClient) {
     try {
       const [termsRes, varsRes, vehRes, setRes] = await Promise.all([
-        supabaseServerClient.from('part_terms').select('*').order('code', { ascending: true }),
-        supabaseServerClient.from('part_term_variants').select('*').order('hits', { ascending: false }),
-        supabaseServerClient.from('vehicle_models').select('*').order('brand', { ascending: true }),
+        supabaseServerClient.from('part_terms').select('*').order('code', { ascending: true }).limit(2000),
+        supabaseServerClient.from('part_term_variants').select('*').order('hits', { ascending: false }).limit(5000),
+        supabaseServerClient.from('vehicle_models').select('*').order('brand', { ascending: true }).limit(1000),
         supabaseServerClient.from('voice_settings').select('*').eq('id', 'default').maybeSingle()
       ]);
 
@@ -666,9 +666,24 @@ module.exports = async function handler(req, res) {
     const vCode = body.vendorCode || body.vendor_code || ("VND-" + (body.vendorPhone ? body.vendorPhone.replace(/[^0-9]/g, '').slice(-6) : Math.floor(100000 + Math.random() * 900000)));
     const vPhone = body.vendorPhone || body.vendor_phone || "";
 
+    const prodNameVal = body.name || body.title || "Pièce Auto";
+    // Auto-liaison automatique au lexique Super Admin si le vendeur n'a pas sélectionné manuellement le terme
+    let resolvedPartTermId = body.partTermId || body.part_term_id || null;
+    let resolvedPartTermCode = body.partTermCode || body.part_term_code || null;
+    if ((!resolvedPartTermId || !resolvedPartTermCode) && prodNameVal) {
+      try {
+        const { partTerms } = await loadLexiconDataset();
+        const inferred = voiceEngine.matchProductToLexiconTerm(prodNameVal, partTerms);
+        if (inferred) {
+          resolvedPartTermId = resolvedPartTermId || inferred.id;
+          resolvedPartTermCode = resolvedPartTermCode || inferred.code;
+        }
+      } catch (e) {}
+    }
+
     const newP = {
       id: body.id || ("p_" + Date.now()),
-      name: body.name || body.title || "Pièce Auto",
+      name: prodNameVal,
       oem: oemCode,
       vehicle: veh,
       category: body.category,
@@ -688,8 +703,8 @@ module.exports = async function handler(req, res) {
       specs: specs,
       stock: Number(body.stock) || 1,
       compatibleCar: body.compatibleCar || veh,
-      partTermId: body.partTermId || body.part_term_id || null,
-      partTermCode: body.partTermCode || body.part_term_code || null,
+      partTermId: resolvedPartTermId,
+      partTermCode: resolvedPartTermCode,
       createdAt: body.createdAt || new Date().toISOString()
     };
 
@@ -1611,12 +1626,12 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // 3. Recherche catalogue existante (§2 étape 5)
+    // 3. Recherche catalogue existante (§2 étape 5 — Supabase source de vérité)
     let catalogProducts = products;
     if (supabaseServerClient) {
       try {
-        const { data: supaProds } = await supabaseServerClient.from('products').select('*').order('created_at', { ascending: false });
-        if (Array.isArray(supaProds) && supaProds.length > 0) {
+        const { data: supaProds, error: supaErr } = await supabaseServerClient.from('products').select('*').order('created_at', { ascending: false });
+        if (!supaErr && Array.isArray(supaProds)) {
           catalogProducts = supaProds.map(p => ({
             id: p.id,
             name: p.name,

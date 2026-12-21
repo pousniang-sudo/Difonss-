@@ -514,7 +514,36 @@
     };
   }
 
-  // Filtrage intelligent du catalogue produits à partir des critères vocaux + variantes du lexique
+  // Mots génériques automobiles qui ne suffisent pas seuls à distinguer une pièce (ex: "frein" est dans plaquettes, disque, liquide...)
+  const GENERIC_PART_HEADWORDS = new Set([
+    'frein', 'freins', 'freinage', 'filtre', 'filtres', 'pompe', 'pompes', 'moteur', 'huile',
+    'joint', 'joints', 'capteur', 'capteurs', 'cable', 'cables', 'courroie', 'courroies',
+    'kit', 'bloc', 'support', 'boite', 'boitier', 'feu', 'feux', 'eau', 'air', 'clim',
+    'climatisation', 'porte', 'roue', 'roues', 'direction', 'suspension', 'embrayage',
+    'echappement', 'barre', 'bras', 'tube', 'tuyau', 'durite', 'liquide', 'gaz', 'gasoil',
+    'essence', 'carburant', 'vitre', 'pare', 'choc', 'chocs', 'valve', 'vanne', 'bougie',
+    'bougies', 'disque', 'disques', 'garniture', 'garnitures', 'butee', 'cylindre', 'arbre',
+    'pneu', 'pneus', 'jante', 'jantes', 'contacteur', 'mecanisme', 'bouchon', 'reservoir'
+  ]);
+
+  // Identifie automatiquement le PartTerm du lexique Super Admin correspondant à un titre de pièce vendeur
+  function matchProductToLexiconTerm(productText, lexiconTerms) {
+    if (!productText || !Array.isArray(lexiconTerms) || lexiconTerms.length === 0) return null;
+    const ext = extractVoiceCriteria(String(productText), lexiconTerms, [], {
+      thresholdHigh: 0.80,
+      thresholdMedium: 0.68
+    });
+    return ext && ext.part ? ext.part : null;
+  }
+
+  function singularizeToken(t) {
+    if (!t || t.length < 5) return t;
+    if (t.endsWith('aux') && t.length >= 6) return t.slice(0, -3) + 'al';
+    if (t.endsWith('s') || t.endsWith('x')) return t.slice(0, -1);
+    return t;
+  }
+
+  // Filtrage intelligent du catalogue produits à partir des critères vocaux + variantes du lexique Super Admin
   function filterCatalogByVoiceCriteria(products, extraction, lexiconTerms) {
     if (!Array.isArray(products) || !extraction) return [];
     const partLabel = extraction.part ? normalizeVoiceText(extraction.part.label) : '';
@@ -524,56 +553,133 @@
     const brand = extraction.vehicle && extraction.vehicle.brand ? normalizeVoiceText(extraction.vehicle.brand) : '';
     const model = extraction.vehicle && extraction.vehicle.model ? normalizeVoiceText(extraction.vehicle.model) : '';
     const year = extraction.vehicle && extraction.vehicle.year ? String(extraction.vehicle.year) : '';
+    const hasVehicleConstraint = Boolean(brand || model || year);
 
-    // Construire tous les mots-clés associés à la pièce (nom canonique + variantes validées du lexique)
-    const partKeywords = new Set();
-    const addTokens = (txt) => {
-      const n = stripFrenchStopwords(normalizeVoiceText(txt));
-      if (!n) return;
-      if (n.length >= 3) partKeywords.add(n);
-      n.split(' ').forEach(t => {
-        if (t.length >= 4) {
-          partKeywords.add(t);
-          if (t.endsWith('s') && t.length >= 5) partKeywords.add(t.slice(0, -1));
+    // 1. Construire les phrases exactes (nom canonique + toutes les variantes VALIDEE du lexique Super Admin)
+    const exactPhrases = new Set();
+    const distinctiveTokens = new Set();
+
+    const registerPhrase = (txt) => {
+      const norm = normalizeVoiceText(txt);
+      const noStop = stripFrenchStopwords(norm);
+      if (norm && norm.length >= 3) exactPhrases.add(norm);
+      if (noStop && noStop.length >= 3) {
+        exactPhrases.add(noStop);
+        const words = noStop.split(' ').filter(Boolean);
+        const singPhrase = words.map(singularizeToken).join(' ');
+        if (singPhrase.length >= 3) exactPhrases.add(singPhrase);
+        // Un mot isolé n'est considéré distinctif que s'il est long (>=4) et non générique
+        if (words.length === 1) {
+          const w = words[0];
+          const ws = singularizeToken(w);
+          if (w.length >= 4 && !GENERIC_PART_HEADWORDS.has(w) && !GENERIC_PART_HEADWORDS.has(ws)) {
+            distinctiveTokens.add(w);
+            distinctiveTokens.add(ws);
+          }
+        } else {
+          words.forEach(w => {
+            const ws = singularizeToken(w);
+            if (w.length >= 6 && !GENERIC_PART_HEADWORDS.has(w) && !GENERIC_PART_HEADWORDS.has(ws)) {
+              distinctiveTokens.add(w);
+              distinctiveTokens.add(ws);
+            }
+          });
         }
-      });
+      }
     };
-    if (partLabel) addTokens(partLabel);
-    if (extraction.part && extraction.part.matchedVariantText) addTokens(extraction.part.matchedVariantText);
+
+    if (partLabel) registerPhrase(partLabel);
+    if (extraction.part && extraction.part.matchedVariantText) registerPhrase(extraction.part.matchedVariantText);
+
     if (Array.isArray(lexiconTerms) && (partId || partCode)) {
-      const termObj = lexiconTerms.find(t => (partId && String(t.id) === String(partId)) || (partCode && t.code === partCode));
-      if (termObj && Array.isArray(termObj.variants)) {
-        termObj.variants.forEach(v => {
-          if (!v.status || v.status === 'VALIDEE') addTokens(v.text);
-        });
+      const termObj = lexiconTerms.find(t =>
+        (partId && String(t.id) === String(partId)) ||
+        (partCode && t.code === partCode)
+      );
+      if (termObj) {
+        if (termObj.canonical_name || termObj.canonicalName) {
+          registerPhrase(termObj.canonical_name || termObj.canonicalName);
+        }
+        if (Array.isArray(termObj.variants)) {
+          termObj.variants.forEach(v => {
+            if (!v.status || v.status === 'VALIDEE') registerPhrase(v.text);
+          });
+        }
       }
     }
-    const kwList = Array.from(partKeywords);
+
+    const phraseList = Array.from(exactPhrases);
+    const distinctiveList = Array.from(distinctiveTokens);
 
     const scored = [];
     for (const p of products) {
       const pName = normalizeVoiceText(p.name || p.title || '');
+      const pNameNoStop = stripFrenchStopwords(pName);
+      const pNameSing = pNameNoStop.split(' ').filter(Boolean).map(singularizeToken).join(' ');
       const pOem = normalizeVoiceText(p.oem || '');
-      const pVeh = normalizeVoiceText(`${p.vehicle || ''} ${p.compatibleCar || ''} ${p.compatible_car || ''} ${p.years || ''} ${(p.specs && p.specs.years) || ''}`);
-      const pFull = `${pName} ${pOem}`;
+      const pVeh = normalizeVoiceText(`${p.vehicle || ''} ${p.compatibleCar || ''} ${p.compatible_car || ''} ${p.years || ''} ${(p.specs && p.specs.years) || ''} ${p.name || ''}`);
+      const pFull = `${pName} ${pOem}`.trim();
+      const pFullNoStop = `${pNameNoStop} ${pOem}`.trim();
 
       let partMatch = !partLabel;
+      let directLexiconLink = false;
+
       if (partLabel) {
-        const directTermLink =
-          (partId && (String(p.partTermId || p.part_term_id || '') === String(partId))) ||
-          (partCode && ((p.partTermCode || p.part_term_code) === partCode));
-        const textMatch = kwList.length > 0
-          ? kwList.some(kw => pFull.includes(kw))
-          : pFull.includes(partNoStop || partLabel);
-        partMatch = directTermLink || textMatch;
+        const prodTermId = p.partTermId || p.part_term_id || null;
+        const prodTermCode = p.partTermCode || p.part_term_code || null;
+
+        // A. Lien direct par part_term_id / part_term_code du lexique Super Admin
+        const directMatch =
+          (partId && prodTermId && String(prodTermId) === String(partId)) ||
+          (partCode && prodTermCode && String(prodTermCode) === String(partCode));
+
+        // Si le produit est déjà rattaché à un AUTRE PartTerm explicite, ne pas le confondre
+        const linkedToDifferentTerm =
+          !directMatch &&
+          ((partId && prodTermId && String(prodTermId) !== String(partId)) ||
+           (partCode && prodTermCode && String(prodTermCode) !== String(partCode)));
+
+        if (directMatch) {
+          partMatch = true;
+          directLexiconLink = true;
+        } else if (!linkedToDifferentTerm) {
+          // B. Correspondance par phrase complète de variante (FR ou Wolof) du lexique
+          const phraseHit = phraseList.some(ph =>
+            hasWholePhrase(pFull, ph) ||
+            hasWholePhrase(pFullNoStop, ph) ||
+            hasWholePhrase(pNameSing, ph)
+          );
+
+          if (phraseHit) {
+            partMatch = true;
+          } else {
+            // C. Classification automatique du titre produit via le lexique complet (gère fautes & phonétique)
+            const inferred = Array.isArray(lexiconTerms) && lexiconTerms.length > 0
+              ? matchProductToLexiconTerm(p.name || p.title || '', lexiconTerms)
+              : null;
+
+            if (inferred) {
+              partMatch = (partId && String(inferred.id) === String(partId)) ||
+                          (partCode && inferred.code === partCode);
+              if (partMatch) directLexiconLink = true;
+            } else if (distinctiveList.length > 0) {
+              // D. Fallback uniquement sur mots distinctifs non génériques
+              partMatch = distinctiveList.some(tok =>
+                pNameNoStop.includes(tok) || pNameSing.includes(tok)
+              );
+            } else {
+              partMatch = pFull.includes(partNoStop || partLabel);
+            }
+          }
+        }
       }
 
       if (!partMatch) continue;
 
       let vehicleMatch = true;
-      let vehicleStrict = false;
+      let vehicleStrict = true;
       if (model || brand) {
-        const hasModel = model ? pVeh.includes(model) : false;
+        const hasModel = model ? (pVeh.includes(model) || (model.length >= 4 && levenshteinSimilarity(pVeh, model) >= 0.8)) : false;
         const hasBrand = brand ? pVeh.includes(brand) : false;
         vehicleMatch = hasModel || hasBrand;
         vehicleStrict = hasModel || (!model && hasBrand);
@@ -596,7 +702,10 @@
 
       let rank = 1;
       let matchLevel = 'part_only';
-      if (vehicleStrict && yearMatch) {
+      if (!hasVehicleConstraint) {
+        rank = 3;
+        matchLevel = 'exact';
+      } else if (vehicleStrict && yearMatch) {
         rank = 3;
         matchLevel = 'exact';
       } else if (vehicleMatch) {
@@ -607,12 +716,14 @@
       scored.push({
         ...p,
         _voiceMatchLevel: matchLevel,
-        _voiceRank: rank
+        _voiceRank: rank,
+        _voiceDirectLexicon: directLexiconLink
       });
     }
 
     scored.sort((a, b) => {
       if (b._voiceRank !== a._voiceRank) return b._voiceRank - a._voiceRank;
+      if (Boolean(b._voiceDirectLexicon) !== Boolean(a._voiceDirectLexicon)) return b._voiceDirectLexicon ? 1 : -1;
       return (Number(b.stock) || 0) - (Number(a.stock) || 0);
     });
 
@@ -627,6 +738,7 @@
     levenshteinSimilarity,
     trigramSimilarity,
     extractVoiceCriteria,
+    matchProductToLexiconTerm,
     filterCatalogByVoiceCriteria
   };
 }));

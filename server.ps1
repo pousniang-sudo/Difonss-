@@ -926,9 +926,23 @@ while ($listener.IsListening) {
                     $prodId = if ($bodyObj.id) { [string]$bodyObj.id } else { "p_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
                     $prodCreatedAt = if ($bodyObj.createdAt) { [string]$bodyObj.createdAt } else { [DateTime]::UtcNow.ToString("o") }
 
+                    $pNameVal = if ($bodyObj.name) { $bodyObj.name } elseif ($bodyObj.title) { $bodyObj.title } else { "Pièce Auto" }
+                    $resolvedTermId = if ($bodyObj.partTermId) { $bodyObj.partTermId } elseif ($bodyObj.part_term_id) { $bodyObj.part_term_id } else { $null }
+                    $resolvedTermCode = if ($bodyObj.partTermCode) { $bodyObj.partTermCode } elseif ($bodyObj.part_term_code) { $bodyObj.part_term_code } else { $null }
+                    if ((-not $resolvedTermId -or -not $resolvedTermCode) -and $pNameVal) {
+                        try {
+                            $lexDs = Voice-LoadDataset
+                            $lexExt = Voice-ExtractCriteria $pNameVal $lexDs.partTerms @() 0.80 0.68
+                            if ($lexExt -and $lexExt.part) {
+                                if (-not $resolvedTermId) { $resolvedTermId = $lexExt.part.id }
+                                if (-not $resolvedTermCode) { $resolvedTermCode = $lexExt.part.code }
+                            }
+                        } catch {}
+                    }
+
                     $newP = [PSCustomObject]@{
                         id = $prodId
-                        name = if ($bodyObj.name) { $bodyObj.name } elseif ($bodyObj.title) { $bodyObj.title } else { "Pièce Auto" }
+                        name = $pNameVal
                         oem = $oemCode
                         vehicle = $veh
                         category = $bodyObj.category
@@ -948,8 +962,8 @@ while ($listener.IsListening) {
                         specs = $specs
                         stock = if ($bodyObj.stock) { [int]$bodyObj.stock } else { 1 }
                         compatibleCar = if ($bodyObj.compatibleCar) { $bodyObj.compatibleCar } else { $veh }
-                        partTermId = if ($bodyObj.partTermId) { $bodyObj.partTermId } elseif ($bodyObj.part_term_id) { $bodyObj.part_term_id } else { $null }
-                        partTermCode = if ($bodyObj.partTermCode) { $bodyObj.partTermCode } elseif ($bodyObj.part_term_code) { $bodyObj.part_term_code } else { $null }
+                        partTermId = $resolvedTermId
+                        partTermCode = $resolvedTermCode
                         createdAt = $prodCreatedAt
                     }
 
@@ -1760,38 +1774,49 @@ while ($listener.IsListening) {
                 $catalog = if ($supaProds -and @($supaProds).Count -gt 0) { @($supaProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
                 $matchedResults = @()
                 if ($ext.decision -ne "FAILED" -and $ext.part) {
-                    $kwSet = New-Object 'System.Collections.Generic.HashSet[string]'
-                    $addKws = {
+                    $phraseSet = New-Object 'System.Collections.Generic.HashSet[string]'
+                    $addPhrase = {
                         param([string]$txt)
-                        $n = Voice-StripStopwords (Voice-NormalizeText $txt)
-                        if ($n.Length -ge 3) { [void]$kwSet.Add($n) }
-                        foreach ($tk in $n.Split(' ')) {
-                            if ($tk.Length -ge 4) {
-                                [void]$kwSet.Add($tk)
-                                if ($tk.EndsWith('s') -and $tk.Length -ge 5) { [void]$kwSet.Add($tk.Substring(0, $tk.Length - 1)) }
-                            }
-                        }
+                        $nFull = Voice-NormalizeText $txt
+                        $nNoStop = Voice-StripStopwords $nFull
+                        if ($nFull.Length -ge 3) { [void]$phraseSet.Add($nFull) }
+                        if ($nNoStop.Length -ge 3) { [void]$phraseSet.Add($nNoStop) }
                     }
-                    & $addKws $ext.part.label
-                    if ($ext.part.matchedVariantText) { & $addKws $ext.part.matchedVariantText }
+                    & $addPhrase $ext.part.label
+                    if ($ext.part.matchedVariantText) { & $addPhrase $ext.part.matchedVariantText }
                     $termObj = $ds.partTerms | Where-Object { $_.id -eq $ext.part.id -or $_.code -eq $ext.part.code } | Select-Object -First 1
                     if ($termObj -and $termObj.variants) {
                         foreach ($vv in @($termObj.variants)) {
-                            if (-not $vv.status -or $vv.status -eq 'VALIDEE') { & $addKws ([string]$vv.text) }
+                            if (-not $vv.status -or $vv.status -eq 'VALIDEE') { & $addPhrase ([string]$vv.text) }
                         }
                     }
-                    $kwArr = @($kwSet)
+                    $phraseArr = @($phraseSet)
                     $vBrand = if ($ext.vehicle.brand) { Voice-NormalizeText $ext.vehicle.brand } else { "" }
                     $vModel = if ($ext.vehicle.model) { Voice-NormalizeText $ext.vehicle.model } else { "" }
                     $vYear = if ($ext.vehicle.year) { [string]$ext.vehicle.year } else { "" }
+                    $hasVehConstraint = [bool]($vBrand -or $vModel -or $vYear)
 
                     $scored = New-Object System.Collections.ArrayList
                     foreach ($prod in $catalog) {
                         $pn = Voice-NormalizeText (([string]$prod.name) + " " + ([string]$prod.oem))
-                        $pv = Voice-NormalizeText (([string]$prod.vehicle) + " " + ([string]$prod.compatible_car) + " " + ([string]$prod.compatibleCar))
-                        $direct = ($ext.part.id -and ($prod.part_term_id -eq $ext.part.id -or $prod.partTermId -eq $ext.part.id)) -or ($ext.part.code -and ($prod.part_term_code -eq $ext.part.code -or $prod.partTermCode -eq $ext.part.code))
+                        $pnNoStop = Voice-StripStopwords $pn
+                        $pv = Voice-NormalizeText (([string]$prod.vehicle) + " " + ([string]$prod.compatible_car) + " " + ([string]$prod.compatibleCar) + " " + ([string]$prod.name))
+                        $pTermId = if ($prod.part_term_id) { [string]$prod.part_term_id } elseif ($prod.partTermId) { [string]$prod.partTermId } else { "" }
+                        $pTermCode = if ($prod.part_term_code) { [string]$prod.part_term_code } elseif ($prod.partTermCode) { [string]$prod.partTermCode } else { "" }
+                        $direct = ($ext.part.id -and $pTermId -eq [string]$ext.part.id) -or ($ext.part.code -and $pTermCode -eq [string]$ext.part.code)
+                        $otherTerm = (-not $direct) -and (($ext.part.id -and $pTermId -and $pTermId -ne [string]$ext.part.id) -or ($ext.part.code -and $pTermCode -and $pTermCode -ne [string]$ext.part.code))
                         $txtOk = $false
-                        foreach ($kw in $kwArr) { if ($pn.Contains($kw)) { $txtOk = $true; break } }
+                        if (-not $direct -and -not $otherTerm) {
+                            foreach ($ph in $phraseArr) {
+                                if ((" " + $pn + " ").Contains(" " + $ph + " ") -or (" " + $pnNoStop + " ").Contains(" " + $ph + " ")) { $txtOk = $true; break }
+                            }
+                            if (-not $txtOk -and $prod.name) {
+                                $inf = Voice-ExtractCriteria ([string]$prod.name) $ds.partTerms @() 0.80 0.68
+                                if ($inf -and $inf.part -and (($ext.part.id -and [string]$inf.part.id -eq [string]$ext.part.id) -or ($ext.part.code -and [string]$inf.part.code -eq [string]$ext.part.code))) {
+                                    $txtOk = $true
+                                }
+                            }
+                        }
                         if (-not ($direct -or $txtOk)) { continue }
 
                         $vehStrict = $true; $vehOk = $true
@@ -1809,7 +1834,8 @@ while ($listener.IsListening) {
                         }
 
                         $rank = 1; $lvl = "part_only"
-                        if ($vehStrict -and $yrOk) { $rank = 3; $lvl = "exact" }
+                        if (-not $hasVehConstraint) { $rank = 3; $lvl = "exact" }
+                        elseif ($vehStrict -and $yrOk) { $rank = 3; $lvl = "exact" }
                         elseif ($vehOk) { $rank = 2; $lvl = "part_vehicle" }
 
                         Helper-SetProp $prod "_voiceRank" $rank

@@ -707,11 +707,11 @@
             <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
                 <span class="absolute left-3 top-2.5 material-symbols-outlined text-[18px] text-slate-500">search</span>
-                <input type="text" id="buyer-search" oninput="filterBuyerProducts()" placeholder="Pièce ou modèle (ex: Corolla, Plaquettes...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
+                <input type="text" id="buyer-search" oninput="onManualBuyerSearchInput()" placeholder="Pièce ou modèle (ex: Corolla, Plaquettes...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500" />
               </div>
               <div class="relative w-24 shrink-0">
                 <span class="absolute left-2.5 top-2.5 material-symbols-outlined text-[15px] text-slate-500">calendar_today</span>
-                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="filterBuyerProducts()" placeholder="Année" class="w-full pl-8 pr-2 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
+                <input type="text" id="buyer-search-year" inputmode="numeric" maxlength="4" oninput="onManualBuyerSearchInput()" placeholder="Année" class="w-full pl-8 pr-2 py-2 rounded-xl bg-[#0a0d14] border border-[#20273a] text-xs font-bold text-white outline-none focus:border-[#ff4500] focus:bg-[#0e1320] transition-all placeholder:text-slate-500 font-mono" />
               </div>
             </div>
 
@@ -2184,7 +2184,7 @@
               <span class="material-symbols-outlined text-[14px]">translate</span>
               <span>Wolof &amp; Français · Exemples rapides</span>
             </span>
-            <span class="text-[9px] font-mono text-emerald-400 font-bold">WO + FR actifs</span>
+            <span id="voice-lexicon-status-badge" class="text-[9px] font-mono text-emerald-400 font-bold">Lexique actif · WO + FR</span>
           </div>
           <div class="flex gap-1.5">
             <input type="text" id="voice-simulated-input" placeholder="Ex: Dama soxla fereŋ Corolla 2010 / Sama bateri dafa dee" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121828] border border-[#26324d] text-xs font-bold text-white outline-none focus:border-[#ff4500] placeholder:text-slate-500" />
@@ -4271,6 +4271,8 @@
               stock: Number(dbP.stock) || 1,
               image: dbP.image || "",
               compatibleCar: dbP.compatible_car || dbP.vehicle,
+              partTermId: dbP.part_term_id || null,
+              partTermCode: dbP.part_term_code || null,
               createdAt: dbP.created_at
             }));
             prods = [...mappedSupa, ...prods];
@@ -4359,6 +4361,13 @@
       renderBuyerProducts();
     }
 
+    function onManualBuyerSearchInput() {
+      activeVoiceCatalogCriteria = null;
+      const feedbackBox = document.getElementById("buyer-search-feedback-box");
+      if (feedbackBox) feedbackBox.classList.add("hidden");
+      renderBuyerProducts();
+    }
+
     function filterBuyerProducts() {
       renderBuyerProducts();
     }
@@ -4374,6 +4383,11 @@
       const norm = str => String(str || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
       const normCat = norm(selectedCat);
       const qTokens = q ? norm(q).split(/\s+/).filter(Boolean) : [];
+
+      const matchesCategory = (p) => {
+        const pCat = norm(p.category || '');
+        return normCat === "all" || pCat === normCat || (normCat === "electricite" && pCat.includes("electr")) || (normCat === "freinage" && pCat.includes("frein")) || (normCat === "moteur" && pCat.includes("moteur")) || (normCat === "suspension" && pCat.includes("suspens"));
+      };
 
       const matchesYear = (p, yrStr) => {
         if (!yrStr) return true;
@@ -4392,31 +4406,76 @@
         return false;
       };
 
-      const filtered = buyerProducts.filter(p => {
-        const pName = norm(p.name || p.title || 'Pièce');
-        const pOem = norm(p.oem || '');
-        const pVeh = norm(p.vehicle || p.compatibleCar || '');
-        const pYears = norm(p.years || (p.specs && p.specs.years) || '');
-        const pCat = norm(p.category || '');
-        const fullText = `${pName} ${pOem} ${pVeh} ${pYears}`;
+      let filtered = [];
+      let isVoiceRankedView = false;
 
-        const matchQ = qTokens.length === 0 || qTokens.every(tok => fullText.includes(tok));
-        const matchYear = matchesYear(p, yQuery);
-        const matchCat = normCat === "all" || pCat === normCat || (normCat === "electricite" && pCat.includes("electr")) || (normCat === "freinage" && pCat.includes("frein")) || (normCat === "moteur" && pCat.includes("moteur")) || (normCat === "suspension" && pCat.includes("suspens"));
+      // 1. Si un filtre issu de la commande vocale (lexique Super Admin) est actif :
+      // priorité véhicule exact -> même marque/modèle -> autres modèles (badge « Autre modèle »)
+      if (activeVoiceCatalogCriteria && activeVoiceCatalogCriteria.part && window.DifonseVoiceEngine) {
+        isVoiceRankedView = true;
+        const ranked = window.DifonseVoiceEngine.filterCatalogByVoiceCriteria(
+          buyerProducts || [],
+          activeVoiceCatalogCriteria,
+          difonseLexiconTerms
+        );
+        filtered = ranked.filter(matchesCategory);
+      } else {
+        // 2. Recherche classique enrichie par le lexique Super Admin (FR + Wolof)
+        let lexiconMatchedIds = null;
+        if (q && window.DifonseVoiceEngine && Array.isArray(difonseLexiconTerms) && difonseLexiconTerms.length > 0) {
+          const ext = window.DifonseVoiceEngine.extractVoiceCriteria(
+            `${q} ${yQuery}`.trim(),
+            difonseLexiconTerms,
+            difonseVehicleModels,
+            { thresholdHigh: 0.85, thresholdMedium: 0.72 }
+          );
+          if (ext && ext.part) {
+            const lexMatches = window.DifonseVoiceEngine.filterCatalogByVoiceCriteria(buyerProducts || [], ext, difonseLexiconTerms);
+            lexiconMatchedIds = new Map(lexMatches.map((m, idx) => [m.id, { rank: m._voiceRank || 1, level: m._voiceMatchLevel || 'part_only', order: idx }]));
+          }
+        }
 
-        return matchQ && matchYear && matchCat;
-      });
+        filtered = (buyerProducts || []).filter(p => {
+          if (!matchesCategory(p)) return false;
+          const pName = norm(p.name || p.title || 'Pièce');
+          const pOem = norm(p.oem || '');
+          const pVeh = norm(p.vehicle || p.compatibleCar || '');
+          const pYears = norm(p.years || (p.specs && p.specs.years) || '');
+          const fullText = `${pName} ${pOem} ${pVeh} ${pYears}`;
+
+          const matchDirectText = (qTokens.length === 0 || qTokens.every(tok => fullText.includes(tok))) && matchesYear(p, yQuery);
+          const matchViaLexicon = lexiconMatchedIds ? lexiconMatchedIds.has(p.id) : false;
+          return matchDirectText || matchViaLexicon;
+        });
+
+        if (lexiconMatchedIds && lexiconMatchedIds.size > 0) {
+          filtered = filtered.map(p => {
+            const meta = lexiconMatchedIds.get(p.id);
+            return meta ? { ...p, _voiceRank: meta.rank, _voiceMatchLevel: meta.level } : p;
+          }).sort((a, b) => (b._voiceRank || 0) - (a._voiceRank || 0));
+        }
+      }
 
       document.getElementById("buyer-items-count").innerText = `${filtered.length} pièce${filtered.length > 1 ? 's' : ''}`;
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 border border-[#20273a]">Aucune pièce trouvée pour ce modèle ou cette année.</div>`;
+        container.innerHTML = `<div class="p-6 auto-card rounded-2xl text-center text-xs text-slate-400 border border-[#20273a]">Aucune pièce trouvée dans le catalogue pour cette recherche.</div>`;
         return;
       }
 
       container.innerHTML = filtered.map(p => {
         const isInCart = buyerCart.some(i => i.id === p.id);
         const vehLabel = p.vehicle || p.compatibleCar || "";
+        let voiceBadgeHtml = "";
+        if (isVoiceRankedView && p._voiceMatchLevel) {
+          if (p._voiceMatchLevel === 'exact') {
+            voiceBadgeHtml = `<span class="px-1.5 py-0.5 rounded-md bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[9px] font-black shrink-0">✓ Compatible</span>`;
+          } else if (p._voiceMatchLevel === 'part_vehicle') {
+            voiceBadgeHtml = `<span class="px-1.5 py-0.5 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 text-[9px] font-black shrink-0">✓ Même marque</span>`;
+          } else {
+            voiceBadgeHtml = `<span class="px-1.5 py-0.5 rounded-md bg-amber-950 text-amber-300 border border-amber-500/40 text-[9px] font-black shrink-0">Autre modèle</span>`;
+          }
+        }
 
         return `
           <div onclick="openProductDetail('${p.id}')" class="auto-card rounded-2xl border border-[#20273a] p-3 flex gap-3 group transition-all duration-200 hover:border-[#ff4500]/50 hover:shadow-[0_4px_20px_rgba(255,69,0,0.15)] cursor-pointer">
@@ -4427,12 +4486,9 @@
 
             <div class="flex-1 flex flex-col justify-between min-w-0">
               <div class="space-y-0.5">
-                <div class="flex items-center justify-between text-[9px] font-bold">
-                  <span class="text-slate-400 font-mono">OEM: ${p.oem || 'N/A'}</span>
-                  <span class="text-emerald-400 flex items-center gap-0.5 font-black">
-                    <span class="material-symbols-outlined text-[11px]">verified</span>
-                    Garantie 48H
-                  </span>
+                <div class="flex items-center justify-between text-[9px] font-bold gap-1">
+                  <span class="text-slate-400 font-mono truncate">OEM: ${p.oem || 'N/A'}</span>
+                  ${voiceBadgeHtml || `<span class="text-emerald-400 flex items-center gap-0.5 font-black shrink-0"><span class="material-symbols-outlined text-[11px]">verified</span>Garantie 48H</span>`}
                 </div>
                 <h3 class="font-bold text-xs text-white leading-snug line-clamp-1 group-hover:text-orange-400 transition-colors">${p.name}</h3>
                 ${vehLabel ? `<p class="text-[10px] text-cyan-300 font-bold truncate flex items-center gap-1"><span class="material-symbols-outlined text-[11px] text-cyan-400">directions_car</span><span class="truncate">${vehLabel}</span></p>` : ''}
@@ -5148,6 +5204,8 @@
               stock: Number(dbP.stock) || 1,
               image: dbP.image,
               compatibleCar: dbP.compatible_car,
+              partTermId: dbP.part_term_id || null,
+              partTermCode: dbP.part_term_code || null,
               createdAt: dbP.created_at
             }));
             buyerProducts = [...mappedSupa, ...buyerProducts];
@@ -5654,7 +5712,7 @@
       const condLabel = condition === 'neuf' ? "Neuf d'Origine OEM" : (condition === 'occasion' ? "Occasion Testée" : "Adaptable Certifié");
       const oemCode = "OEM-" + Math.floor(1000 + Math.random() * 9000);
 
-      // §5.1 & §5.3 : Lien vers PartTerm du lexique + variantes clients proposées par le vendeur
+      // §5.1 & §5.3 : Lien vers PartTerm du lexique Super Admin (sélection manuelle OU auto-détection)
       const rawTermInput = (document.getElementById("seller-piece-term")?.value || "").trim();
       const rawAliasesInput = (document.getElementById("seller-piece-aliases")?.value || "").trim();
       let matchedTerm = null;
@@ -5665,6 +5723,16 @@
           `${t.code} - ${t.canonical_name}`.toLowerCase() === lowIn ||
           (t.code || '').toLowerCase() === lowIn
         );
+      }
+      if (!matchedTerm && window.DifonseVoiceEngine && Array.isArray(difonseLexiconTerms) && difonseLexiconTerms.length > 0) {
+        const autoMatch = window.DifonseVoiceEngine.matchProductToLexiconTerm(rawTermInput || name, difonseLexiconTerms);
+        if (autoMatch) {
+          matchedTerm = difonseLexiconTerms.find(t => String(t.id) === String(autoMatch.id) || t.code === autoMatch.code) || {
+            id: autoMatch.id,
+            code: autoMatch.code,
+            category_id: autoMatch.categoryId
+          };
+        }
       }
 
       const newPiece = {
@@ -5806,21 +5874,68 @@
     let voiceSelectedPartTerm = null;
     let voiceWasCorrectedByBuyer = false;
     let activeVoiceSearchContext = null;
+    let activeVoiceCatalogCriteria = null;
+    let voiceServerMatchedResults = null;
 
     function escapeHtml(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    async function loadLexiconForFrontend() {
+    function updateVoiceLexiconStatusBadges() {
+      const activeTerms = (difonseLexiconTerms || []).filter(t => t.is_active !== false);
+      const totalVars = activeTerms.reduce((acc, t) => acc + (Array.isArray(t.variants) ? t.variants.filter(v => !v.status || v.status === 'VALIDEE').length : 0), 0);
+      const badge = document.getElementById("voice-lexicon-status-badge");
+      if (badge && activeTerms.length > 0) {
+        badge.innerText = `Lexique : ${activeTerms.length} pièces · ${totalVars} variantes`;
+      }
+      const pickerInp = document.getElementById("voice-part-picker-search");
+      if (pickerInp && activeTerms.length > 0) {
+        pickerInp.placeholder = `Filtrer le lexique (${activeTerms.length} pièces FR/Wolof)...`;
+      }
+    }
+
+    async function loadLexiconForFrontend(forceReload = false) {
+      if (!forceReload && difonseLexiconTerms.length > 0) return;
+      let loaded = false;
+
+      // 1. Chargement depuis l'API Backend (connectée au lexique Super Admin Supabase)
       try {
-        const res = await fetch(`${API_BASE}/lexicon`);
+        const res = await fetch(`${API_BASE}/lexicon`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          difonseLexiconTerms = Array.isArray(data.partTerms) ? data.partTerms : [];
-          difonseVehicleModels = Array.isArray(data.vehicleModels) ? data.vehicleModels : [];
-          populateSellerLexiconDatalist();
+          if (Array.isArray(data.partTerms) && data.partTerms.length > 0) {
+            difonseLexiconTerms = data.partTerms;
+            difonseVehicleModels = Array.isArray(data.vehicleModels) ? data.vehicleModels : difonseVehicleModels;
+            loaded = true;
+          }
         }
       } catch (e) {}
+
+      // 2. Fallback direct Supabase (garantit la synchro temps réel avec le Super Admin même si l'API locale est hors-ligne)
+      if (!loaded && supabaseClient) {
+        try {
+          const [termsRes, varsRes, vehRes] = await Promise.all([
+            supabaseClient.from('part_terms').select('*').order('code', { ascending: true }).limit(2000),
+            supabaseClient.from('part_term_variants').select('*').order('hits', { ascending: false }).limit(5000),
+            supabaseClient.from('vehicle_models').select('*').order('brand', { ascending: true }).limit(1000)
+          ]);
+          if (!termsRes.error && Array.isArray(termsRes.data) && termsRes.data.length > 0) {
+            const byTerm = new Map();
+            (varsRes.data || []).forEach(v => {
+              const arr = byTerm.get(v.part_term_id) || [];
+              arr.push(v);
+              byTerm.set(v.part_term_id, arr);
+            });
+            difonseLexiconTerms = termsRes.data.map(t => ({ ...t, variants: byTerm.get(t.id) || [] }));
+          }
+          if (!vehRes.error && Array.isArray(vehRes.data) && vehRes.data.length > 0) {
+            difonseVehicleModels = vehRes.data;
+          }
+        } catch (e) {}
+      }
+
+      populateSellerLexiconDatalist();
+      updateVoiceLexiconStatusBadges();
     }
 
     function populateSellerLexiconDatalist() {
@@ -5844,7 +5959,8 @@
     }
 
     function openVoiceSearchModal() {
-      if (difonseLexiconTerms.length === 0) loadLexiconForFrontend();
+      // Toujours rafraîchir le lexique du Super Admin pour intégrer immédiatement toute nouvelle pièce/variante
+      loadLexiconForFrontend(true);
       const modal = document.getElementById("voice-search-modal");
       if (!modal) return;
       modal.classList.remove("hidden");
@@ -5977,7 +6093,15 @@
             }
             voiceLiveCapturedText = (finalAccum + (interim ? " " + interim : "")).trim();
             if (liveTxt && voiceLiveCapturedText) {
-              liveTxt.innerText = `« ${voiceLiveCapturedText} »`;
+              let previewHint = "";
+              if (window.DifonseVoiceEngine && difonseLexiconTerms.length > 0) {
+                const liveExt = window.DifonseVoiceEngine.extractVoiceCriteria(voiceLiveCapturedText, difonseLexiconTerms, difonseVehicleModels);
+                if (liveExt && liveExt.part) {
+                  const vehTxt = liveExt.vehicle ? [liveExt.vehicle.brand, liveExt.vehicle.model, liveExt.vehicle.year].filter(Boolean).join(" ") : "";
+                  previewHint = `  →  ✓ ${liveExt.part.label}${vehTxt ? " · " + vehTxt : ""}`;
+                }
+              }
+              liveTxt.innerText = `« ${voiceLiveCapturedText} »${previewHint}`;
             }
           };
           voiceLiveSpeechRec.onerror = () => {};
@@ -6085,6 +6209,10 @@
 
     async function sendVoiceSearchToApi(payload) {
       showVoiceModalStep("loading");
+      voiceServerMatchedResults = null;
+      if (difonseLexiconTerms.length === 0) {
+        await loadLexiconForFrontend(true);
+      }
       try {
         const reqBody = {
           ...payload,
@@ -6100,6 +6228,12 @@
         });
         const data = await res.json();
         voiceLastApiResult = data;
+
+        // Fusionner les produits frais renvoyés par le serveur (Supabase) dans le catalogue local
+        if (Array.isArray(data.results) && data.results.length > 0) {
+          buyerProducts = dedupeAndSortProducts([...data.results, ...(buyerProducts || [])]);
+          voiceServerMatchedResults = data.results;
+        }
 
         if (!data || data.decision === "FAILED") {
           const failTxt = document.getElementById("voice-failed-transcript");
@@ -6174,10 +6308,10 @@
       }
 
       // Rechercher immédiatement dans le catalogue disponible et proposer les produits à acheter !
-      refreshVoiceCatalogMatches();
+      refreshVoiceCatalogMatches(true);
     }
 
-    function refreshVoiceCatalogMatches() {
+    function refreshVoiceCatalogMatches(useServerResultsFirst = false) {
       const box = document.getElementById("voice-matched-products-container");
       const badge = document.getElementById("voice-matches-count-badge");
       if (!box) return;
@@ -6196,7 +6330,9 @@
       };
 
       let matches = [];
-      if (window.DifonseVoiceEngine && voiceSelectedPartTerm && voiceSelectedPartTerm.label) {
+      if (useServerResultsFirst && Array.isArray(voiceServerMatchedResults) && voiceServerMatchedResults.length > 0 && !voiceWasCorrectedByBuyer) {
+        matches = voiceServerMatchedResults;
+      } else if (window.DifonseVoiceEngine && voiceSelectedPartTerm && voiceSelectedPartTerm.label) {
         matches = window.DifonseVoiceEngine.filterCatalogByVoiceCriteria(buyerProducts || [], criteria, difonseLexiconTerms);
       }
 
@@ -6217,23 +6353,23 @@
           <div class="p-3.5 rounded-2xl bg-[#0a0e18] border border-amber-500/30 text-center space-y-1.5">
             <div class="text-xs font-black text-amber-300">« ${escapeHtml(voiceSelectedPartTerm.label)} » indisponible actuellement</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              Nous avons bien reconnu la pièce recherchée, mais aucun vendeur n'a encore cette référence en stock dans le catalogue Difonsé.
+              Nous avons bien reconnu la pièce dans le lexique Difonsé, mais aucun vendeur n'a encore cette référence en stock dans le catalogue.
             </p>
           </div>
         `;
         return;
       }
 
-      box.innerHTML = matches.slice(0, 6).map(p => {
+      box.innerHTML = matches.slice(0, 8).map(p => {
         const cleanImg = (p.image && typeof p.image === "string") ? p.image.trim() : "";
         const imgHtml = cleanImg
           ? `<img src="${escapeHtml(cleanImg)}" alt="${escapeHtml(p.name)}" class="w-14 h-14 rounded-xl object-cover bg-[#090d16] border border-[#20273a] shrink-0" />`
           : `<div class="w-14 h-14 rounded-xl bg-[#090d16] border border-[#20273a] shrink-0 flex items-center justify-center text-slate-500"><span class="material-symbols-outlined text-[24px]">build</span></div>`;
         const matchTag = p._voiceMatchLevel === 'exact'
-          ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[9px] font-black">✓ Compatible</span>`
+          ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-950 text-emerald-400 border border-emerald-500/40 text-[9px] font-black shrink-0">✓ Compatible</span>`
           : (p._voiceMatchLevel === 'part_vehicle'
-            ? `<span class="px-1.5 py-0.5 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 text-[9px] font-black">✓ Même marque</span>`
-            : `<span class="px-1.5 py-0.5 rounded-md bg-amber-950 text-amber-300 border border-amber-500/40 text-[9px] font-black">En stock (autre modèle)</span>`);
+            ? `<span class="px-1.5 py-0.5 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 text-[9px] font-black shrink-0">✓ Même marque</span>`
+            : `<span class="px-1.5 py-0.5 rounded-md bg-amber-950 text-amber-300 border border-amber-500/40 text-[9px] font-black shrink-0">Autre modèle</span>`);
 
         return `
           <div class="p-2.5 rounded-2xl bg-[#0b101d] border border-emerald-500/35 space-y-2">
@@ -6328,18 +6464,30 @@
 
     function renderVoicePartPickerList() {
       const listEl = document.getElementById("voice-part-picker-list");
-      const q = (document.getElementById("voice-part-picker-search")?.value || "").toLowerCase().trim();
+      const rawQ = (document.getElementById("voice-part-picker-search")?.value || "").trim();
+      const q = rawQ.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       if (!listEl) return;
       const items = (difonseLexiconTerms || [])
-        .filter(t => t.is_active !== false && (!q || (t.canonical_name || '').toLowerCase().includes(q) || (t.code || '').toLowerCase().includes(q)))
-        .slice(0, 30);
+        .filter(t => {
+          if (t.is_active === false) return false;
+          if (!q) return true;
+          const canon = (t.canonical_name || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const code = (t.code || '').toLowerCase();
+          const cat = (t.category_id || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (canon.includes(q) || code.includes(q) || cat.includes(q)) return true;
+          return Array.isArray(t.variants) && t.variants.some(v =>
+            (!v.status || v.status === 'VALIDEE') &&
+            ((v.normalized || v.text || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q))
+          );
+        })
+        .slice(0, 35);
 
       listEl.innerHTML = items.map(t => `
         <button type="button" onclick="pickManualLexiconTerm('${escapeHtml(String(t.id))}', '${escapeHtml(t.canonical_name)}', '${escapeHtml(t.code || '')}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#0d1220] hover:bg-[#ff4500] text-xs font-bold text-slate-200 hover:text-white flex items-center justify-between cursor-pointer transition-colors">
           <span>${escapeHtml(t.canonical_name)}</span>
           <span class="text-[9px] font-mono opacity-70">${escapeHtml(t.code)}</span>
         </button>
-      `).join('') || `<div class="text-[11px] text-slate-500 p-2">Aucune pièce correspondante.</div>`;
+      `).join('') || `<div class="text-[11px] text-slate-500 p-2">Aucune pièce correspondante dans le lexique.</div>`;
     }
 
     function pickManualLexiconTerm(id, label, code) {
@@ -6373,15 +6521,26 @@
       const vehVal = (document.getElementById("voice-chip-vehicle")?.value || "").trim();
       const yearVal = (document.getElementById("voice-chip-year")?.value || "").replace(/[^0-9]/g, "").trim();
       const partLabel = voiceSelectedPartTerm ? voiceSelectedPartTerm.label : "";
+      const vehParts = vehVal.split(/\s+/).filter(Boolean);
 
       reportVoiceOutcomeQuiet(null);
 
-      // Appliquer les filtres dans le catalogue classique (avec le mot principal de la pièce pour éviter un filtre trop strict)
+      // Activer le filtrage intelligent par lexique Super Admin (exact d'abord, puis même marque, puis autres modèles)
+      activeVoiceCatalogCriteria = voiceSelectedPartTerm ? {
+        part: { ...voiceSelectedPartTerm },
+        vehicle: {
+          brand: vehParts.length > 1 ? vehParts[0] : "",
+          model: vehParts.length > 1 ? vehParts.slice(1).join(" ") : (vehParts[0] || ""),
+          year: yearVal ? parseInt(yearVal, 10) : null
+        }
+      } : null;
+
       const searchInput = document.getElementById("buyer-search");
       const yearInput = document.getElementById("buyer-search-year");
       const queryParts = [partLabel, vehVal].filter(Boolean).join(" ").trim();
       if (searchInput) searchInput.value = queryParts;
       if (yearInput) yearInput.value = yearVal;
+      selectedCat = "all";
       filterBuyerProducts();
 
       const feedbackBox = document.getElementById("buyer-search-feedback-box");
@@ -6392,6 +6551,7 @@
       if (feedbackBox) feedbackBox.classList.remove("hidden");
 
       closeVoiceSearchModal();
+      switchBuyerTab('catalog');
     }
 
     function processBuyerVoiceSearch(text) {
@@ -6408,6 +6568,7 @@
       const yearInput = document.getElementById("buyer-search-year");
       if (yearInput) yearInput.value = "";
       activeVoiceSearchContext = null;
+      activeVoiceCatalogCriteria = null;
       filterBuyerProducts();
     }
 
