@@ -2691,38 +2691,26 @@
     let selectedCat = "all";
 
     document.addEventListener("DOMContentLoaded", () => {
-      // Restauration du compte client UNIQUEMENT si le client s'est connecté / inscrit
-      try {
-        const savedBuyer = localStorage.getItem("difonse_buyer_profile");
-        if (savedBuyer) {
-          const parsedB = JSON.parse(savedBuyer);
-          if (parsedB && parsedB.isGuest === false && (parsedB.phone || parsedB.email)) {
-            Object.assign(currentBuyer, parsedB);
-          }
-        }
-      } catch (e) {}
-
-      // Restauration du profil vendeur sauvegardé s'il existe
+      // Aucun profil par défaut dans l'espace acheteur (accès catalogue libre)
       loadLexiconForFrontend();
-      try {
-        const savedSeller = localStorage.getItem("difonse_seller_profile");
-        if (savedSeller) {
-          const parsed = JSON.parse(savedSeller);
-          Object.assign(currentSeller, parsed);
-          // Pré-remplir l'identifiant sur la page de connexion si connu
-          const signinId = document.getElementById("seller-signin-identifier");
-          if (signinId && (parsed.phone || parsed.vendorCode)) {
-            signinId.value = parsed.phone ? parsed.phone.replace("+221", "").trim() : parsed.vendorCode;
+
+      // Persistance de session vendeur UNIQUEMENT si on actualise (F5) en étant déjà dans l'espace vendeur
+      const lastScreen = localStorage.getItem("difonse_active_screen");
+      if (lastScreen === 'seller') {
+        try {
+          const savedSeller = localStorage.getItem("difonse_seller_profile");
+          if (savedSeller) {
+            const parsed = JSON.parse(savedSeller);
+            if (parsed && parsed.isIdentified && (parsed.phone || parsed.vendorCode)) {
+              Object.assign(currentSeller, parsed);
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       syncSellerHeader();
       updateSellerBalanceDisplay();
 
-      // Persistance de session intelligente au rafraîchissement (F5)
-      // Dès l'ouverture de l'application : afficher directement les pièces disponibles (screen-buyer)
-      const lastScreen = localStorage.getItem("difonse_active_screen");
       if (lastScreen === 'seller' && currentSeller && currentSeller.isIdentified) {
         showScreen('seller');
       } else {
@@ -2741,11 +2729,14 @@
     }
 
     function goToSellerPortal() {
-      if (currentSeller && currentSeller.isIdentified) {
-        showScreen('seller');
-      } else {
-        showScreen('login-seller');
-      }
+      // Toujours afficher la page de connexion / inscription vendeur (jamais un profil pré-chargé par défaut)
+      const signinId = document.getElementById("seller-signin-identifier");
+      if (signinId) signinId.value = "";
+      const fb = document.getElementById("seller-signin-feedback");
+      if (fb) fb.classList.add("hidden");
+      const mp = document.getElementById("seller-signin-multi-picker");
+      if (mp) mp.classList.add("hidden");
+      showScreen('login-seller');
     }
 
     function openSellerRegisterScreen(prefillFromLogin = false) {
