@@ -175,18 +175,9 @@
           <span>Garantie 48H &amp; Retours</span>
           <span id="badge-guarantee-orders" class="bg-admin-emerald text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full leading-none">0</span>
         </button>
-        <button onclick="switchAdminTab('disputes')" id="tab-btn-disputes" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
-          <span class="material-symbols-outlined text-[16px] text-admin-red">gavel</span>
-          <span>Litiges &amp; Arbitrage</span>
-          <span id="badge-open-disputes" class="bg-admin-red text-white text-[10px] font-black px-2 py-0.5 rounded-full leading-none">1</span>
-        </button>
         <button onclick="switchAdminTab('payouts')" id="tab-btn-payouts" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-admin-gold">payments</span>
           <span>Payouts &amp; Remboursements</span>
-        </button>
-        <button onclick="switchAdminTab('audit')" id="tab-btn-audit" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
-          <span class="material-symbols-outlined text-[16px] text-slate-300">history</span>
-          <span>Grand Livre SHA-256</span>
         </button>
         <button onclick="switchAdminTab('users')" id="tab-btn-users" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-admin-card/70 border border-transparent flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer">
           <span class="material-symbols-outlined text-[16px] text-cyan-400">group</span>
@@ -358,31 +349,7 @@
     </div>
 
     <!-- ============================================================== -->
-    <!-- 3. VUE : LITIGES & ARBITRAGE CONTRADICTOIRE (SHA-256)           -->
-    <!-- ============================================================== -->
-    <div id="view-disputes" class="hidden space-y-6">
-      <div class="bg-admin-card rounded-2xl border border-red-900/60 p-5 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-admin-border pb-4">
-          <div>
-            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-              <span class="material-symbols-outlined text-admin-red">gavel</span>
-              <span>Chambre d'Arbitrage des Litiges Mécaniques</span>
-            </h2>
-            <p class="text-xs text-slate-400">Résolution contradictoire des désaccords pièces et exécution du remboursement scellé</p>
-          </div>
-          <span class="text-xs font-bold px-3 py-1 bg-red-950 text-red-400 border border-red-800 rounded-full">
-            1 Litige Ouvert Nécessitant Décision
-          </span>
-        </div>
-
-        <div id="disputes-list" class="space-y-4">
-          <!-- Dynamiquement injecté -->
-        </div>
-      </div>
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 4. VUE : REMBOURSEMENTS & PAYOUTS VENDEURS                     -->
+    <!-- 3. VUE : REMBOURSEMENTS & PAYOUTS VENDEURS                     -->
     <!-- ============================================================== -->
     <div id="view-payouts" class="hidden space-y-6">
       <div class="bg-admin-card rounded-2xl border border-admin-border p-5 space-y-4">
@@ -398,31 +365,6 @@
 
         <div id="payouts-list" class="space-y-3">
           <!-- Dynamiquement injecté -->
-        </div>
-      </div>
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 5. VUE : GRAND LIVRE D'AUDIT IMMUABLE SHA-256                  -->
-    <!-- ============================================================== -->
-    <div id="view-audit" class="hidden space-y-6">
-      <div class="bg-admin-card rounded-2xl border border-admin-border p-5 space-y-4">
-        <div class="flex items-center justify-between border-b border-admin-border pb-4">
-          <div>
-            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-              <span class="material-symbols-outlined text-admin-accent">history</span>
-              <span>Grand Livre d'Audit des Événements &amp; Flux Financiers</span>
-            </h2>
-            <p class="text-xs text-slate-400">Registre chronologique inaltérable de chaque action acheteur, vendeur et arbitrage</p>
-          </div>
-          <button onclick="loadActivities()" class="px-3.5 py-2 bg-admin-cardLight hover:bg-admin-border border border-admin-border rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-sm">
-            <span class="material-symbols-outlined text-[15px] text-admin-accent">sync</span>
-            <span>Rafraîchir Journal</span>
-          </button>
-        </div>
-
-        <div id="audit-feed" class="space-y-2.5 max-h-[600px] overflow-y-auto pr-2">
-          <!-- Dynamiquement généré -->
         </div>
       </div>
     </div>
@@ -1453,7 +1395,7 @@
     });
 
     function switchAdminTab(tab) {
-      const tabs = ["dashboard", "guarantee", "disputes", "payouts", "audit", "users", "tracking", "lexicon", "voice"];
+      const tabs = ["dashboard", "guarantee", "payouts", "users", "tracking", "lexicon", "voice"];
       tabs.forEach(t => {
         const view = document.getElementById(`view-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -1509,8 +1451,10 @@
           document.getElementById("stat-disputes-amount").innerText = formatCFA(adminStats.pendingRefundsAmount);
           document.getElementById("stat-active-orders-label").innerText = `${adminStats.activeOrders || 0} commandes`;
           document.getElementById("stat-open-disputes-label").innerText = `${adminStats.openDisputesCount} litige(s)`;
-          document.getElementById("badge-guarantee-orders").innerText = adminStats.activeOrders || 0;
-          document.getElementById("badge-open-disputes").innerText = adminStats.openDisputesCount;
+          const badgeGuar = document.getElementById("badge-guarantee-orders");
+          if (badgeGuar) badgeGuar.innerText = adminStats.activeOrders || 0;
+          const badgeDisp = document.getElementById("badge-open-disputes");
+          if (badgeDisp) badgeDisp.innerText = adminStats.openDisputesCount;
         }
       } catch (e) {}
     }
