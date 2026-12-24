@@ -4,7 +4,9 @@
 
 Plateforme sénégalaise innovante dédiée au commerce de pièces détachées automobiles neuves et d'occasion (Pikine, Dakar). **Difonsé** connecte les acheteurs (propriétaires de véhicules, mécaniciens, flottes) et les boutiques marchandes de Dakar.
 
-Dans le **Business Model**, l'acheteur paye via la plateforme (Wave ou Orange Money). La plateforme **prélève son retainer de service (10%) et rémunère directement le vendeur**. Le coursier Tiak-Tiak récupère la pièce payée chez le vendeur grâce à un code de retrait pour livraison au garage. Chaque pièce bénéficie d'une **garantie de conformité de 2 jours maximum** : si la pièce s'avère non conforme lors du montage au garage, le client peut demander son retour et obtenir un **remboursement intégral**.
+Dans le **Business Model**, l'acheteur paye via la plateforme (Wave ou Orange Money). La plateforme **prélève son retainer de service (5%) et rémunère directement le vendeur**. Le coursier Tiak-Tiak récupère la pièce payée chez le vendeur grâce à un code de retrait pour livraison au garage. Chaque pièce bénéficie d'une **garantie de conformité de 2 jours maximum** : si la pièce s'avère non conforme lors du montage au garage, le client peut demander son retour et obtenir un **remboursement intégral**.
+
+> **État actuel :** l'application enregistre les paiements, les retraits et les remboursements, mais n'est pas encore reliée aux API Wave et Orange Money. Aucun mouvement d'argent n'est exécuté automatiquement.
 
 ---
 
@@ -15,84 +17,101 @@ Le projet est déployé en continu sur **Vercel** :
 * **URL de Production :** [https://difonss.vercel.app](https://difonss.vercel.app)
 * **Dépôt GitHub :** [https://github.com/pousniang-sudo/Difonss-](https://github.com/pousniang-sudo/Difonss-)
 
-> **Note :** Chaque nouveau commit poussé sur la branche `main` déclenche un redéploiement automatique instantané sur Vercel.
+> **Note :** Chaque nouveau commit poussé sur la branche `main` déclenche un redéploiement automatique sur Vercel.
+
+### Variables d'environnement
+
+À définir dans les réglages du projet Vercel. Le fichier `.env.example` contient les variables Supabase.
+
+| Variable | Rôle |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL` | Connexion à Supabase |
+| `SUPABASE_SECRET_KEY` | Clé secrète côté serveur (ne jamais la committer) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Identifiants du Super Admin (à définir impérativement en production) |
+| `RESEND_API_KEY`, `RESEND_FROM` | Envoi des notifications par e-mail (facultatif) |
+| `ASR_MODE`, `ASR_ENDPOINT`, `ASR_API_KEY`, `ASR_MODEL` | Service de transcription vocale (facultatif ; mode `simulated` par défaut) |
 
 ---
 
 ## 🏛️ Architecture & Business Model
 
-Le projet sépare strictement les interfaces clients (acheteurs/vendeurs), l'administration DG et l'API :
+Le projet sépare les interfaces clients (acheteurs/vendeurs), l'administration DG et l'API. **Supabase** est la base de données de référence :
 
 ```
 Difonsé/
 ├── index.html        # Front-End Mobile-First (Acheteurs & Vendeurs différenciés)
-├── admin.html        # Back-End Superviseur & Cockpit DG (Strictement séparé)
-├── vercel.json       # Configuration de routage & Serverless Vercel
+├── admin.html        # Interface Super Admin & Cockpit DG
+├── vercel.json       # Configuration de routage Vercel
 ├── package.json      # Manifeste Node.js pour Vercel
+├── .env.example      # Modèle des variables Supabase
 ├── api/
 │   └── index.js      # API REST Serverless Node.js (Vercel & cloud)
 ├── server.ps1        # Serveur Web & API REST PowerShell natif (local port 8080)
-├── data/             # Base de données JSON
-│   ├── products.json   # Catalogue pièces (OEM, compatibilités, photos)
-│   ├── orders.json     # Commandes, retainers & flux de paiement direct
-│   ├── users.json      # Profils acheteurs (avec solvabilité) & vendeurs
-│   ├── disputes.json   # Dossiers de litige & arbitrages
-│   ├── payouts.json    # Demandes de retraits vendeurs & remboursements
-│   └── activities.json # Journal d'audit temps réel
+├── assets/
+│   ├── voice-engine.js # Moteur de recherche vocale (Wolof / Français)
+│   └── logo…           # Déclinaisons du logo
+├── data/             # Fichiers JSON de secours & lexique initial
+│   ├── lexicon.json    # Lexique : 100 pièces, variantes & 49 modèles de véhicules
+│   ├── difonse-lexique-pieces-v1.csv # Lexique au format CSV
+│   └── *.json          # Commandes, pièces, profils… (vides dans le dépôt)
+├── stitch_difonss_*/ # Maquettes des écrans & chartes graphiques
+├── cahier_des_charges.pdf
 └── README.md
 ```
 
 ### 💼 Flux Financier & Garantie Conformité 2 Jours
 1. **Sélection de la pièce :** L'acheteur choisit sa pièce compatible (achat unitaire ou via le panier multi-achats).
-2. **Paiement via Difonsé :** L'acheteur règle le montant total (Prix Vendeur Net + Retainer Plateforme 10%) via Wave ou Orange Money.
-3. **Prélèvement du Retainer :** Difonsé conserve son retainer (10%) pour la mise en relation, la logistique et l'assurance conformité.
-4. **Paiement Direct du Vendeur :** Le vendeur perçoit son montant net sans délai (crédit direct sur son solde disponible).
+2. **Paiement via Difonsé :** L'acheteur règle le montant total (Prix Vendeur Net + Retainer Plateforme 5%) via Wave ou Orange Money.
+3. **Prélèvement du Retainer :** Difonsé conserve son retainer (5% du prix vendeur net) pour la mise en relation, la logistique et l'assurance conformité.
+4. **Paiement Direct du Vendeur :** Le montant net est crédité sur le solde disponible du vendeur.
 5. **Livraison Tiak-Tiak :** Le coursier récupère la pièce chez le vendeur avec le code de retrait (`PK-XXX`) et la remet au garage.
 6. **Garantie de Conformité 2 Jours (48h max) :**
-   * **Pièce conforme :** Le client valide la conformité et clôt la commande.
-   * **Pièce non conforme :** Le client clique sur « Retourner Pièce (Remboursement) ». Un coursier est dépêché pour restituer la pièce au vendeur et un remboursement intégral immédiat est émis vers le compte Wave/Orange Money de l'acheteur.
+   * **Pièce conforme :** La conformité est validée et la commande est clôturée.
+   * **Pièce non conforme :** La pièce est restituée au vendeur et l'acheteur est remboursé intégralement.
+
+**Exemple :** pour un prix vendeur net de 100 000 FCFA, le retainer est de 5 000 FCFA et l'acheteur paye 105 000 FCFA.
 
 ---
 
 ## 📱 1. Front-End Mobile (`index.html`)
 
-Accessible sur mobile à l'adresse locale `http://localhost:8080/` ou sur l'URL Vercel de production :
+Accessible sur mobile via l'URL Vercel de production, ou en local à l'adresse `http://localhost:8080/` :
 
-* **Identification & Traçabilité Complète :**
-  * Connexion séparée avec saisie obligatoire du **Nom & Prénom** pour acheteurs et vendeurs.
-  * Passeport et indicateur de **Solvabilité Acheteur** (ex: *🛡️ Solvabilité 98/100 · Solvable Vérifié*) pour tracer toutes les transactions.
+* **Accès & Identification :**
+  * **Acheteurs :** catalogue en libre accès, sans connexion. Les coordonnées (nom, prénom, téléphone, adresse) sont demandées au moment du paiement.
+  * **Vendeurs :** identification de la boutique obligatoire.
 * **Parcours Acheteur & Panier Multi-Achats :**
-  * Véhicule actif en atelier (ex: Toyota Hilux 2.5 D-4D).
-  * Catalogue interactif avec double option : **« + Panier »** pour regrouper ses pièces ou **« Payer Direct »**.
-  * **Onglet Panier dans la navigation du bas** avec compteur dynamique en temps réel.
+  * Recherche au clavier, **par photo** ou **par la voix, en Wolof et en Français**.
+  * Catalogue interactif avec double option : ajout au **panier** pour regrouper ses pièces ou **achat direct**.
+  * Navigation du bas réduite à deux onglets : **Catalogue** et **Panier**, avec compteur dynamique.
   * Gestion complète du panier : sélection/désélection individuelle par case à cocher, « Tout sélectionner », suppression ou paiement d'une pièce seule.
-  * **Achat groupé multi-pièces :** Règlement en une seule opération Wave ou Orange Money de plusieurs pièces avec ventilation automatique des retainers Difonsé et crédit direct de chaque vendeur.
-  * **Suivi des Commandes & Garantie 2 Jours :** Compte à rebours 48h affiché sur chaque commande livrée avec bouton de validation conforme ou bouton de demande de retour immédiat avec remboursement.
-  * Bouton **« Devenir Vendeur »** pour enregistrer une boutique.
+  * **Achat groupé multi-pièces :** Règlement en une seule opération de plusieurs pièces, avec ventilation automatique des retainers Difonsé et du net de chaque vendeur.
 * **Parcours Vendeur :**
-  * Cartes de solde : **Solde Disponible Encaissé** vs **Retainers Difonsé Déduits (10%)**.
-  * Formulaire de mise en vente avec calculateur en direct : *Prix Vendeur Net* + *Retainer Plateforme* = *Prix Affiché Client*.
-  * Commandes reçues avec statut payé et remise au coursier Tiak-Tiak.
-  * Demandes de retraits instantanés vers Wave ou Orange Money.
-* **Sécurité & Confidentialité :** Aucun lien ou mention du tableau de bord d'administration n'apparaît sur le front-end client.
+  * Mise en vente par photo, par dictée vocale ou par formulaire, avec calculateur en direct : *Prix Vendeur Net* + *Retainer Plateforme* = *Prix Affiché Client*.
+  * Page **« Mes pièces »** : stock, ajout et retrait de pièces synchronisés avec Supabase.
+  * Vue unique **historique et solde** : **Solde Net (95%)** et **Retenu Difonsé (5%)**, avec le code de retrait et les coordonnées de livraison de chaque commande.
+  * Demandes de retrait vers Wave ou Orange Money.
+* **Confidentialité :** Aucun lien vers l'interface d'administration n'apparaît sur le front-end client.
 
 ---
 
-## 🛡️ 2. Back-End Admin & Cockpit de Supervision (`admin.html`)
+## 🛡️ 2. Super Admin & Cockpit de Supervision (`admin.html`)
 
-Interface réservée à la direction générale et aux superviseurs (`/admin` ou `/admin.html`) :
+Interface protégée par identifiant et mot de passe, réservée à la direction générale et aux superviseurs (`/admin` ou `/admin.html`) :
 
-* **Métriques Consolidées :** Volume d'affaires brut (GMV), **Versements directs aux vendeurs**, **Retainers Difonsé encaissés (10%)**, retours sous garantie et remboursements.
-* **Registre Transaction par Transaction :** Visualisation détaillée de chaque commande avec ventilation *Prix Client*, *Retainer Plateforme (10%)*, *Net Vendeur Payé*, et statut immédiat.
-* **Supervision Garantie 2 Jours & Retours :** Suivi en temps réel des commandes en période d'essai de 48h, validation de conformité et exécution des remboursements en un clic avec traçabilité intégrale.
-* **Chambre d'Arbitrage des Litiges :** Résolution des contestations avec calcul d'empreinte cryptographique **SHA-256**.
-* **Journal d'Audit Temps Réel :** Traçabilité exhaustive de tous les flux et actions de la plateforme.
+* **Cockpit & Activités :** Indicateurs consolidés, dont les **Retainers Difonsé (5%)**, et registre détaillé de chaque commande.
+* **Garantie 48H & Retours :** Suivi des commandes en période d'essai, validation de la conformité, retours et annulations.
+* **Payouts & Remboursements :** Suivi des retraits vendeurs et des remboursements.
+* **Personnes & Profils :** Acheteurs et vendeurs inscrits, avec indice de solvabilité.
+* **Tracking Supabase :** Suivi des connexions et des profils enregistrés.
+* **Lexique Pièces :** Gestion des noms de pièces et de leurs variantes Wolof / Français, avec import et export CSV. Le lexique alimente la recherche vocale, le catalogue et les pièces des vendeurs.
+* **Recherche Vocale :** Historique des recherches, statistiques et mots non reconnus.
 
 ---
 
 ## ⚙️ Démarrage Local Rapide
 
-Pour lancer le serveur localement :
+Pour lancer le serveur localement (Windows) :
 
 1. Ouvrez PowerShell dans le dossier du projet.
 2. Exécutez :
@@ -103,12 +122,16 @@ Pour lancer le serveur localement :
    * **Application Mobile :** [http://localhost:8080/](http://localhost:8080/)
    * **Console Admin :** [http://localhost:8080/admin.html](http://localhost:8080/admin.html)
 
+> **Attention :** le serveur local utilise la même base Supabase que celle configurée par défaut pour l'API en ligne. Les commandes et pièces créées pendant vos tests y sont donc enregistrées.
+
+> **Astuce Windows :** si `git clone` échoue avec « Filename too long », utilisez `git clone -c core.longpaths=true https://github.com/pousniang-sudo/Difonss-.git`.
+
 ---
 
 ## 🔒 Règles de Gestion & Engagements
 
 1. **Nom de la marque :** Strictement **Difonsé**.
 2. **Vocabulaire standardisé :** Terminologie automobile et marchande, sans terme ambigu.
-3. **Paiement Direct & Retainer :** Le vendeur perçoit son montant net dès le règlement acheteur, la plateforme conservant son retainer de 10%.
+3. **Paiement Direct & Retainer :** Le vendeur perçoit son montant net dès le règlement acheteur, la plateforme conservant son retainer de 5%.
 4. **Garantie de Conformité 2 Jours :** Essai garanti de 48h en atelier avec retour de pièce et remboursement intégral si non conforme.
-5. **Déploiement Continu :** Chaque évolution validée est automatiquement committée et déployée sur GitHub (`origin/main`), assurant la synchronisation instantanée de Vercel.
+5. **Déploiement Continu :** Chaque évolution poussée sur `main` est déployée automatiquement par Vercel.
