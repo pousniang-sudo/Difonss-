@@ -1604,7 +1604,10 @@ module.exports = async function handler(req, res) {
   if (route === '/admin/login' && req.method === 'POST') {
     const body = await parseBody();
     const expectedUser = (process.env.ADMIN_USERNAME || 'admin@difonse.sn').trim().toLowerCase();
-    const expectedPass = process.env.ADMIN_PASSWORD || 'Difonse@2026!';
+    const expectedPass = process.env.ADMIN_PASSWORD || '';
+    if (!expectedPass) {
+      return sendJson(503, { success: false, error: "Connexion admin désactivée : la variable ADMIN_PASSWORD n'est pas configurée sur le serveur." });
+    }
     const uIn = String(body.username || '').trim().toLowerCase();
     const pIn = String(body.password || '');
 

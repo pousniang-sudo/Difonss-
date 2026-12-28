@@ -1763,11 +1763,14 @@ while ($listener.IsListening) {
             # 21. POST /api/admin/login (Authentification sécurisée Super Admin)
             elseif ($rawPath -eq "/api/admin/login" -and $request.HttpMethod -eq "POST") {
                 $expectedUser = if ($env:ADMIN_USERNAME) { $env:ADMIN_USERNAME } else { "admin@difonse.sn" }
-                $expectedPass = if ($env:ADMIN_PASSWORD) { $env:ADMIN_PASSWORD } else { "Difonse@2026!" }
+                $expectedPass = [string]$env:ADMIN_PASSWORD
                 $uIn = if ($bodyObj -and $bodyObj.username) { ([string]$bodyObj.username).Trim().ToLower() } else { "" }
                 $pIn = if ($bodyObj -and $bodyObj.password) { [string]$bodyObj.password } else { "" }
 
-                if (($uIn -eq $expectedUser.ToLower() -or $uIn -eq "superadmin") -and $pIn -eq $expectedPass) {
+                if (-not $expectedPass) {
+                    $response.StatusCode = 503
+                    $respObj = @{ success = $false; error = "Connexion admin désactivée : la variable ADMIN_PASSWORD n'est pas configurée sur le serveur." }
+                } elseif (($uIn -eq $expectedUser.ToLower() -or $uIn -eq "superadmin") -and $pIn -ceq $expectedPass) {
                     $tok = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("difonse_admin_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()))
                     Helper-LogActivity "platform" $uIn "ADMIN_LOGIN" ("Connexion Super Admin authentifiée : " + $uIn) 0 "admin_panel_settings"
                     $respObj = @{ success = $true; token = $tok; admin = @{ username = $expectedUser; role = "SUPER_ADMIN" } }

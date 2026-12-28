@@ -1270,15 +1270,6 @@
     let adminPayouts = [];
     let adminPollingStarted = false;
 
-    const ADMIN_FALLBACK_USERS = ["admin@difonse.sn", "superadmin"];
-    const ADMIN_FALLBACK_HASH = "b529dd9e46d86b6f1dd121ae31e4eff5400d51e4fe7a2f46d834237c9fe5b349";
-
-    async function sha256Hex(str) {
-      const buf = new TextEncoder().encode(str);
-      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
-      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
     function unlockAdminDashboard() {
       const gate = document.getElementById("admin-auth-gate");
       const app = document.getElementById("admin-protected-app");
@@ -1322,6 +1313,7 @@
 
       let authenticated = false;
       let token = "";
+      let loginError = "Identifiant ou mot de passe Super Admin incorrect.";
 
       // 1. Vérification côté serveur (/api/admin/login)
       try {
@@ -1336,22 +1328,12 @@
             authenticated = true;
             token = data.token || ("adm_" + Date.now());
           }
-        } else if (res.status === 401) {
-          authenticated = false;
-        } else {
-          // Fallback SHA-256 uniquement si l'API est indisponible (hébergement statique pur)
-          const h = await sha256Hex(password);
-          if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
-            authenticated = true;
-            token = "adm_static_" + Date.now();
-          }
+        } else if (res.status !== 401) {
+          const data = await res.json().catch(() => null);
+          loginError = (data && data.error) || "Service de connexion indisponible. Réessayez plus tard.";
         }
       } catch (err) {
-        const h = await sha256Hex(password);
-        if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
-          authenticated = true;
-          token = "adm_static_" + Date.now();
-        }
+        loginError = "Serveur injoignable. Vérifiez votre connexion et réessayez.";
       }
 
       if (btn) {
@@ -1360,7 +1342,7 @@
       }
 
       if (!authenticated) {
-        if (errText) errText.innerText = "Identifiant ou mot de passe Super Admin incorrect.";
+        if (errText) errText.innerText = loginError;
         if (errBox) errBox.classList.remove("hidden");
         if (passEl) passEl.value = "";
         return;
