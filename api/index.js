@@ -504,6 +504,57 @@ function syncUserProfileToSupabase(profile) {
   } catch (e) {}
 }
 
+// ----------------- PROTECTION DES ROUTES SUPER ADMIN -----------------
+// Routes réservées à l'admin : garder cette liste identique à $script:AdminRoutes dans server.ps1.
+const ADMIN_ROUTES = new Set([
+  'GET /stats',
+  'GET /activities',
+  'GET /orders',
+  'POST /orders/advance',
+  'POST /orders/confirm',
+  'POST /orders/return',
+  'POST /orders/cancel',
+  'POST /orders/dispute',
+  'GET /disputes',
+  'POST /disputes/arbitrate',
+  'GET /payouts',
+  'GET /users',
+  'GET /profiles',
+  'GET /admin/session',
+  'GET /voice-demands',
+  'GET /voice-analytics',
+  'POST /voice-settings',
+  'POST /lexicon/term',
+  'POST /lexicon/variant',
+  'GET /lexicon/export-csv',
+  'POST /lexicon/import-csv'
+]);
+const ADMIN_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
+
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+// Signature HMAC dérivée de ADMIN_PASSWORD : changer le mot de passe invalide tous les jetons.
+function signAdminExpiry(expiry) {
+  const key = `${process.env.ADMIN_TOKEN_SECRET || ''}:${process.env.ADMIN_PASSWORD}`;
+  return crypto.createHmac('sha256', key).update(`difonse_admin.${expiry}`).digest('hex');
+}
+
+function createAdminToken() {
+  const expiry = Date.now() + ADMIN_TOKEN_TTL_MS;
+  return `${expiry}.${signAdminExpiry(expiry)}`;
+}
+
+function isAdminRequest(req) {
+  if (!process.env.ADMIN_PASSWORD) return false;
+  const match = /^Bearer (\d{13})\.([0-9a-f]{64})$/.exec(String((req.headers && req.headers.authorization) || ''));
+  if (!match || Number(match[1]) <= Date.now()) return false;
+  return safeEqual(match[2], signAdminExpiry(match[1]));
+}
+
 // Handler HTTP principal compatible Vercel Serverless & Node.js
 module.exports = async function handler(req, res) {
   // En-têtes CORS universels
@@ -546,6 +597,16 @@ module.exports = async function handler(req, res) {
     res.statusCode = statusCode;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(data));
+  }
+
+  const isAdmin = isAdminRequest(req);
+  if (ADMIN_ROUTES.has(`${req.method} ${route}`) && !isAdmin) {
+    return sendJson(401, { success: false, error: "Accès réservé au Super Admin. Veuillez vous reconnecter." });
+  }
+
+  // GET /api/admin/session (Vérifie que le jeton est toujours valide)
+  if (route === '/admin/session' && req.method === 'GET') {
+    return sendJson(200, { success: true });
   }
 
   // ROUTE 0: GET /api/supabase/health
@@ -1527,16 +1588,16 @@ module.exports = async function handler(req, res) {
         const nPhone = String(n.recipient_phone || '').replace(/[^0-9]/g, '').slice(-9);
         if (vCode && n.vendor_code && n.vendor_code === vCode) return true;
         if (phoneDigits && nPhone && nPhone === phoneDigits) return true;
-        return !vCode && !phoneDigits;
+        return isAdmin && !vCode && !phoneDigits;
       }
       if (role === 'buyer') {
         const nPhone = String(n.recipient_phone || '').replace(/[^0-9]/g, '').slice(-9);
         const nEmail = String(n.recipient_email || '').trim().toLowerCase();
         if (phoneDigits && nPhone && nPhone === phoneDigits) return true;
         if (emailLow && nEmail && nEmail === emailLow) return true;
-        return !phoneDigits && !emailLow;
+        return isAdmin && !phoneDigits && !emailLow;
       }
-      return true;
+      return isAdmin;
     });
 
     return sendJson(200, filtered);
@@ -1611,8 +1672,8 @@ module.exports = async function handler(req, res) {
     const uIn = String(body.username || '').trim().toLowerCase();
     const pIn = String(body.password || '');
 
-    if ((uIn === expectedUser || uIn === 'superadmin') && pIn === expectedPass) {
-      const token = Buffer.from(`difonse_admin_${Date.now()}`).toString('base64');
+    if ((uIn === expectedUser || uIn === 'superadmin') && safeEqual(pIn, expectedPass)) {
+      const token = createAdminToken();
       logActivity("platform", uIn, "ADMIN_LOGIN", `Connexion Super Admin authentifiée : ${uIn}`, 0, "admin_panel_settings");
       return sendJson(200, { success: true, token, admin: { username: expectedUser, role: 'SUPER_ADMIN' } });
     }
