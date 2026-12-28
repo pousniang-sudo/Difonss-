@@ -821,6 +821,25 @@
   <script>
     const API_BASE = window.location.origin.includes(":8080") ? "http://localhost:8080/api" : "/api";
 
+    // Appel API avec le jeton Super Admin. Un jeton refusé ramène à l'écran de connexion.
+    async function adminFetch(url, options = {}) {
+      const token = sessionStorage.getItem("difonse_admin_auth_token");
+      if (!token) return new Response("{}", { status: 401 });
+      const res = await fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+      if (res.status === 401 && sessionStorage.getItem("difonse_admin_auth_token") === token) {
+        logoutAdmin();
+        showAdminLoginError("Session expirée. Veuillez vous reconnecter.");
+      }
+      return res;
+    }
+
+    function showAdminLoginError(message) {
+      const errText = document.getElementById("admin-login-error-text");
+      const errBox = document.getElementById("admin-login-error");
+      if (errText) errText.innerText = message;
+      if (errBox) errBox.classList.remove("hidden");
+    }
+
     // Supabase Client pour Admin
     const SUPABASE_URL = "https://qqhgxnizhxfqanswjpmg.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M";
@@ -862,7 +881,7 @@
       // 2. Récupération des utilisateurs backend /api/users
       let backendUsers = [];
       try {
-        const res = await fetch(`${API_BASE}/users`);
+        const res = await adminFetch(`${API_BASE}/users`);
         if (res.ok) {
           const bData = await res.json();
           if (Array.isArray(bData)) backendUsers = bData;
@@ -1270,15 +1289,6 @@
     let adminPayouts = [];
     let adminPollingStarted = false;
 
-    const ADMIN_FALLBACK_USERS = ["admin@difonse.sn", "superadmin"];
-    const ADMIN_FALLBACK_HASH = "b529dd9e46d86b6f1dd121ae31e4eff5400d51e4fe7a2f46d834237c9fe5b349";
-
-    async function sha256Hex(str) {
-      const buf = new TextEncoder().encode(str);
-      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
-      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
     function unlockAdminDashboard() {
       const gate = document.getElementById("admin-auth-gate");
       const app = document.getElementById("admin-protected-app");
@@ -1322,6 +1332,7 @@
 
       let authenticated = false;
       let token = "";
+      let loginError = "Identifiant ou mot de passe Super Admin incorrect.";
 
       // 1. Vérification côté serveur (/api/admin/login)
       try {
@@ -1332,26 +1343,16 @@
         });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.success) {
+          if (data && data.success && data.token) {
             authenticated = true;
-            token = data.token || ("adm_" + Date.now());
+            token = data.token;
           }
-        } else if (res.status === 401) {
-          authenticated = false;
-        } else {
-          // Fallback SHA-256 uniquement si l'API est indisponible (hébergement statique pur)
-          const h = await sha256Hex(password);
-          if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
-            authenticated = true;
-            token = "adm_static_" + Date.now();
-          }
+        } else if (res.status !== 401) {
+          const data = await res.json().catch(() => null);
+          loginError = (data && data.error) || "Service de connexion indisponible. Réessayez plus tard.";
         }
       } catch (err) {
-        const h = await sha256Hex(password);
-        if (ADMIN_FALLBACK_USERS.includes(username) && h === ADMIN_FALLBACK_HASH) {
-          authenticated = true;
-          token = "adm_static_" + Date.now();
-        }
+        loginError = "Serveur injoignable. Vérifiez votre connexion et réessayez.";
       }
 
       if (btn) {
@@ -1360,7 +1361,7 @@
       }
 
       if (!authenticated) {
-        if (errText) errText.innerText = "Identifiant ou mot de passe Super Admin incorrect.";
+        if (errText) errText.innerText = loginError;
         if (errBox) errBox.classList.remove("hidden");
         if (passEl) passEl.value = "";
         return;
@@ -1387,10 +1388,13 @@
       if (gate) gate.classList.remove("hidden");
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
-      const existingToken = sessionStorage.getItem("difonse_admin_auth_token");
-      if (existingToken) {
-        unlockAdminDashboard();
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!sessionStorage.getItem("difonse_admin_auth_token")) return;
+      try {
+        const res = await adminFetch(`${API_BASE}/admin/session`);
+        if (res.ok) unlockAdminDashboard();
+      } catch (err) {
+        showAdminLoginError("Serveur injoignable. Vérifiez votre connexion et réessayez.");
       }
     });
 
@@ -1439,7 +1443,7 @@
 
     async function loadStats() {
       try {
-        const res = await fetch(`${API_BASE}/stats`);
+        const res = await adminFetch(`${API_BASE}/stats`);
         if (res.ok) {
           adminStats = await res.json();
           document.getElementById("stat-gmv").innerText = formatCFA(adminStats.totalGMV);
@@ -1576,7 +1580,7 @@
       // 2. Fallback API uniquement si Supabase indisponible
       if (!supaSuccess) {
         try {
-          const res = await fetch(`${API_BASE}/orders`);
+          const res = await adminFetch(`${API_BASE}/orders`);
           if (res.ok) {
             const bOrds = await res.json();
             if (Array.isArray(bOrds)) {
@@ -1633,7 +1637,7 @@
 
       if (!supaSuccess) {
         try {
-          const res = await fetch(`${API_BASE}/products`);
+          const res = await adminFetch(`${API_BASE}/products`);
           if (res.ok) {
             const bProds = await res.json();
             if (Array.isArray(bProds)) {
@@ -1651,7 +1655,7 @@
 
     async function loadDisputes() {
       try {
-        const res = await fetch(`${API_BASE}/disputes`);
+        const res = await adminFetch(`${API_BASE}/disputes`);
         if (res.ok) {
           const d = await res.json();
           if (Array.isArray(d)) adminDisputes = d;
@@ -1661,7 +1665,7 @@
 
     async function loadPayouts() {
       try {
-        const res = await fetch(`${API_BASE}/payouts`);
+        const res = await adminFetch(`${API_BASE}/payouts`);
         if (res.ok) {
           const p = await res.json();
           if (Array.isArray(p)) adminPayouts = p;
@@ -1699,7 +1703,7 @@
 
       if (!supaSuccess) {
         try {
-          const res = await fetch(`${API_BASE}/activities`);
+          const res = await adminFetch(`${API_BASE}/activities`);
           if (res.ok) {
             const bActs = await res.json();
             if (Array.isArray(bActs)) {
@@ -2020,7 +2024,7 @@
     async function adminAdvanceOrder(orderId) {
       if (confirm(`Confirmez-vous la remise de la pièce au coursier pour la commande ${orderId} ?\nLa garantie de conformité 48h sera activée.`)) {
         try {
-          const res = await fetch(`${API_BASE}/orders/advance`, {
+          const res = await adminFetch(`${API_BASE}/orders/advance`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: orderId })
@@ -2044,7 +2048,7 @@
 
       if (confirm(`Confirmez-vous l'annulation définitive de la commande ${orderId} ?\n- L'acheteur sera immédiatement remboursé intégralement via Wave/OM.\n- Le solde du vendeur sera réajusté.`)) {
         try {
-          const res = await fetch(`${API_BASE}/orders/cancel`, {
+          const res = await adminFetch(`${API_BASE}/orders/cancel`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: orderId, reason: reason })
@@ -2068,7 +2072,7 @@
 
       if (confirm(`Confirmez-vous le retour de la pièce non conforme et le remboursement intégral de l'acheteur pour la commande ${orderId} sous garantie 2 jours ?`)) {
         try {
-          const res = await fetch(`${API_BASE}/orders/return`, {
+          const res = await adminFetch(`${API_BASE}/orders/return`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: orderId, reason: reason })
@@ -2087,7 +2091,7 @@
     async function adminConfirmConformity(orderId) {
       if (confirm(`Confirmez-vous la conformité de la pièce après les 2 jours d'essai pour la commande ${orderId} ? La transaction sera définitivement clôturée.`)) {
         try {
-          const res = await fetch(`${API_BASE}/orders/confirm`, {
+          const res = await adminFetch(`${API_BASE}/orders/confirm`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: orderId })
@@ -2350,7 +2354,7 @@
     async function adminExecuteArbitration(dossierId) {
       if (confirm(`Voulez-vous exécuter l'arbitrage du dossier ${dossierId} avec remboursement intégral et scellé cryptographique SHA-256 ?`)) {
         try {
-          const res = await fetch(`${API_BASE}/disputes/arbitrate`, {
+          const res = await adminFetch(`${API_BASE}/disputes/arbitrate`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dossierId: dossierId, decision: "REFUND_BUYER" })
@@ -2921,7 +2925,7 @@
 
     async function loadAdminLexicon() {
       try {
-        const res = await fetch(`${API_BASE}/lexicon`);
+        const res = await adminFetch(`${API_BASE}/lexicon`);
         if (!res.ok) return;
         const data = await res.json();
         adminLexiconTerms = Array.isArray(data.partTerms) ? data.partTerms : [];
@@ -3051,7 +3055,7 @@
       const code = document.getElementById("new-term-code").value.trim();
       const categoryId = document.getElementById("new-term-cat").value.trim();
       const canonicalName = document.getElementById("new-term-name").value.trim();
-      const res = await fetch(`${API_BASE}/lexicon/term`, {
+      const res = await adminFetch(`${API_BASE}/lexicon/term`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code, categoryId, canonicalName, isActive: true })
@@ -3068,7 +3072,7 @@
       const partTermId = document.getElementById("new-variant-term-id").value;
       const language = document.getElementById("new-variant-lang").value;
       const text = document.getElementById("new-variant-text").value.trim();
-      const res = await fetch(`${API_BASE}/lexicon/variant`, {
+      const res = await adminFetch(`${API_BASE}/lexicon/variant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ partTermId, language, text, source: "ADMIN", status: "VALIDEE" })
@@ -3080,7 +3084,7 @@
     }
 
     async function validateLexiconVariant(id) {
-      await fetch(`${API_BASE}/lexicon/variant`, {
+      await adminFetch(`${API_BASE}/lexicon/variant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "validate", id })
@@ -3089,7 +3093,7 @@
     }
 
     async function rejectLexiconVariant(id) {
-      await fetch(`${API_BASE}/lexicon/variant`, {
+      await adminFetch(`${API_BASE}/lexicon/variant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reject", id })
@@ -3099,7 +3103,7 @@
 
     async function deleteLexiconVariant(id) {
       if (!confirm("Supprimer cette variante du lexique ?")) return;
-      await fetch(`${API_BASE}/lexicon/variant`, {
+      await adminFetch(`${API_BASE}/lexicon/variant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "delete", id })
@@ -3108,7 +3112,7 @@
     }
 
     async function toggleLexiconTermActive(id, isActive) {
-      await fetch(`${API_BASE}/lexicon/term`, {
+      await adminFetch(`${API_BASE}/lexicon/term`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "toggle", id, isActive })
@@ -3116,15 +3120,25 @@
       await loadAdminLexicon();
     }
 
-    function exportLexiconCsv() {
-      window.open(`${API_BASE}/lexicon/export-csv`, "_blank");
+    async function exportLexiconCsv() {
+      try {
+        const res = await adminFetch(`${API_BASE}/lexicon/export-csv`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(await res.blob());
+        link.download = "difonse-lexique-pieces-v1.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      } catch (e) {
+        alert("Erreur lors de l'export du lexique.");
+      }
     }
 
     async function importLexiconCsvFile(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const csv = await file.text();
-      const res = await fetch(`${API_BASE}/lexicon/import-csv`, {
+      const res = await adminFetch(`${API_BASE}/lexicon/import-csv`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ csv })
@@ -3139,7 +3153,7 @@
 
     async function loadAdminVoiceAnalytics() {
       try {
-        const res = await fetch(`${API_BASE}/voice-analytics`);
+        const res = await adminFetch(`${API_BASE}/voice-analytics`);
         if (!res.ok) return;
         adminVoiceAnalyticsData = await res.json();
         const k = adminVoiceAnalyticsData.kpis || {};
@@ -3264,7 +3278,7 @@
         audio_retention_days: Number(document.getElementById("voice-set-retention").value),
         asr_mode: document.getElementById("voice-set-asr").value
       };
-      const res = await fetch(`${API_BASE}/voice-settings`, {
+      const res = await adminFetch(`${API_BASE}/voice-settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)

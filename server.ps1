@@ -756,6 +756,40 @@ function Helper-LogActivity($section, $actor, $action, $details, $amount, $icon)
     }
 }
 
+# ----------------- PROTECTION DES ROUTES SUPER ADMIN -----------------
+# Garder cette liste identique à ADMIN_ROUTES dans api/index.js.
+$script:AdminRoutes = @(
+    "GET /api/stats", "GET /api/activities", "GET /api/orders",
+    "POST /api/orders/advance", "POST /api/orders/confirm", "POST /api/orders/return",
+    "POST /api/orders/cancel", "POST /api/orders/dispute",
+    "GET /api/disputes", "POST /api/disputes/arbitrate", "GET /api/payouts",
+    "GET /api/users", "GET /api/profiles", "GET /api/admin/session",
+    "GET /api/voice-demands", "GET /api/voice-analytics", "POST /api/voice-settings",
+    "POST /api/lexicon/term", "POST /api/lexicon/variant",
+    "GET /api/lexicon/export-csv", "POST /api/lexicon/import-csv"
+)
+
+function Helper-SignAdminExpiry([string]$expiry) {
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256
+    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes("$($env:ADMIN_TOKEN_SECRET):$($env:ADMIN_PASSWORD)")
+    $hash = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("difonse_admin.$expiry"))
+    return ([BitConverter]::ToString($hash) -replace '-', '').ToLower()
+}
+
+function Helper-NewAdminToken {
+    $expiry = [string]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 8 * 60 * 60 * 1000)
+    return "$expiry." + (Helper-SignAdminExpiry $expiry)
+}
+
+function Helper-IsAdminToken([string]$authHeader) {
+    if (-not $env:ADMIN_PASSWORD) { return $false }
+    if ($authHeader -cnotmatch '^Bearer ([0-9]{13})\.([0-9a-f]{64})$') { return $false }
+    $expiry = $Matches[1]
+    $signature = $Matches[2]
+    if ([long]$expiry -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) { return $false }
+    return ($signature -ceq (Helper-SignAdminExpiry $expiry))
+}
+
 while ($listener.IsListening) {
     try {
         $context = $listener.GetContext()
@@ -792,8 +826,17 @@ while ($listener.IsListening) {
                 try { $bodyObj = $bodyText | ConvertFrom-Json } catch { $bodyObj = $null }
             }
 
+            $isAdmin = Helper-IsAdminToken ([string]$request.Headers["Authorization"])
+            if (-not $isAdmin -and $script:AdminRoutes -contains "$($request.HttpMethod) $rawPath") {
+                $response.StatusCode = 401
+                $respObj = @{ success = $false; error = "Accès réservé au Super Admin. Veuillez vous reconnecter." }
+            }
+            # GET /api/admin/session (Vérifie que le jeton est toujours valide)
+            elseif ($rawPath -eq "/api/admin/session" -and $request.HttpMethod -eq "GET") {
+                $respObj = @{ success = $true }
+            }
             # 1. GET /api/stats (Calculé directement depuis Supabase)
-            if ($rawPath -eq "/api/stats" -and $request.HttpMethod -eq "GET") {
+            elseif ($rawPath -eq "/api/stats" -and $request.HttpMethod -eq "GET") {
                 $orders = Helper-GetOrdersAuthoritative
                 $dbActs = Helper-SupabaseGet "activities?select=*&order=created_at.desc&limit=120"
                 $acts = if ($null -ne $dbActs) { @($dbActs) } else { @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json) }
@@ -1714,16 +1757,16 @@ while ($listener.IsListening) {
                         if ($nPh.Length -gt 9) { $nPh = $nPh.Substring($nPh.Length - 9) }
                         if ($vCodeQ -and $_.vendor_code -eq $vCodeQ) { return $true }
                         if ($phoneQ -and $nPh -and $nPh -eq $phoneQ) { return $true }
-                        return (-not $vCodeQ -and -not $phoneQ)
+                        return ($isAdmin -and -not $vCodeQ -and -not $phoneQ)
                     } elseif ($roleQ -eq "buyer") {
                         $nPh = ([string]$_.recipient_phone) -replace '[^0-9]', ''
                         if ($nPh.Length -gt 9) { $nPh = $nPh.Substring($nPh.Length - 9) }
                         $nEm = ([string]$_.recipient_email).Trim().ToLower()
                         if ($phoneQ -and $nPh -and $nPh -eq $phoneQ) { return $true }
                         if ($emailQ -and $nEm -and $nEm -eq $emailQ) { return $true }
-                        return (-not $phoneQ -and -not $emailQ)
+                        return ($isAdmin -and -not $phoneQ -and -not $emailQ)
                     }
-                    return $true
+                    return $isAdmin
                 })
                 $respObj = $filtered
             }
@@ -1763,12 +1806,15 @@ while ($listener.IsListening) {
             # 21. POST /api/admin/login (Authentification sécurisée Super Admin)
             elseif ($rawPath -eq "/api/admin/login" -and $request.HttpMethod -eq "POST") {
                 $expectedUser = if ($env:ADMIN_USERNAME) { $env:ADMIN_USERNAME } else { "admin@difonse.sn" }
-                $expectedPass = if ($env:ADMIN_PASSWORD) { $env:ADMIN_PASSWORD } else { "Difonse@2026!" }
+                $expectedPass = [string]$env:ADMIN_PASSWORD
                 $uIn = if ($bodyObj -and $bodyObj.username) { ([string]$bodyObj.username).Trim().ToLower() } else { "" }
                 $pIn = if ($bodyObj -and $bodyObj.password) { [string]$bodyObj.password } else { "" }
 
-                if (($uIn -eq $expectedUser.ToLower() -or $uIn -eq "superadmin") -and $pIn -eq $expectedPass) {
-                    $tok = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("difonse_admin_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()))
+                if (-not $expectedPass) {
+                    $response.StatusCode = 503
+                    $respObj = @{ success = $false; error = "Connexion admin désactivée : la variable ADMIN_PASSWORD n'est pas configurée sur le serveur." }
+                } elseif (($uIn -eq $expectedUser.ToLower() -or $uIn -eq "superadmin") -and $pIn -ceq $expectedPass) {
+                    $tok = Helper-NewAdminToken
                     Helper-LogActivity "platform" $uIn "ADMIN_LOGIN" ("Connexion Super Admin authentifiée : " + $uIn) 0 "admin_panel_settings"
                     $respObj = @{ success = $true; token = $tok; admin = @{ username = $expectedUser; role = "SUPER_ADMIN" } }
                 } else {
