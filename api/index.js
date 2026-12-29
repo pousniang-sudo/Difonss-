@@ -11,16 +11,56 @@ const voiceEngine = require('../assets/voice-engine.js');
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://qqhgxnizhxfqanswjpmg.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M";
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_Ae2cpdJhhmU15DUD4-iiTA_BX09Wf-a";
-const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || "";
+const SUPABASE_SECRET_KEY = (process.env.SUPABASE_SECRET_KEY || "").trim();
 const SUPABASE_JWKS_URL = process.env.SUPABASE_JWKS_URL || `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`;
+
+// N'accepte qu'une vraie clé serveur : une clé publique collée par erreur est ignorée.
+function isServerKey(key) {
+  if (key.startsWith('sb_secret_')) return true;
+  try {
+    return JSON.parse(Buffer.from(key.split('.')[1], 'base64').toString('utf8')).role === 'service_role';
+  } catch (e) {
+    return false;
+  }
+}
+const USES_SERVER_KEY = isServerKey(SUPABASE_SECRET_KEY);
 
 let supabaseServerClient = null;
 try {
   const { createClient } = require('@supabase/supabase-js');
-  const activeKey = (SUPABASE_SECRET_KEY && !SUPABASE_SECRET_KEY.includes('••') && SUPABASE_SECRET_KEY.length > 20) ? SUPABASE_SECRET_KEY : SUPABASE_ANON_KEY;
-  supabaseServerClient = createClient(SUPABASE_URL, activeKey);
+  supabaseServerClient = createClient(SUPABASE_URL, USES_SERVER_KEY ? SUPABASE_SECRET_KEY : SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
 } catch (e) {
   // Optional in environments where @supabase/supabase-js is not pre-installed
+}
+
+// Exécute une écriture Supabase et renvoie true si elle a réussi (supabase-js renvoie les erreurs sans les lever).
+async function runWrite(label, query) {
+  try {
+    const { error } = await query;
+    if (!error) return true;
+    console.warn(`[Difonsé API] Écriture ${label} refusée :`, error.code, error.message);
+  } catch (e) {
+    console.warn(`[Difonsé API] Écriture ${label} impossible :`, e.message);
+  }
+  return false;
+}
+
+// Écritures secondaires (journal, profils) : attendues avant de répondre, car Vercel fige la fonction ensuite.
+const pendingWrites = new Set();
+function queueWrite(label, query) {
+  const write = runWrite(label, query).finally(() => pendingWrites.delete(write));
+  pendingWrites.add(write);
+}
+async function flushWrites() {
+  if (pendingWrites.size === 0) return;
+  let timer;
+  await Promise.race([
+    Promise.all([...pendingWrites]),
+    new Promise(resolve => { timer = setTimeout(resolve, 4000); })
+  ]);
+  clearTimeout(timer);
 }
 
 // Chargement des données JSON avec fallback
@@ -117,7 +157,8 @@ function mapDbProduct(p) {
   };
 }
 
-async function fetchOrdersFromSupabase() {
+// Lectures « strict » : renvoient null si la base ne répond pas, au lieu des données en mémoire.
+async function fetchOrdersFromSupabase(strict = false) {
   if (supabaseServerClient) {
     try {
       const { data, error } = await supabaseServerClient
@@ -129,6 +170,7 @@ async function fetchOrdersFromSupabase() {
         return orders;
       }
     } catch (e) {}
+    if (strict) return null;
   }
   return [...orders].sort((a, b) => new Date(b.createdAt || b.created_at || 0) - new Date(a.createdAt || a.created_at || 0));
 }
@@ -144,7 +186,7 @@ async function fetchOrderById(orderId) {
   return orders.find(o => o.id === orderId) || null;
 }
 
-async function fetchProductsFromSupabase() {
+async function fetchProductsFromSupabase(strict = false) {
   if (supabaseServerClient) {
     try {
       const { data, error } = await supabaseServerClient
@@ -156,11 +198,12 @@ async function fetchProductsFromSupabase() {
         return products;
       }
     } catch (e) {}
+    if (strict) return null;
   }
   return products;
 }
 
-async function fetchActivitiesFromSupabase(section) {
+async function fetchActivitiesFromSupabase(section, strict = false) {
   if (supabaseServerClient) {
     try {
       let q = supabaseServerClient.from('activities').select('*').order('created_at', { ascending: false }).limit(120);
@@ -179,6 +222,7 @@ async function fetchActivitiesFromSupabase(section) {
         }));
       }
     } catch (e) {}
+    if (strict) return null;
   }
   if (section && section !== 'all') return activities.filter(a => a.section === section);
   return activities;
@@ -426,7 +470,7 @@ function buildAsrHints(partTerms, vehicleModels) {
 
 function logActivity(section, actor, action, details, amount = 0, icon = "info") {
   const item = {
-    id: "act_" + Date.now(),
+    id: `act_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
     section,
     actor,
     action,
@@ -440,23 +484,21 @@ function logActivity(section, actor, action, details, amount = 0, icon = "info")
   saveDataFile('activities.json', activities);
 
   if (supabaseServerClient) {
-    try {
-      supabaseServerClient.from('activities').insert([{
-        id: item.id,
-        section: item.section,
-        actor: item.actor,
-        action: item.action,
-        details: item.details,
-        amount: item.amount,
-        icon: item.icon,
-        created_at: item.timestamp
-      }]).then(() => {}).catch(() => {});
-    } catch (e) {}
+    queueWrite('activities', supabaseServerClient.from('activities').insert([{
+      id: item.id,
+      section: item.section || 'platform',
+      actor: item.actor || 'Utilisateur',
+      action: item.action || 'ACTION',
+      details: item.details || '',
+      amount: item.amount,
+      icon: item.icon,
+      created_at: item.timestamp
+    }]));
   }
 }
 
 // Synchronisation automatique et traçabilité des utilisateurs dans Supabase (Profiles & User Connections)
-function syncUserProfileToSupabase(profile) {
+function syncUserProfileToSupabase(profile, userAgent = 'API Backend Server (Vercel)') {
   if (!supabaseServerClient || !profile || !profile.phone) return;
   try {
     const pFirst = profile.firstName || (profile.name ? profile.name.split(' ')[0] : 'Utilisateur');
@@ -464,16 +506,13 @@ function syncUserProfileToSupabase(profile) {
     const pOrg = profile.shopName || profile.garageName || profile.organization || '';
     const pHub = profile.location || profile.hub || 'Dakar';
     const pAddr = profile.address || profile.deliveryAddress || null;
-    const pGps = profile.gps || (profile.deliveryGps ? (typeof profile.deliveryGps === 'object' ? JSON.stringify(profile.deliveryGps) : String(profile.deliveryGps)) : null);
+    const rawGps = profile.gps || profile.deliveryGps || null;
+    const pGps = rawGps && typeof rawGps === 'object' ? JSON.stringify(rawGps) : rawGps;
     const pRole = profile.role || 'buyer';
     const pScore = Number(profile.solvencyScore) || 98;
     const pStatus = profile.solvencyStatus || (pRole === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié');
 
-    const vCode = profile.vendorCode || profile.vendor_code || null;
-    const availBal = Number(profile.availableBalance || profile.available_balance) || 0;
-    const totSales = Number(profile.totalSales || profile.total_sales) || 0;
-
-    supabaseServerClient.from('profiles').upsert([{
+    const row = {
       phone: profile.phone,
       first_name: pFirst,
       last_name: pLast,
@@ -484,13 +523,17 @@ function syncUserProfileToSupabase(profile) {
       gps: pGps,
       solvency_score: pScore,
       solvency_status: pStatus,
-      vendor_code: vCode,
-      available_balance: availBal,
-      total_sales: totSales,
       last_login: new Date().toISOString()
-    }], { onConflict: 'phone' }).then(() => {}).catch(() => {});
+    };
+    // Champs absents de la requête : ne pas les envoyer, sinon l'upsert effacerait la valeur existante.
+    const vCode = profile.vendorCode || profile.vendor_code;
+    if (vCode) row.vendor_code = vCode;
+    if (profile.email) row.email = profile.email;
+    if (profile.availableBalance != null) row.available_balance = Number(profile.availableBalance) || 0;
+    if (profile.totalSales != null) row.total_sales = Number(profile.totalSales) || 0;
 
-    supabaseServerClient.from('user_connections').insert([{
+    queueWrite('profiles', supabaseServerClient.from('profiles').upsert([row], { onConflict: 'phone' }));
+    queueWrite('user_connections', supabaseServerClient.from('user_connections').insert([{
       first_name: pFirst,
       last_name: pLast,
       phone: profile.phone,
@@ -498,9 +541,9 @@ function syncUserProfileToSupabase(profile) {
       organization: pOrg,
       hub: pHub,
       solvency_score: pScore,
-      user_agent: 'API Backend Server (Vercel)',
+      user_agent: userAgent,
       connected_at: new Date().toISOString()
-    }]).then(() => {}).catch(() => {});
+    }]));
   } catch (e) {}
 }
 
@@ -520,6 +563,7 @@ const ADMIN_ROUTES = new Set([
   'GET /payouts',
   'GET /users',
   'GET /profiles',
+  'GET /connections',
   'GET /admin/session',
   'GET /voice-demands',
   'GET /voice-analytics',
@@ -592,12 +636,15 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // Réponse JSON standard
-  function sendJson(statusCode, data) {
+  // Réponse JSON standard (après la fin des écritures secondaires)
+  async function sendJson(statusCode, data) {
+    await flushWrites();
     res.statusCode = statusCode;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(data));
   }
+
+  const sendDbError = () => sendJson(503, { success: false, error: "La base de données ne répond pas. Veuillez réessayer." });
 
   const isAdmin = isAdminRequest(req);
   if (ADMIN_ROUTES.has(`${req.method} ${route}`) && !isAdmin) {
@@ -616,7 +663,8 @@ module.exports = async function handler(req, res) {
       supabaseUrl: SUPABASE_URL,
       publishableKey: SUPABASE_PUBLISHABLE_KEY,
       jwksUrl: SUPABASE_JWKS_URL,
-      serverClientReady: !!supabaseServerClient
+      serverClientReady: !!supabaseServerClient,
+      usesServerKey: USES_SERVER_KEY
     });
   }
 
@@ -677,8 +725,8 @@ module.exports = async function handler(req, res) {
   // ROUTE 2: GET /api/activities (Direct depuis Supabase, triées du plus récent au plus ancien)
   if (route === '/activities' && req.method === 'GET') {
     const sec = parsedUrl.query.section;
-    const liveActs = await fetchActivitiesFromSupabase(sec);
-    return sendJson(200, liveActs);
+    const liveActs = await fetchActivitiesFromSupabase(sec, true);
+    return liveActs ? sendJson(200, liveActs) : sendDbError();
   }
 
   // ROUTE 3: POST /api/activities
@@ -690,8 +738,8 @@ module.exports = async function handler(req, res) {
 
   // ROUTE 4: GET /api/products (Direct depuis Supabase)
   if (route === '/products' && req.method === 'GET') {
-    const liveProds = await fetchProductsFromSupabase();
-    return sendJson(200, liveProds);
+    const liveProds = await fetchProductsFromSupabase(true);
+    return liveProds ? sendJson(200, liveProds) : sendDbError();
   }
 
   // ROUTE 5: POST /api/products
@@ -769,36 +817,39 @@ module.exports = async function handler(req, res) {
       createdAt: body.createdAt || new Date().toISOString()
     };
 
+    if (supabaseServerClient) {
+      const saved = await runWrite('products', supabaseServerClient.from('products').upsert([{
+        id: newP.id,
+        name: newP.name,
+        oem: newP.oem,
+        vehicle: newP.vehicle,
+        category: newP.category,
+        condition: newP.condition,
+        condition_label: newP.conditionLabel,
+        bank_price: newP.bankPrice,
+        commission: newP.commission,
+        public_price: newP.publicPrice,
+        vendor: newP.vendor,
+        vendor_id: newP.vendorId,
+        vendor_code: newP.vendorCode,
+        vendor_phone: newP.vendorPhone,
+        hub: newP.hub,
+        stock: newP.stock,
+        image: newP.image,
+        compatible_car: newP.compatibleCar,
+        part_term_id: newP.partTermId,
+        part_term_code: newP.partTermCode,
+        created_at: newP.createdAt
+      }], { onConflict: 'id' }));
+      if (!saved) return sendDbError();
+    }
+
     products = [newP, ...products.filter(p => p.id !== newP.id)];
     saveDataFile('products.json', products);
     logActivity("seller", newP.vendor, "ADD_PRODUCT", `Mise en vente: ${newP.name} (Prix banque: ${newP.bankPrice} FCFA | Client: ${newP.publicPrice} FCFA)`, newP.bankPrice, "add_circle");
 
     if (supabaseServerClient) {
       try {
-        supabaseServerClient.from('products').upsert([{
-          id: newP.id,
-          name: newP.name,
-          oem: newP.oem,
-          vehicle: newP.vehicle,
-          category: newP.category,
-          condition: newP.condition,
-          condition_label: newP.conditionLabel,
-          bank_price: newP.bankPrice,
-          commission: newP.commission,
-          public_price: newP.publicPrice,
-          vendor: newP.vendor,
-          vendor_id: newP.vendorId,
-          vendor_code: newP.vendorCode,
-          vendor_phone: newP.vendorPhone,
-          hub: newP.hub,
-          stock: newP.stock,
-          image: newP.image,
-          compatible_car: newP.compatibleCar,
-          part_term_id: newP.partTermId,
-          part_term_code: newP.partTermCode,
-          created_at: newP.createdAt
-        }], { onConflict: 'id' }).then(() => {}).catch(() => {});
-
         // §5.3 : Enrichissement lexique depuis le vendeur (« Autres noms utilisés par vos clients »)
         if (newP.partTermId && body.suggestedVariants) {
           const rawAliases = Array.isArray(body.suggestedVariants)
@@ -808,7 +859,7 @@ module.exports = async function handler(req, res) {
           for (const alias of cleanAliases) {
             const norm = voiceEngine.normalizeVoiceText(alias);
             if (!norm) continue;
-            supabaseServerClient.from('part_term_variants').insert([{
+            queueWrite('part_term_variants', supabaseServerClient.from('part_term_variants').insert([{
               part_term_id: newP.partTermId,
               text: alias,
               normalized: norm,
@@ -816,7 +867,7 @@ module.exports = async function handler(req, res) {
               language: 'FR',
               status: 'A_VALIDER',
               hits: 0
-            }]).then(() => {}).catch(() => {});
+            }]));
             logActivity("seller", newP.vendor, "LEXICON_VARIANT_SUGGESTED", `Variante vendeur proposée pour ${newP.partTermCode || newP.name} : « ${alias} »`, 0, "record_voice_over");
           }
         }
@@ -883,7 +934,8 @@ module.exports = async function handler(req, res) {
         if (body.category) supaUpdate.category = body.category;
         if (body.stock != null) supaUpdate.stock = Number(body.stock);
         if (body.image != null) supaUpdate.image = body.image;
-        await supabaseServerClient.from('products').update(supaUpdate).eq('id', body.id);
+        const saved = await runWrite('products', supabaseServerClient.from('products').update(supaUpdate).eq('id', body.id));
+        if (!saved) return sendDbError();
       } catch (e) {}
     }
 
@@ -902,7 +954,8 @@ module.exports = async function handler(req, res) {
     }
     if (supabaseServerClient) {
       try {
-        await supabaseServerClient.from('products').delete().eq('id', body.id);
+        const deleted = await runWrite('products', supabaseServerClient.from('products').delete().eq('id', body.id));
+        if (!deleted) return sendDbError();
       } catch (e) {}
     }
     return sendJson(200, { success: true, id: body.id });
@@ -910,8 +963,8 @@ module.exports = async function handler(req, res) {
 
   // ROUTE 6: GET /api/orders (Direct depuis Supabase, triées strictement du plus récent au plus ancien)
   if (route === '/orders' && req.method === 'GET') {
-    const liveOrders = await fetchOrdersFromSupabase();
-    return sendJson(200, liveOrders);
+    const liveOrders = await fetchOrdersFromSupabase(true);
+    return liveOrders ? sendJson(200, liveOrders) : sendDbError();
   }
 
   // ROUTE 7: POST /api/orders (Paiement Direct Vendeur & Retainer Plateforme - Unitaire ou Panier Multi-pièces)
@@ -954,6 +1007,7 @@ module.exports = async function handler(req, res) {
         clientName: clientFullName,
         clientPhone: clientPhone,
         clientEmail: clientEmail,
+        notificationChannel: item.notificationChannel || body.notificationChannel || 'sms',
         deliveryAddress: item.deliveryAddress || body.deliveryAddress || clientFullName,
         deliveryNotes: item.deliveryNotes || body.deliveryNotes || '',
         deliveryGps: item.deliveryGps || body.deliveryGps || null,
@@ -979,8 +1033,52 @@ module.exports = async function handler(req, res) {
         createdAt: ordCreatedAt
       };
 
-      orders = [newO, ...orders.filter(o => o.id !== newO.id)];
       createdOrders.push(newO);
+    }
+
+    // Tout le panier est enregistré d'un bloc. Insert (et non upsert) : une commande existante n'est jamais écrasée.
+    if (supabaseServerClient) {
+      const saved = await runWrite('orders', supabaseServerClient.from('orders').insert(createdOrders.map(o => ({
+        id: o.id,
+        product_id: o.productId,
+        part_name: o.partName,
+        client_first_name: o.clientFirstName,
+        client_last_name: o.clientLastName,
+        client_name: o.clientName,
+        client_phone: o.clientPhone,
+        client_email: o.clientEmail || null,
+        notification_channel: o.notificationChannel,
+        delivery_address: o.deliveryAddress,
+        delivery_notes: o.deliveryNotes,
+        delivery_gps: o.deliveryGps,
+        solvency_score: o.solvencyScore,
+        solvency_status: o.solvencyStatus,
+        vendor_id: o.vendorId,
+        vendor_code: o.vendorCode,
+        vendor_name: o.vendorName,
+        vendor_shop_location: o.vendorShopLocation,
+        vendor_phone: o.vendorPhone,
+        payment_provider: o.provider,
+        vendor_bank_price: o.vendorBankPrice,
+        vendor_net_price: o.vendorNetPrice,
+        commission: o.commission,
+        platform_retainer: o.platformRetainer,
+        total_paid: o.totalPaid,
+        pickup_code: o.pickupCode,
+        step: o.step,
+        step_label: o.stepLabel,
+        vendor_payment_status: o.vendorPaymentStatus,
+        action_required: o.actionRequired,
+        timeline: o.timeline,
+        created_at: o.createdAt
+      }))));
+      if (!saved) return sendDbError();
+    }
+
+    for (const [index, newO] of createdOrders.entries()) {
+      const item = rawItems[index];
+      const { vendorCode: vCode, vendorBankPrice: vBank, platformRetainer: retainer, provider, clientEmail } = newO;
+      orders = [newO, ...orders.filter(o => o.id !== newO.id)];
 
       users.forEach(u => {
         if (u.id === newO.vendorId || (vCode && u.vendorCode === vCode) || (u.shopName && u.shopName === newO.vendorName)) {
@@ -995,55 +1093,19 @@ module.exports = async function handler(req, res) {
       logActivity("platform", "Plateforme Difonsé", "RETAINER_COLLECTED", `Retainer plateforme prélevé : ${retainer} FCFA sur commande ${newO.id}`, retainer, "savings");
       logActivity("seller", newO.vendorName, "DIRECT_PAYMENT_RECEIVED", `Paiement direct reçu : ${vBank} FCFA pour ${newO.partName}`, vBank, "payments");
 
-      if (supabaseServerClient) {
-        try {
-          await supabaseServerClient.from('orders').upsert([{
-            id: newO.id,
-            product_id: newO.productId,
-            part_name: newO.partName,
-            client_first_name: newO.clientFirstName,
-            client_last_name: newO.clientLastName,
-            client_name: newO.clientName,
-            client_phone: newO.clientPhone,
-            delivery_address: newO.deliveryAddress,
-            delivery_notes: newO.deliveryNotes,
-            delivery_gps: newO.deliveryGps,
-            solvency_score: newO.solvencyScore,
-            solvency_status: newO.solvencyStatus,
-            vendor_id: newO.vendorId,
-            vendor_code: newO.vendorCode,
-            vendor_name: newO.vendorName,
-            vendor_shop_location: newO.vendorShopLocation,
-            vendor_phone: newO.vendorPhone,
-            payment_provider: newO.provider,
-            vendor_bank_price: newO.vendorBankPrice,
-            vendor_net_price: newO.vendorNetPrice,
-            commission: newO.commission,
-            platform_retainer: newO.platformRetainer,
-            total_paid: newO.totalPaid,
-            pickup_code: newO.pickupCode,
-            step: newO.step,
-            step_label: newO.stepLabel,
-            vendor_payment_status: newO.vendorPaymentStatus,
-            action_required: newO.actionRequired,
-            timeline: newO.timeline,
-            created_at: newO.createdAt
-          }], { onConflict: 'id' });
-        } catch (e) {}
-
-        syncUserProfileToSupabase({
-          phone: clientPhone,
-          firstName: clientFirstName,
-          lastName: clientLastName,
-          role: 'buyer',
-          organization: body.garageName || 'Client Difonsé',
-          hub: 'Dakar',
-          address: newO.deliveryAddress,
-          deliveryGps: newO.deliveryGps,
-          solvencyScore: solvencyScore,
-          solvencyStatus: solvencyStatus
-        });
-      }
+      syncUserProfileToSupabase({
+        phone: newO.clientPhone,
+        firstName: newO.clientFirstName,
+        lastName: newO.clientLastName,
+        email: clientEmail,
+        role: 'buyer',
+        organization: body.garageName || 'Client Difonsé',
+        hub: 'Dakar',
+        address: newO.deliveryAddress,
+        deliveryGps: newO.deliveryGps,
+        solvencyScore: newO.solvencyScore,
+        solvencyStatus: newO.solvencyStatus
+      });
 
       // Actualisation immédiate du stock catalogue dans la base de données après vente
       const soldQty = Math.max(1, Number(item.qty || item.quantity) || 1);
@@ -1510,7 +1572,12 @@ module.exports = async function handler(req, res) {
     saveDataFile('users.json', users);
 
     // Synchronisation automatique et instantanée dans Supabase (Profiles & User Connections)
-    syncUserProfileToSupabase(userSession);
+    syncUserProfileToSupabase({
+      ...userSession,
+      email: (body.email || '').trim(),
+      availableBalance: matched ? matched.availableBalance : null,
+      totalSales: matched ? matched.totalSales : null
+    });
 
     logActivity(userSession.role, userSession.name, "LOGIN", `Connexion réussie : ${userSession.name} (${userSession.role === 'buyer' ? 'Acheteur · Solvabilité ' + userSession.solvencyScore + '/100' : 'Vendeur'})`, 0, "login");
     return sendJson(200, { success: true, user: userSession });
@@ -1519,17 +1586,26 @@ module.exports = async function handler(req, res) {
   // ROUTE 18: GET /api/profiles (Liste complète des profils inscrits pour le Super Admin)
   if (route === '/profiles' && req.method === 'GET') {
     if (supabaseServerClient) {
-      try {
-        const { data: dbProfiles, error } = await supabaseServerClient
-          .from('profiles')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!error && dbProfiles && dbProfiles.length > 0) {
-          return sendJson(200, dbProfiles);
-        }
-      } catch (e) {}
+      const { data, error } = await supabaseServerClient
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+      return error ? sendDbError() : sendJson(200, data);
     }
-    return sendJson(200, users);
+    return sendJson(200, []);
+  }
+
+  // ROUTE 18-B: GET /api/connections (Dernières connexions pour le Super Admin)
+  if (route === '/connections' && req.method === 'GET') {
+    if (supabaseServerClient) {
+      const { data, error } = await supabaseServerClient
+        .from('user_connections')
+        .select('*')
+        .order('connected_at', { ascending: false })
+        .limit(100);
+      return error ? sendDbError() : sendJson(200, data);
+    }
+    return sendJson(200, []);
   }
 
   // ROUTE 19: POST /api/profiles (Enregistrement ou mise à jour directe d'un profil)
@@ -1550,7 +1626,7 @@ module.exports = async function handler(req, res) {
       address: body.address || '',
       gps: body.gps || null,
       solvencyScore: Number(body.solvencyScore) || 98,
-      solvencyStatus: body.solvencyStatus || 'Solvable Vérifié'
+      solvencyStatus: body.solvencyStatus || (body.role === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié')
     };
 
     const matchIdx = users.findIndex(u => u.phone === userProfile.phone && u.role === userProfile.role);
@@ -1561,7 +1637,13 @@ module.exports = async function handler(req, res) {
     }
     saveDataFile('users.json', users);
 
-    syncUserProfileToSupabase(userProfile);
+    syncUserProfileToSupabase({
+      ...userProfile,
+      email: (body.email || '').trim(),
+      vendorCode: body.vendorCode,
+      availableBalance: body.availableBalance,
+      totalSales: body.totalSales
+    }, req.headers && req.headers['user-agent']);
     return sendJson(200, { success: true, profile: userProfile });
   }
 

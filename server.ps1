@@ -37,13 +37,17 @@ function Helper-SetProp($obj, [string]$name, $val) {
     }
 }
 
+# Clé serveur si elle est définie, sinon clé publique (accès limité aux tables ouvertes).
+$script:SupabaseKey = if ($env:SUPABASE_SECRET_KEY) { $env:SUPABASE_SECRET_KEY.Trim() } else {
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
+}
+
 function Helper-SupabasePost($table, $obj) {
     try {
         $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$table"
-        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
         $hdrs = @{
-            "apikey" = $anonKey
-            "Authorization" = "Bearer $anonKey"
+            "apikey" = $script:SupabaseKey
+            "Authorization" = "Bearer $script:SupabaseKey"
             "Prefer" = "resolution=merge-duplicates"
         }
         $json = @($obj) | ConvertTo-Json -Depth 6
@@ -68,15 +72,14 @@ function Helper-SupabasePost($table, $obj) {
 function Helper-SupabasePatch($tableQuery, $obj) {
     try {
         $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
-        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
         $json = $obj | ConvertTo-Json -Depth 6
         $b = [System.Text.Encoding]::UTF8.GetBytes($json)
         $req = [System.Net.HttpWebRequest]::Create($u)
         $req.Method = "PATCH"
         $req.ContentType = "application/json; charset=utf-8"
         $req.Timeout = 3000
-        $req.Headers.Add("apikey", $anonKey)
-        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.Headers.Add("apikey", $script:SupabaseKey)
+        $req.Headers.Add("Authorization", "Bearer $script:SupabaseKey")
         $req.ContentLength = $b.Length
         $st = $req.GetRequestStream()
         $st.Write($b, 0, $b.Length)
@@ -89,12 +92,11 @@ function Helper-SupabasePatch($tableQuery, $obj) {
 function Helper-SupabaseDelete($tableQuery) {
     try {
         $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
-        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
         $req = [System.Net.HttpWebRequest]::Create($u)
         $req.Method = "DELETE"
         $req.Timeout = 3000
-        $req.Headers.Add("apikey", $anonKey)
-        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.Headers.Add("apikey", $script:SupabaseKey)
+        $req.Headers.Add("Authorization", "Bearer $script:SupabaseKey")
         $res = $req.GetResponse()
         $res.Close()
     } catch {}
@@ -103,12 +105,11 @@ function Helper-SupabaseDelete($tableQuery) {
 function Helper-SupabaseGet($tableQuery) {
     try {
         $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
-        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
         $req = [System.Net.HttpWebRequest]::Create($u)
         $req.Method = "GET"
         $req.Timeout = 5000
-        $req.Headers.Add("apikey", $anonKey)
-        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.Headers.Add("apikey", $script:SupabaseKey)
+        $req.Headers.Add("Authorization", "Bearer $script:SupabaseKey")
         $res = $req.GetResponse()
         $sr = New-Object System.IO.StreamReader($res.GetResponseStream(), [System.Text.Encoding]::UTF8)
         $txt = $sr.ReadToEnd()
@@ -124,15 +125,14 @@ function Helper-SupabaseGet($tableQuery) {
 function Helper-SupabasePostReturn($tableQuery, $obj, $prefer = "return=representation") {
     try {
         $u = "https://qqhgxnizhxfqanswjpmg.supabase.co/rest/v1/$tableQuery"
-        $anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
         $json = @($obj) | ConvertTo-Json -Depth 6
         $b = [System.Text.Encoding]::UTF8.GetBytes($json)
         $req = [System.Net.HttpWebRequest]::Create($u)
         $req.Method = "POST"
         $req.ContentType = "application/json; charset=utf-8"
         $req.Timeout = 5000
-        $req.Headers.Add("apikey", $anonKey)
-        $req.Headers.Add("Authorization", "Bearer $anonKey")
+        $req.Headers.Add("apikey", $script:SupabaseKey)
+        $req.Headers.Add("Authorization", "Bearer $script:SupabaseKey")
         $req.Headers.Add("Prefer", $prefer)
         $req.ContentLength = $b.Length
         $st = $req.GetRequestStream()
@@ -594,16 +594,12 @@ function Helper-SyncUserProfileToSupabase($u) {
         $org = if ($u.shopName) { $u.shopName } elseif ($u.garageName) { $u.garageName } elseif ($u.organization) { $u.organization } else { "" }
         $hub = if ($u.location) { $u.location } elseif ($u.hub) { $u.hub } else { "Dakar" }
         $addr = if ($u.address) { $u.address } elseif ($u.deliveryAddress) { $u.deliveryAddress } else { $null }
-        $gpsVal = if ($u.gps) { $u.gps } elseif ($u.deliveryGps) { ($u.deliveryGps | ConvertTo-Json -Compress) } else { $null }
+        $gpsVal = if ($u.gps -is [string]) { $u.gps } elseif ($u.gps) { ($u.gps | ConvertTo-Json -Compress) } elseif ($u.deliveryGps) { ($u.deliveryGps | ConvertTo-Json -Compress) } else { $null }
         $role = if ($u.role) { $u.role } else { "buyer" }
         $score = if ($u.solvencyScore) { [int]$u.solvencyScore } else { 98 }
         $status = if ($u.solvencyStatus) { $u.solvencyStatus } elseif ($role -eq "seller") { "Vendeur Certifié" } else { "Solvable Vérifié" }
 
-        $vCode = if ($u.vendorCode) { $u.vendorCode } elseif ($u.vendor_code) { $u.vendor_code } else { $null }
-        $availBal = if ($null -ne $u.availableBalance) { [int]$u.availableBalance } else { 0 }
-        $totSales = if ($null -ne $u.totalSales) { [int]$u.totalSales } else { 0 }
-
-        Helper-SupabasePost "profiles?on_conflict=phone" @{
+        $row = @{
             phone = $ph
             first_name = $fn
             last_name = $ln
@@ -614,11 +610,14 @@ function Helper-SyncUserProfileToSupabase($u) {
             gps = $gpsVal
             solvency_score = $score
             solvency_status = $status
-            vendor_code = $vCode
-            available_balance = $availBal
-            total_sales = $totSales
             last_login = [DateTime]::UtcNow.ToString("o")
         }
+        # Champs absents : ne pas les envoyer, sinon l'upsert effacerait la valeur existante.
+        if ($u.vendorCode) { $row.vendor_code = $u.vendorCode }
+        if ($u.email) { $row.email = $u.email }
+        if ($null -ne $u.availableBalance) { $row.available_balance = [int]$u.availableBalance }
+        if ($null -ne $u.totalSales) { $row.total_sales = [int]$u.totalSales }
+        Helper-SupabasePost "profiles?on_conflict=phone" $row
 
         Helper-SupabasePost "user_connections" @{
             first_name = $fn
@@ -725,7 +724,7 @@ function Helper-LogActivity($section, $actor, $action, $details, $amount, $icon)
         if ($null -eq $acts) { $acts = @() }
 
         $newAct = [PSCustomObject]@{
-            id = "act_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+            id = "act_" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + "_" + [guid]::NewGuid().ToString("N").Substring(0, 8)
             timestamp = [DateTime]::UtcNow.ToString("o")
             section = $section
             actor = $actor
@@ -763,7 +762,7 @@ $script:AdminRoutes = @(
     "POST /api/orders/advance", "POST /api/orders/confirm", "POST /api/orders/return",
     "POST /api/orders/cancel", "POST /api/orders/dispute",
     "GET /api/disputes", "POST /api/disputes/arbitrate", "GET /api/payouts",
-    "GET /api/users", "GET /api/profiles", "GET /api/admin/session",
+    "GET /api/users", "GET /api/profiles", "GET /api/connections", "GET /api/admin/session",
     "GET /api/voice-demands", "GET /api/voice-analytics", "POST /api/voice-settings",
     "POST /api/lexicon/term", "POST /api/lexicon/variant",
     "GET /api/lexicon/export-csv", "POST /api/lexicon/import-csv"
@@ -789,6 +788,12 @@ function Helper-IsAdminToken([string]$authHeader) {
     if ([long]$expiry -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) { return $false }
     return ($signature -ceq (Helper-SignAdminExpiry $expiry))
 }
+
+# Routes qui renvoient toujours une liste JSON, même vide ou à un seul élément.
+$script:ListRoutes = @(
+    "/api/activities", "/api/products", "/api/orders", "/api/disputes", "/api/payouts",
+    "/api/users", "/api/profiles", "/api/connections", "/api/notifications", "/api/voice-demands"
+)
 
 while ($listener.IsListening) {
     try {
@@ -1239,7 +1244,11 @@ while ($listener.IsListening) {
                         Helper-LogActivity "platform" "Plateforme Difonsé" "RETAINER_COLLECTED" ("Retainer plateforme prélevé : " + $retainer + " FCFA sur commande " + $cmdId) $retainer "savings"
                         Helper-LogActivity "seller" $vName "DIRECT_PAYMENT_RECEIVED" ("Paiement direct reçu : " + $vBank + " FCFA pour " + $pName) $vBank "payments"
 
+                        $cEmail = if ($item.clientEmail) { [string]$item.clientEmail } elseif ($bodyObj.clientEmail) { [string]$bodyObj.clientEmail } else { "" }
+                        $cChannel = if ($item.notificationChannel) { [string]$item.notificationChannel } elseif ($bodyObj.notificationChannel) { [string]$bodyObj.notificationChannel } else { "sms" }
                         Helper-SupabasePost "orders?on_conflict=id" @{
+                            client_email = $(if ($cEmail) { $cEmail } else { $null })
+                            notification_channel = $cChannel
                             id = $newO.id
                             product_id = $newO.productId
                             part_name = $newO.partName
@@ -1320,7 +1329,6 @@ while ($listener.IsListening) {
                             } catch {}
                         }
 
-                        $cEmail = if ($item.clientEmail) { [string]$item.clientEmail } elseif ($bodyObj.clientEmail) { [string]$bodyObj.clientEmail } else { "" }
                         Helper-NotifyBothParties $newO "ORDER_PLACED" "" "buyer" $cEmail
                     }
 
@@ -1697,8 +1705,11 @@ while ($listener.IsListening) {
             }
             # 18. GET /api/profiles
             elseif ($rawPath -eq "/api/profiles" -and $request.HttpMethod -eq "GET") {
-                $users = (Helper-ReadJsonFile "users.json") | ConvertFrom-Json
-                $respObj = $users
+                $respObj = Helper-SupabaseGet "profiles?select=*&order=created_at.desc"
+            }
+            # 18-B. GET /api/connections
+            elseif ($rawPath -eq "/api/connections" -and $request.HttpMethod -eq "GET") {
+                $respObj = Helper-SupabaseGet "user_connections?select=*&order=connected_at.desc&limit=100"
             }
             # 19. POST /api/profiles
             elseif ($rawPath -eq "/api/profiles" -and $request.HttpMethod -eq "POST") {
@@ -1720,7 +1731,7 @@ while ($listener.IsListening) {
                         address = if ($bodyObj.address) { $bodyObj.address } else { "" }
                         gps = if ($bodyObj.gps) { $bodyObj.gps } else { $null }
                         solvencyScore = if ($bodyObj.solvencyScore) { [int]$bodyObj.solvencyScore } else { 98 }
-                        solvencyStatus = if ($bodyObj.solvencyStatus) { $bodyObj.solvencyStatus } else { "Solvable Vérifié" }
+                        solvencyStatus = if ($bodyObj.solvencyStatus) { $bodyObj.solvencyStatus } elseif ($bodyObj.role -eq "seller") { "Vendeur Certifié" } else { "Solvable Vérifié" }
                     }
                     $existIdx = -1
                     for ($i = 0; $i -lt $userList.Count; $i++) {
@@ -1734,7 +1745,9 @@ while ($listener.IsListening) {
                         $userList += $profItem
                     }
                     Helper-WriteJsonFile "users.json" $userList
-                    Helper-SyncUserProfileToSupabase $profItem
+                    $syncItem = $profItem.PSObject.Copy()
+                    foreach ($name in "email", "vendorCode", "availableBalance", "totalSales") { Helper-SetProp $syncItem $name $bodyObj.$name }
+                    Helper-SyncUserProfileToSupabase $syncItem
                     $respObj = @{ success = $true; profile = $profItem }
                 }
             }
@@ -2265,7 +2278,11 @@ while ($listener.IsListening) {
             }
 
             # Return JSON response
-            $jsonOut = $respObj | ConvertTo-Json -Depth 8
+            if ($request.HttpMethod -eq "GET" -and $response.StatusCode -eq 200 -and $script:ListRoutes -contains $rawPath) {
+                $jsonOut = ConvertTo-Json -InputObject @($respObj | Where-Object { $null -ne $_ }) -Depth 8
+            } else {
+                $jsonOut = $respObj | ConvertTo-Json -Depth 8
+            }
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($jsonOut)
             $response.ContentLength64 = $bytes.Length
             $response.OutputStream.Write($bytes, 0, $bytes.Length)
