@@ -4884,6 +4884,12 @@
       `).join("");
     }
 
+    // Affiche la raison du refus renvoyée par l'API au lieu d'échouer en silence
+    async function alertOrderActionError(res) {
+      const data = await res.json().catch(() => ({}));
+      alert("❌ " + (data.error || "Action impossible pour le moment. Réessayez."));
+    }
+
     async function cancelBuyerOrder(orderId) {
       const reason = prompt("Indiquez le motif d'annulation de votre commande (optionnel) :", "Changement d'avis / Erreur de commande");
       if (reason === null) return;
@@ -4893,14 +4899,14 @@
         const res = await fetch(`${API_BASE}/orders/cancel`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: orderId, reason: reason || "Annulée par l'acheteur", cancelledBy: "buyer" })
+          body: JSON.stringify({ id: orderId, reason: reason || "Annulée par l'acheteur", cancelledBy: "buyer", phone: currentBuyer.phone })
         });
         if (res.ok) {
           alert(`✅ Commande ${orderId} annulée avec succès !\nVotre remboursement est déclenché et une notification a été envoyée aux deux parties.`);
           await loadBuyerData();
           await refreshNotificationsBadges();
         } else {
-          alert("Impossible d'annuler la commande pour le moment. Réessayez.");
+          await alertOrderActionError(res);
         }
       } catch (e) {
         alert("Erreur réseau lors de l'annulation.");
@@ -5022,16 +5028,17 @@
           const res = await fetch(`${API_BASE}/orders/return`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: orderId, reason: reason })
+            body: JSON.stringify({ id: orderId, reason: reason, phone: currentBuyer.phone })
           });
           if (res.ok) {
             logAction("buyer", currentBuyer.fullName || "Acheteur", "RETURN_REQUESTED", `Demande de retour sous garantie 2j pour commande ${orderId} (${reason})`, 0, "undo");
             alert("✅ Demande de retour enregistrée sous la garantie 2 jours !\n\nUn remboursement intégral a été déclenché vers votre compte Wave / OM.\nLe coursier Tiak-Tiak se rendra au garage pour récupérer la pièce.");
             await loadBuyerData();
+          } else {
+            await alertOrderActionError(res);
           }
         } catch (e) {
-          logAction("buyer", currentBuyer.fullName || "Acheteur", "RETURN_REQUESTED", `Demande de retour sous garantie 2j pour commande ${orderId} (${reason})`, 0, "undo");
-          alert("Action enregistrée.");
+          alert("Erreur réseau : l'action n'a pas été enregistrée. Réessayez.");
         }
       }
     }
@@ -5042,16 +5049,17 @@
           const res = await fetch(`${API_BASE}/orders/confirm`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: orderId })
+            body: JSON.stringify({ id: orderId, phone: currentBuyer.phone })
           });
           if (res.ok) {
             logAction("buyer", currentBuyer.fullName || "Mécanicien", "ORDER_CONFIRMED", `Pièce validée conforme au garage pour commande ${orderId}. Transaction clôturée.`, 0, "verified");
             alert("✅ Conformité validée avec succès ! Transaction clôturée.");
             await loadBuyerData();
+          } else {
+            await alertOrderActionError(res);
           }
         } catch (e) {
-          logAction("buyer", currentBuyer.fullName || "Mécanicien", "ORDER_CONFIRMED", `Pièce validée conforme au garage pour commande ${orderId}. Transaction clôturée.`, 0, "verified");
-          alert("Action enregistrée.");
+          alert("Erreur réseau : l'action n'a pas été enregistrée. Réessayez.");
         }
       }
     }
@@ -6918,15 +6926,19 @@
         const res = await fetch(`${API_BASE}/orders/advance`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: orderId })
+          body: JSON.stringify({ id: orderId, phone: currentSeller.phone })
         });
         if (res.ok) {
           logAction("seller", currentSeller.shopName || "Vendeur", "COURIER_PICKUP", `Colis remis au coursier Tiak-Tiak pour commande ${orderId}. Délai d'essai 48h démarré.`, 0, "local_shipping");
           alert("Colis remis au coursier Tiak-Tiak ! Le délai d'essai 48h a démarré.");
           await loadSellerData();
           renderSellerHistoryModalOrders();
+        } else {
+          await alertOrderActionError(res);
         }
-      } catch (e) {}
+      } catch (e) {
+        alert("Erreur réseau : l'action n'a pas été enregistrée. Réessayez.");
+      }
     }
 
     // -------------------------------------------------------------
@@ -7241,17 +7253,19 @@
           body: JSON.stringify({
             orderId: orderId,
             reason: reason,
-            buyerStatement: statement
+            buyerStatement: statement,
+            phone: currentBuyer.phone
           })
         });
         if (res.ok) {
           closeDisputeModal();
           alert("⚖️ Litige ouvert avec succès ! Le dossier est pris en charge par l'arbitrage Difonsé sous garantie conformité.");
           await loadBuyerData();
+        } else {
+          await alertOrderActionError(res);
         }
       } catch (err) {
-        closeDisputeModal();
-        alert("Litige enregistré.");
+        alert("Erreur réseau : l'action n'a pas été enregistrée. Réessayez.");
       }
     }
 

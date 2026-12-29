@@ -759,8 +759,6 @@ function Helper-LogActivity($section, $actor, $action, $details, $amount, $icon)
 # Garder cette liste identique à ADMIN_ROUTES dans api/index.js.
 $script:AdminRoutes = @(
     "GET /api/stats", "GET /api/activities", "GET /api/orders",
-    "POST /api/orders/advance", "POST /api/orders/confirm", "POST /api/orders/return",
-    "POST /api/orders/cancel", "POST /api/orders/dispute",
     "GET /api/disputes", "POST /api/disputes/arbitrate", "GET /api/payouts",
     "GET /api/users", "GET /api/profiles", "GET /api/connections", "GET /api/admin/session",
     "GET /api/voice-demands", "GET /api/voice-analytics", "POST /api/voice-settings",
@@ -794,6 +792,38 @@ $script:ListRoutes = @(
     "/api/activities", "/api/products", "/api/orders", "/api/disputes", "/api/payouts",
     "/api/users", "/api/profiles", "/api/connections", "/api/notifications", "/api/voice-demands"
 )
+
+# ----------------- ACTIONS ACHETEUR / VENDEUR SUR UNE COMMANDE -----------------
+# Garder ces règles identiques à ORDER_ACTIONS dans api/index.js.
+$script:OrderActions = @{
+    "advance" = @{ party = "seller"; steps = @(2) }
+    "confirm" = @{ party = "buyer"; steps = @(3) }
+    "return"  = @{ party = "buyer"; steps = @(3) }
+    "cancel"  = @{ party = "buyer"; steps = @(2, 3) }
+    "dispute" = @{ party = "buyer"; steps = @(2, 3) }
+}
+
+function Helper-PhoneKey([string]$phone) {
+    $d = $phone -replace '[^0-9]', ''
+    if ($d.Length -lt 9) { return "" }
+    return $d.Substring($d.Length - 9)
+}
+
+# Renvoie $null si l'action est permise, sinon @{ status; error }.
+function Helper-CheckOrderAction([string]$action, $order, $body, [bool]$isAdmin) {
+    if ($null -eq $order) { return @{ status = 404; error = "Commande introuvable" } }
+    if ($isAdmin) { return $null }
+    $rule = $script:OrderActions[$action]
+    $ownerPhone = if ($rule.party -eq "seller") { $order.vendorPhone } else { $order.clientPhone }
+    $key = Helper-PhoneKey ([string]$body.phone)
+    if (-not $key -or $key -ne (Helper-PhoneKey ([string]$ownerPhone))) {
+        return @{ status = 403; error = "Cette commande n'est pas rattachée à votre compte." }
+    }
+    if ($rule.steps -notcontains [int]$order.step) {
+        return @{ status = 409; error = "Cette action n'est plus possible à l'étape actuelle de la commande." }
+    }
+    return $null
+}
 
 while ($listener.IsListening) {
     try {
@@ -1348,7 +1378,8 @@ while ($listener.IsListening) {
                 if ($null -ne $bodyObj) {
                     $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
                     $found = Helper-GetOrderById $oid
-                    if ($null -ne $found) {
+                    $denied = Helper-CheckOrderAction "advance" $found $bodyObj $isAdmin
+                    if ($null -eq $denied) {
                         $found.step = 3
                         $found.stepLabel = "Pièce livrée au Garage · Montage & Essai en cours (48h)"
                         $found.actionRequired = "Mécanicien : Tester la pièce sur le véhicule et valider conformité"
@@ -1361,7 +1392,11 @@ while ($listener.IsListening) {
                         Helper-LogActivity "platform" "Plateforme Difonsé" "TEST_PERIOD_STARTED" ("Délai d'essai 48h démarré pour " + $found.id) 0 "timer"
                         Helper-NotifyBothParties $found "ORDER_ADVANCE"
                     }
-                    $respObj = @{ success = $true; order = $found }
+                    if ($null -ne $denied) {
+                        $response.StatusCode = $denied.status
+                        $respObj = @{ success = $false; error = $denied.error }
+                    }
+                    else { $respObj = @{ success = $true; order = $found } }
                 }
             }
             # 9. POST /api/orders/confirm (Persiste dans Supabase + notifications bilatérales)
@@ -1369,7 +1404,8 @@ while ($listener.IsListening) {
                 if ($null -ne $bodyObj) {
                     $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
                     $found = Helper-GetOrderById $oid
-                    if ($null -ne $found) {
+                    $denied = Helper-CheckOrderAction "confirm" $found $bodyObj $isAdmin
+                    if ($null -eq $denied) {
                         $found.step = 4
                         $found.stepLabel = "Pièce Conforme Validée · Transaction Clôturée"
                         $found.actionRequired = "Aucune action requise (Terminé)"
@@ -1382,7 +1418,11 @@ while ($listener.IsListening) {
                         Helper-LogActivity "platform" "Plateforme Difonsé" "TRANSACTION_FINALIZED" ("Transaction " + $found.id + " clôturée : Vendeur " + $found.vendorName + " rémunéré directement") 0 "task_alt"
                         Helper-NotifyBothParties $found "ORDER_CONFIRMED"
                     }
-                    $respObj = @{ success = $true; order = $found }
+                    if ($null -ne $denied) {
+                        $response.StatusCode = $denied.status
+                        $respObj = @{ success = $false; error = $denied.error }
+                    }
+                    else { $respObj = @{ success = $true; order = $found } }
                 }
             }
             # 9b. POST /api/orders/return (Persiste dans Supabase + notifications bilatérales)
@@ -1390,7 +1430,8 @@ while ($listener.IsListening) {
                 if ($null -ne $bodyObj) {
                     $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
                     $found = Helper-GetOrderById $oid
-                    if ($null -ne $found) {
+                    $denied = Helper-CheckOrderAction "return" $found $bodyObj $isAdmin
+                    if ($null -eq $denied) {
                         $reasonText = if ($bodyObj.reason) { [string]$bodyObj.reason } else { "Pièce non conforme retournée" }
                         $found.step = 5
                         $found.vendorPaymentStatus = "RETURNED_REFUNDED"
@@ -1405,16 +1446,21 @@ while ($listener.IsListening) {
                         Helper-LogActivity "platform" "Plateforme Difonsé" "BUYER_REFUNDED" ("Remboursement intégral effectué : " + $found.totalPaid + " FCFA à " + $found.clientName) $found.totalPaid "payments"
                         Helper-NotifyBothParties $found "ORDER_RETURNED" $reasonText
                     }
-                    $respObj = @{ success = $true; order = $found }
+                    if ($null -ne $denied) {
+                        $response.StatusCode = $denied.status
+                        $respObj = @{ success = $false; error = $denied.error }
+                    }
+                    else { $respObj = @{ success = $true; order = $found } }
                 }
             }
             # 9c. POST /api/orders/cancel (Annulation par l'acheteur OU Super Admin + Supabase + notifications bilatérales)
             elseif ($rawPath -eq "/api/orders/cancel" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj) {
                     $oid = if ($bodyObj.id) { [string]$bodyObj.id } else { [string]$bodyObj.orderId }
-                    $cancelledBy = if ($bodyObj.cancelledBy) { ([string]$bodyObj.cancelledBy).ToLower() } else { "admin" }
+                    $cancelledBy = if (-not $isAdmin) { "buyer" } elseif ($bodyObj.cancelledBy) { ([string]$bodyObj.cancelledBy).ToLower() } else { "admin" }
                     $found = Helper-GetOrderById $oid
-                    if ($null -ne $found) {
+                    $denied = Helper-CheckOrderAction "cancel" $found $bodyObj $isAdmin
+                    if ($null -eq $denied) {
                         $reasonText = if ($bodyObj.reason) { [string]$bodyObj.reason } elseif ($cancelledBy -eq "buyer") { "Annulation demandée par l'acheteur" } else { "Annulation par le Superviseur Difonsé" }
                         $found.step = 5
                         $found.vendorPaymentStatus = if ($cancelledBy -eq "buyer") { "CANCELLED_BY_BUYER" } else { "CANCELLED_REFUNDED" }
@@ -1431,24 +1477,29 @@ while ($listener.IsListening) {
                         Helper-LogActivity $actSec $actWho $actCode ("Commande " + $found.id + " annulée (" + $reasonText + "). Remboursement de " + $found.totalPaid + " FCFA déclenché.") $found.totalPaid "cancel"
                         Helper-NotifyBothParties $found "ORDER_CANCELLED" $reasonText $cancelledBy
                     }
-                    $respObj = @{ success = $true; order = $found }
+                    if ($null -ne $denied) {
+                        $response.StatusCode = $denied.status
+                        $respObj = @{ success = $false; error = $denied.error }
+                    }
+                    else { $respObj = @{ success = $true; order = $found } }
                 }
             }
             # 10. POST /api/orders/dispute (Buyer raises dispute on an order)
             elseif ($rawPath -eq "/api/orders/dispute" -and $request.HttpMethod -eq "POST") {
-                if ($null -ne $bodyObj) {
-                    $orders = (Helper-ReadJsonFile "orders.json") | ConvertFrom-Json
-                    $foundOrder = $null
-                    foreach ($o in $orders) {
-                        if ($o.id -eq $bodyObj.orderId) {
-                            $o.step = 5
-                            $o.stepLabel = "Litige Ouvert · Arbitrage en Cours"
-                            $o.actionRequired = "Superviseur : Arbitrage contradictoire requis"
-                            $o.timeline = "Litige déclaré par le garage : " + $bodyObj.reason
-                            $foundOrder = $o
-                        }
+                $foundOrder = if ($null -ne $bodyObj) { Helper-GetOrderById ([string]$bodyObj.orderId) } else { $null }
+                $denied = Helper-CheckOrderAction "dispute" $foundOrder $bodyObj $isAdmin
+                if ($null -ne $denied) {
+                    $response.StatusCode = $denied.status
+                    $respObj = @{ success = $false; error = $denied.error }
+                }
+                else {
+                    $foundOrder.step = 5
+                    $foundOrder.stepLabel = "Litige Ouvert · Arbitrage en Cours"
+                    $foundOrder.actionRequired = "Superviseur : Arbitrage contradictoire requis"
+                    $foundOrder.timeline = "Litige déclaré par le garage : " + $bodyObj.reason
+                    Helper-SupabasePatch ("orders?id=eq." + [Uri]::EscapeDataString($foundOrder.id)) @{
+                        step = 5; step_label = $foundOrder.stepLabel; action_required = $foundOrder.actionRequired; timeline = $foundOrder.timeline
                     }
-                    Helper-WriteJsonFile "orders.json" $orders
 
                     $disputes = (Helper-ReadJsonFile "disputes.json") | ConvertFrom-Json
                     if ($null -eq $disputes) { $disputes = @() }
@@ -1457,13 +1508,13 @@ while ($listener.IsListening) {
                     $newDisp = [PSCustomObject]@{
                         id = $newDispId
                         orderId = $bodyObj.orderId
-                        partName = if ($foundOrder) { $foundOrder.partName } else { "Pièce" }
-                        buyerName = if ($foundOrder) { $foundOrder.clientName } else { "Acheteur" }
-                        buyerPhone = if ($foundOrder) { $foundOrder.clientPhone } else { "" }
-                        vendorName = if ($foundOrder) { $foundOrder.vendorName } else { "Vendeur" }
-                        vendorPhone = "+221 77 890 45 12"
-                        amount = if ($foundOrder) { $foundOrder.totalPaid } else { 0 }
-                        provider = if ($foundOrder) { $foundOrder.provider } else { "Wave" }
+                        partName = $foundOrder.partName
+                        buyerName = $foundOrder.clientName
+                        buyerPhone = $foundOrder.clientPhone
+                        vendorName = $foundOrder.vendorName
+                        vendorPhone = [string]$foundOrder.vendorPhone
+                        amount = $foundOrder.totalPaid
+                        provider = $foundOrder.provider
                         reason = $bodyObj.reason
                         buyerStatement = $bodyObj.buyerStatement
                         vendorStatement = "En attente de retour de la pièce pour vérification en boutique."

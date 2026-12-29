@@ -553,11 +553,6 @@ const ADMIN_ROUTES = new Set([
   'GET /stats',
   'GET /activities',
   'GET /orders',
-  'POST /orders/advance',
-  'POST /orders/confirm',
-  'POST /orders/return',
-  'POST /orders/cancel',
-  'POST /orders/dispute',
   'GET /disputes',
   'POST /disputes/arbitrate',
   'GET /payouts',
@@ -597,6 +592,37 @@ function isAdminRequest(req) {
   const match = /^Bearer (\d{13})\.([0-9a-f]{64})$/.exec(String((req.headers && req.headers.authorization) || ''));
   if (!match || Number(match[1]) <= Date.now()) return false;
   return safeEqual(match[2], signAdminExpiry(match[1]));
+}
+
+// ----------------- ACTIONS ACHETEUR / VENDEUR SUR UNE COMMANDE -----------------
+// Qui peut agir (en plus de l'admin) et à quelles étapes : garder identique à $script:OrderActions dans server.ps1.
+// Le numéro de téléphone n'est pas une preuve d'identité forte : à remplacer par une vraie session (OTP).
+const ORDER_ACTIONS = {
+  advance: { party: 'seller', steps: [2] },
+  confirm: { party: 'buyer', steps: [3] },
+  return: { party: 'buyer', steps: [3] },
+  cancel: { party: 'buyer', steps: [2, 3] },
+  dispute: { party: 'buyer', steps: [2, 3] }
+};
+
+function samePhone(a, b) {
+  const da = String(a || '').replace(/[^0-9]/g, '').slice(-9);
+  const db = String(b || '').replace(/[^0-9]/g, '').slice(-9);
+  return da.length === 9 && da === db;
+}
+
+// Renvoie null si l'action est permise, sinon { status, error }.
+function checkOrderAction(action, order, body, isAdmin) {
+  if (isAdmin) return null;
+  const rule = ORDER_ACTIONS[action];
+  const ownerPhone = rule.party === 'seller' ? order.vendorPhone : order.clientPhone;
+  if (!samePhone(body.phone, ownerPhone)) {
+    return { status: 403, error: "Cette commande n'est pas rattachée à votre compte." };
+  }
+  if (!rule.steps.includes(Number(order.step))) {
+    return { status: 409, error: "Cette action n'est plus possible à l'étape actuelle de la commande." };
+  }
+  return null;
 }
 
 // Handler HTTP principal compatible Vercel Serverless & Node.js
@@ -1162,6 +1188,8 @@ module.exports = async function handler(req, res) {
     const orderId = body.id || body.orderId;
     const found = await fetchOrderById(orderId);
     if (!found) return sendJson(404, { error: "Commande introuvable" });
+    const denied = checkOrderAction('advance', found, body, isAdmin);
+    if (denied) return sendJson(denied.status, { success: false, error: denied.error });
 
     found.step = 3;
     found.stepLabel = "Pièce livrée au Garage · Montage & Essai en cours (48h)";
@@ -1195,6 +1223,8 @@ module.exports = async function handler(req, res) {
     const orderId = body.id || body.orderId;
     const found = await fetchOrderById(orderId);
     if (!found) return sendJson(404, { error: "Commande introuvable" });
+    const denied = checkOrderAction('confirm', found, body, isAdmin);
+    if (denied) return sendJson(denied.status, { success: false, error: denied.error });
 
     found.step = 4;
     found.stepLabel = "Pièce Conforme Validée · Transaction Clôturée";
@@ -1228,6 +1258,8 @@ module.exports = async function handler(req, res) {
     const orderId = body.id || body.orderId;
     const found = await fetchOrderById(orderId);
     if (!found) return sendJson(404, { error: "Commande introuvable" });
+    const denied = checkOrderAction('return', found, body, isAdmin);
+    if (denied) return sendJson(denied.status, { success: false, error: denied.error });
 
     const reasonText = body.reason || "Pièce non conforme retournée";
     found.step = 5;
@@ -1279,9 +1311,11 @@ module.exports = async function handler(req, res) {
   if (route === '/orders/cancel' && req.method === 'POST') {
     const body = await parseBody();
     const orderId = body.id || body.orderId;
-    const cancelledBy = (body.cancelledBy || 'admin').toLowerCase();
+    const cancelledBy = isAdmin ? String(body.cancelledBy || 'admin').toLowerCase() : 'buyer';
     const found = await fetchOrderById(orderId);
     if (!found) return sendJson(404, { error: "Commande introuvable" });
+    const denied = checkOrderAction('cancel', found, body, isAdmin);
+    if (denied) return sendJson(denied.status, { success: false, error: denied.error });
 
     const reasonText = body.reason || (cancelledBy === 'buyer' ? "Annulation demandée par l'acheteur" : "Annulation par le Superviseur Difonsé");
     found.step = 5;
@@ -1338,28 +1372,39 @@ module.exports = async function handler(req, res) {
   }
   if (route === '/orders/dispute' && req.method === 'POST') {
     const body = await parseBody();
-    let foundOrder = null;
-    orders.forEach(o => {
-      if (o.id === body.orderId) {
-        o.step = 5;
-        o.stepLabel = "Litige Ouvert · Arbitrage en Cours";
-        o.actionRequired = "Superviseur : Arbitrage contradictoire requis";
-        o.timeline = "Litige déclaré par le garage : " + body.reason;
-        foundOrder = o;
-      }
-    });
+    const foundOrder = await fetchOrderById(body.orderId);
+    if (!foundOrder) return sendJson(404, { error: "Commande introuvable" });
+    const denied = checkOrderAction('dispute', foundOrder, body, isAdmin);
+    if (denied) return sendJson(denied.status, { success: false, error: denied.error });
+
+    foundOrder.step = 5;
+    foundOrder.stepLabel = "Litige Ouvert · Arbitrage en Cours";
+    foundOrder.actionRequired = "Superviseur : Arbitrage contradictoire requis";
+    foundOrder.timeline = "Litige déclaré par le garage : " + body.reason;
+    orders = [foundOrder, ...orders.filter(o => o.id !== foundOrder.id)];
     saveDataFile('orders.json', orders);
+
+    if (supabaseServerClient) {
+      try {
+        await supabaseServerClient.from('orders').update({
+          step: 5,
+          step_label: foundOrder.stepLabel,
+          action_required: foundOrder.actionRequired,
+          timeline: foundOrder.timeline
+        }).eq('id', foundOrder.id);
+      } catch (e) {}
+    }
 
     const newDisp = {
       id: "DIF-" + new Date().getFullYear() + "-" + Math.floor(100000 + Math.random() * 900000),
       orderId: body.orderId,
-      partName: foundOrder ? foundOrder.partName : "Pièce",
-      buyerName: foundOrder ? foundOrder.clientName : "Acheteur",
-      buyerPhone: foundOrder ? foundOrder.clientPhone : "",
-      vendorName: foundOrder ? foundOrder.vendorName : "Vendeur",
-      vendorPhone: "+221 77 890 45 12",
-      amount: foundOrder ? foundOrder.totalPaid : 0,
-      provider: foundOrder ? foundOrder.provider : "Wave",
+      partName: foundOrder.partName,
+      buyerName: foundOrder.clientName,
+      buyerPhone: foundOrder.clientPhone,
+      vendorName: foundOrder.vendorName,
+      vendorPhone: foundOrder.vendorPhone || "",
+      amount: foundOrder.totalPaid,
+      provider: foundOrder.provider,
       reason: body.reason,
       buyerStatement: body.buyerStatement,
       vendorStatement: "En attente de retour de la pièce pour vérification en boutique.",
