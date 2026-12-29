@@ -2541,94 +2541,31 @@
       console.warn("Supabase init:", e);
     }
 
-    async function trackUserConnection(data) {
-      if (!data || !data.phone) return;
-
-      // 1. Enregistrement direct côté client via Supabase JS SDK
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from('user_connections').insert([{
-            first_name: data.firstName || '',
-            last_name: data.lastName || '',
-            phone: data.phone,
-            role: data.role || 'buyer',
-            organization: data.organization || data.shopName || data.garageName || '',
-            hub: data.hub || 'Dakar',
-            solvency_score: data.solvencyScore || 98,
-            user_agent: navigator.userAgent,
-            connected_at: new Date().toISOString()
-          }]);
-
-          const profilePayload = {
-            phone: data.phone,
-            first_name: data.firstName || '',
-            last_name: data.lastName || '',
-            role: data.role || 'buyer',
-            organization: data.organization || data.shopName || data.garageName || '',
-            hub: data.hub || 'Dakar',
-            address: data.address || null,
-            gps: data.gps ? (typeof data.gps === 'object' ? JSON.stringify(data.gps) : String(data.gps)) : null,
-            solvency_score: data.solvencyScore || 98,
-            solvency_status: data.role === 'seller' ? 'Vendeur Certifié' : 'Solvable Vérifié',
-            last_login: new Date().toISOString()
-          };
-          if (data.vendorCode) profilePayload.vendor_code = data.vendorCode;
-          if (data.email) profilePayload.email = data.email;
-          if (data.availableBalance != null) profilePayload.available_balance = Number(data.availableBalance);
-          if (data.totalSales != null) profilePayload.total_sales = Number(data.totalSales);
-
-          await supabaseClient.from('profiles').upsert([profilePayload], { onConflict: 'phone' });
-          console.log("✅ Connexion & Profil tracés dans Supabase avec succès");
-        } catch (err) {
-          console.warn("Supabase direct tracking error:", err);
-        }
-      }
-
-      // 2. Synchronisation de secours garantie vers l'API Backend (/api/profiles)
+    // Écriture via l'API. Renvoie la réponse, ou null si rien n'a été enregistré.
+    async function postToApi(path, payload) {
       try {
-        await fetch(`${API_BASE}/profiles`, {
+        const res = await fetch(`${API_BASE}${path}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data)
+          body: JSON.stringify(payload)
         });
+        if (res.ok) return await res.json();
       } catch (e) {}
+      return null;
+    }
+
+    async function trackUserConnection(data) {
+      if (!data || !data.phone) return;
+      await postToApi('/profiles', data);
     }
 
     // Traçabilité universelle des actions en temps réel (Front-End <-> Back-End & Supabase)
     async function logAction(section, actor, action, details, amount = 0, icon = 'info') {
       console.log(`[ACTION] [${section}] ${actor} -> ${action}: ${details}`);
 
-      // 1. Envoyer à l'API REST locale ou Vercel
-      try {
-        fetch(`${API_BASE}/activities`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ section, actor, action, details, amount, icon })
-        }).catch(() => {});
-      } catch (e) {}
-
-      // 2. Écriture directe temps réel dans la table Supabase activities
-      if (supabaseClient) {
-        try {
-          const actId = 'act_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-          supabaseClient.from('activities').insert([{
-            id: actId,
-            section: section || 'platform',
-            actor: actor || 'Utilisateur',
-            action: action || 'ACTION',
-            details: details || '',
-            amount: Number(amount) || 0,
-            icon: icon || 'info',
-            created_at: new Date().toISOString()
-          }]).then(() => {
-            console.log("⚡ Action archivée dans Supabase :", action);
-          }).catch(err => {
-            console.warn("Supabase logAction error:", err);
-          });
-        } catch (e) {}
-      }
+      postToApi('/activities', { section, actor, action, details, amount, icon });
     }
-    
+
     // Profils de session nominatifs pour identification et solvabilité
     let currentBuyer = {
       isGuest: true,
@@ -3124,26 +3061,7 @@
         status: "SENT"
       };
 
-      // 1. Enregistrement dans Supabase public.notifications
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from('notifications').insert([{
-            order_id: orderIds,
-            recipient_name: clientName,
-            recipient_phone: phone,
-            recipient_email: email || null,
-            channel: channel || "sms",
-            subject: subject,
-            message: message,
-            status: "SENT",
-            created_at: new Date().toISOString()
-          }]);
-        } catch (err) {
-          console.warn("Supabase notification insert:", err);
-        }
-      }
-
-      // 2. Dispatch via API Backend (/api/notifications — SMTP/Webhook si configuré + journalisation)
+      // Dispatch via API Backend (/api/notifications — SMTP/Webhook si configuré + journalisation)
       let apiDispatchStatus = null;
       try {
         const res = await fetch(`${API_BASE}/notifications`, {
@@ -4152,75 +4070,23 @@
         };
       });
 
-      // Upsert direct Supabase avec le MÊME id unique (zéro doublon avec le backend)
-      if (supabaseClient) {
-        for (const item of itemsPayload) {
-          try {
-            await supabaseClient.from('orders').upsert([{
-              id: item.id,
-              product_id: item.productId,
-              part_name: item.partName,
-              client_first_name: fn,
-              client_last_name: ln,
-              client_name: cFullName,
-              client_phone: ph,
-              client_email: email || null,
-              notification_channel: notifyCh,
-              delivery_address: addr,
-              delivery_gps: gps,
-              solvency_score: 98,
-              solvency_status: "Solvable Vérifié",
-              vendor_id: item.vendorId,
-              vendor_name: item.vendorName,
-              vendor_code: item.vendorCode,
-              vendor_phone: item.vendorPhone,
-              vendor_shop_location: item.vendorShopLocation,
-              payment_provider: item.provider,
-              vendor_bank_price: item.vendorBankPrice,
-              vendor_net_price: item.vendorNetPrice,
-              commission: item.commission,
-              platform_retainer: item.platformRetainer,
-              total_paid: item.totalPaid,
-              pickup_code: item.pickupCode,
-              step: 2,
-              step_label: "Payé par Difonsé · Tiak-Tiak en route vers le vendeur",
-              vendor_payment_status: "PAID_DIRECT",
-              action_required: `Vendeur : Remettre la pièce payée au coursier contre le code ${item.pickupCode}`,
-              timeline: `Acheteur débité via ${item.provider}. Retainer Difonsé prélevé (${item.platformRetainer} FCFA). Vendeur payé directement (${item.vendorBankPrice} FCFA). Livraison : ${addr}`,
-              created_at: item.createdAt
-            }], { onConflict: 'id' });
-          } catch(e) {}
-        }
-      }
-
-      let cartOrderApiOk = false;
-      try {
-        const res = await fetch(`${API_BASE}/orders`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            items: itemsPayload,
-            provider: selectedCartPay + " Sénégal",
-            clientName: cFullName,
-            clientFirstName: fn,
-            clientLastName: ln,
-            clientPhone: ph,
-            clientEmail: email,
-            notificationChannel: notifyCh,
-            deliveryAddress: addr,
-            deliveryGps: gps,
-            solvencyScore: currentBuyer.solvencyScore || 98,
-            solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié"
-          })
-        });
-        cartOrderApiOk = res.ok;
-      } catch (err) {}
-
-      // Fallback actualisation stock Supabase si l'API n'a pas répondu
-      if (!cartOrderApiOk && supabaseClient) {
-        for (const item of itemsPayload) {
-          await decrementProductStockDirectSupabase(item.productId, item.qty || 1);
-        }
+      const cartOrder = await postToApi('/orders', {
+        items: itemsPayload,
+        provider: selectedCartPay + " Sénégal",
+        clientName: cFullName,
+        clientFirstName: fn,
+        clientLastName: ln,
+        clientPhone: ph,
+        clientEmail: email,
+        notificationChannel: notifyCh,
+        deliveryAddress: addr,
+        deliveryGps: gps,
+        solvencyScore: currentBuyer.solvencyScore || 98,
+        solvencyStatus: currentBuyer.solvencyStatus || "Solvable Vérifié"
+      });
+      if (!cartOrder) {
+        alert("Votre commande n'a pas pu être enregistrée. Vérifiez votre connexion et réessayez.");
+        return;
       }
 
       closeCartCheckoutModal();
@@ -5396,20 +5262,6 @@
       }
     }
 
-    async function decrementProductStockDirectSupabase(productId, qty = 1) {
-      if (!supabaseClient || !productId) return;
-      try {
-        const { data: row } = await supabaseClient.from('products').select('id, stock').eq('id', productId).maybeSingle();
-        if (!row) return;
-        const nextStock = (row.stock != null ? Number(row.stock) : 1) - Math.max(1, Number(qty) || 1);
-        if (nextStock <= 0) {
-          await supabaseClient.from('products').delete().eq('id', productId);
-        } else {
-          await supabaseClient.from('products').update({ stock: nextStock }).eq('id', productId);
-        }
-      } catch (e) {}
-    }
-
     async function refreshLiveProductsFromDatabase(showFeedback = false) {
       const iconEl = document.getElementById("seller-catalog-refresh-icon");
       const syncLbl = document.getElementById("seller-catalog-sync-label");
@@ -6111,58 +5963,23 @@
         createdAt: new Date().toISOString()
       };
 
-      // 1. Ajout direct et immédiat en mémoire locale (sans doublon)
-      buyerProducts = dedupeAndSortProducts([newPiece, ...buyerProducts]);
+      // 1. Enregistrement via l'API (le serveur conserve newPiece.id)
+      const published = await postToApi('/products', newPiece);
+      if (!published) {
+        if (publishBtn) {
+          publishBtn.disabled = false;
+          publishBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">check_circle</span><span>Publier la Pièce sur Difonsé</span>';
+        }
+        alert("Votre pièce n'a pas pu être publiée. Vérifiez votre connexion et réessayez.");
+        return;
+      }
+      buyerProducts = dedupeAndSortProducts([published.product || newPiece, ...buyerProducts]);
 
       // 2. Persistance dans le cache local vendeur (sans doublon)
       try {
         const custom = JSON.parse(localStorage.getItem('difonse_seller_custom_pieces') || '[]');
         const nextCustom = dedupeAndSortProducts([newPiece, ...custom]);
         localStorage.setItem('difonse_seller_custom_pieces', JSON.stringify(nextCustom.slice(0, 30)));
-      } catch (err) {}
-
-      // 3. Upsert Supabase en direct avec le MÊME id unique (zéro doublon)
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from('products').upsert([{
-            id: newPiece.id,
-            name: newPiece.name,
-            oem: newPiece.oem,
-            vehicle: newPiece.vehicle,
-            category: newPiece.category,
-            condition: newPiece.condition,
-            condition_label: newPiece.conditionLabel,
-            bank_price: newPiece.bankPrice,
-            commission: newPiece.commission,
-            public_price: newPiece.publicPrice,
-            vendor: newPiece.vendor,
-            vendor_id: newPiece.vendorId,
-            vendor_code: newPiece.vendorCode,
-            vendor_phone: newPiece.vendorPhone,
-            hub: newPiece.hub,
-            stock: newPiece.stock,
-            image: newPiece.image,
-            compatible_car: newPiece.compatibleCar,
-            part_term_id: newPiece.partTermId,
-            part_term_code: newPiece.partTermCode,
-            created_at: newPiece.createdAt
-          }], { onConflict: 'id' });
-        } catch (e) {}
-      }
-
-      // 4. Synchronisation avec l'API Backend (le serveur conserve newPiece.id)
-      try {
-        const res = await fetch(`${API_BASE}/products`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(newPiece)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.product) {
-            buyerProducts = dedupeAndSortProducts([data.product, ...buyerProducts.filter(p => p.id !== newPiece.id)]);
-          }
-        }
       } catch (err) {}
 
       // Réinitialisation du formulaire
@@ -7005,7 +6822,12 @@
         publicPrice
       };
 
-      // 1. Mise à jour immédiate en mémoire locale (buyerProducts & buyerCart)
+      if (!(await postToApi('/products/update', payload))) {
+        alert("La modification n'a pas pu être enregistrée. Vérifiez votre connexion et réessayez.");
+        return;
+      }
+
+      // 1. Mise à jour en mémoire locale (buyerProducts & buyerCart)
       const idx = buyerProducts.findIndex(p => p.id === id);
       if (idx !== -1) {
         buyerProducts[idx] = {
@@ -7053,41 +6875,6 @@
         }
       } catch (err) {}
 
-      // 3. Mise à jour directe dans Supabase public.products
-      let supaUpdated = false;
-      if (supabaseClient) {
-        try {
-          const { error: supaErr } = await supabaseClient
-            .from('products')
-            .update({
-              name: name,
-              oem: oem,
-              vehicle: vehicle,
-              compatible_car: vehicle,
-              category: category,
-              condition: condition,
-              condition_label: conditionLabel,
-              stock: stock,
-              bank_price: bankPrice,
-              commission: commission,
-              public_price: publicPrice
-            })
-            .eq('id', id);
-          if (!supaErr) supaUpdated = true;
-        } catch (err) {
-          console.warn("Supabase update product error:", err);
-        }
-      }
-
-      // 4. Synchronisation API Backend (/api/products/update)
-      try {
-        await fetch(`${API_BASE}/products/update`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-      } catch (err) {}
-
       logAction("seller", currentSeller.shopName || "Vendeur", "UPDATE_PRODUCT", `Modification pièce : ${name} (Prix net : ${formatCFA(bankPrice)}, Stock : ${stock})`, bankPrice, "edit");
 
       closeEditProductModal();
@@ -7103,7 +6890,12 @@
         return;
       }
 
-      // 1. Suppression immédiate en mémoire locale (catalogue + panier)
+      if (!(await postToApi('/products/delete', { id }))) {
+        alert("La pièce n'a pas pu être supprimée. Vérifiez votre connexion et réessayez.");
+        return;
+      }
+
+      // 1. Suppression en mémoire locale (catalogue + panier)
       buyerProducts = buyerProducts.filter(p => p.id !== id);
       buyerCart = buyerCart.filter(i => i.id !== id);
       saveCart();
@@ -7113,30 +6905,6 @@
         const custom = JSON.parse(localStorage.getItem("difonse_seller_custom_pieces") || "[]");
         const nextCustom = custom.filter(p => p.id !== id);
         localStorage.setItem("difonse_seller_custom_pieces", JSON.stringify(nextCustom));
-      } catch (err) {}
-
-      // 3. Suppression directe dans Supabase public.products (RLS DELETE activé)
-      if (supabaseClient) {
-        try {
-          const { error: delErr } = await supabaseClient
-            .from('products')
-            .delete()
-            .eq('id', id);
-          if (delErr) {
-            console.warn("Supabase delete product error:", delErr);
-          }
-        } catch (err) {
-          console.warn("Supabase delete exception:", err);
-        }
-      }
-
-      // 4. Synchronisation API Backend (/api/products/delete)
-      try {
-        await fetch(`${API_BASE}/products/delete`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id })
-        });
       } catch (err) {}
 
       logAction("seller", currentSeller.shopName || "Vendeur", "DELETE_PRODUCT", `Pièce supprimée du catalogue : ${name}`, 0, "delete");
@@ -7428,57 +7196,9 @@
         provider: selectedPay + " Sénégal"
       };
 
-      // Upsert direct Supabase avec le MÊME id unique (zéro doublon avec le backend)
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from('orders').upsert([{
-            id: cmdId,
-            product_id: orderData.productId,
-            part_name: orderData.partName,
-            client_first_name: fn,
-            client_last_name: ln,
-            client_name: cFullName,
-            client_phone: ph,
-            client_email: email || null,
-            notification_channel: notifyCh,
-            delivery_address: addr,
-            delivery_gps: gps,
-            solvency_score: 98,
-            solvency_status: "Solvable Vérifié",
-            vendor_id: orderData.vendorId,
-            vendor_name: orderData.vendorName,
-            vendor_code: orderData.vendorCode,
-            vendor_phone: orderData.vendorPhone,
-            vendor_shop_location: orderData.vendorShopLocation,
-            payment_provider: orderData.provider,
-            vendor_bank_price: orderData.vendorBankPrice,
-            vendor_net_price: orderData.vendorNetPrice,
-            commission: orderData.commission,
-            platform_retainer: orderData.platformRetainer,
-            total_paid: orderData.totalPaid,
-            pickup_code: pkCode,
-            step: 2,
-            step_label: "Payé par Difonsé · Tiak-Tiak en route vers le vendeur",
-            vendor_payment_status: "PAID_DIRECT",
-            action_required: `Vendeur : Remettre la pièce payée au coursier contre le code ${pkCode}`,
-            timeline: `Acheteur débité via ${orderData.provider}. Retainer Difonsé prélevé (${orderData.platformRetainer} FCFA). Vendeur payé directement (${orderData.vendorBankPrice} FCFA). Livraison : ${addr}`,
-            created_at: ordCreatedAt
-          }], { onConflict: 'id' });
-        } catch (e) {}
-      }
-
-      let singleOrderApiOk = false;
-      try {
-        const res = await fetch(`${API_BASE}/orders`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(orderData)
-        });
-        singleOrderApiOk = res.ok;
-      } catch (e) {}
-
-      if (!singleOrderApiOk && supabaseClient && orderData.productId) {
-        await decrementProductStockDirectSupabase(orderData.productId, 1);
+      if (!(await postToApi('/orders', orderData))) {
+        alert("Votre commande n'a pas pu être enregistrée. Vérifiez votre connexion et réessayez.");
+        return;
       }
 
       closeCheckoutModal();

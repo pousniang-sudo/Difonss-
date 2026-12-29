@@ -840,16 +840,16 @@
       if (errBox) errBox.classList.remove("hidden");
     }
 
-    // Supabase Client pour Admin
-    const SUPABASE_URL = "https://qqhgxnizhxfqanswjpmg.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M";
-    let supabaseClient = null;
-    try {
-      if (window.supabase && window.supabase.createClient) {
-        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      }
-    } catch (e) {
-      console.warn("Supabase admin init:", e);
+    // Lecture d'une liste via l'API. Renvoie null en cas d'échec, pour garder les données déjà affichées.
+    async function fetchAdminList(path) {
+      try {
+        const res = await adminFetch(`${API_BASE}${path}`);
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list)) return list;
+        }
+      } catch (e) {}
+      return null;
     }
 
     let allProfilesList = [];
@@ -862,31 +862,14 @@
       isLoadingProfiles = true;
 
       try {
-        // 1. Récupération des profils Supabase en direct
-      let dbProfiles = [];
-      try {
-        if (supabaseClient) {
-          const { data, error: profErr } = await supabaseClient
-            .from('profiles')
-            .select('*')
-            .order('created_at', { ascending: false });
-          if (!profErr && data && Array.isArray(data)) {
-            dbProfiles = data;
-          }
-        }
-      } catch (e) {
-        console.warn("Supabase profiles query:", e);
-      }
-
-      // 2. Récupération des utilisateurs backend /api/users
-      let backendUsers = [];
-      try {
-        const res = await adminFetch(`${API_BASE}/users`);
-        if (res.ok) {
-          const bData = await res.json();
-          if (Array.isArray(bData)) backendUsers = bData;
-        }
-      } catch (e) {}
+      // Profils enregistrés, utilisateurs en mémoire du serveur et dernières connexions
+      const [profilesRes, usersRes, connectionsRes] = await Promise.all([
+        fetchAdminList('/profiles'),
+        fetchAdminList('/users'),
+        fetchAdminList('/connections')
+      ]);
+      const dbProfiles = profilesRes || [];
+      const backendUsers = usersRes || [];
 
       // Si les deux requêtes échouent mais qu'on a déjà des profils en mémoire, préserver le cache
       if (dbProfiles.length === 0 && backendUsers.length === 0 && allProfilesList.length > 0) {
@@ -990,22 +973,7 @@
         }
       });
 
-      // 3. Récupération des connexions / sessions Supabase AVANT consolidation finale
-      // (permet aussi de récupérer tout vendeur inscrit qui aurait partagé un numéro dans profiles)
-      try {
-        if (supabaseClient) {
-          const { data: connections, error: connErr } = await supabaseClient
-            .from('user_connections')
-            .select('*')
-            .order('connected_at', { ascending: false })
-            .limit(100);
-          if (!connErr && connections) {
-            allConnectionsList = connections;
-          }
-        }
-      } catch (e) {
-        console.warn("Supabase connections query:", e);
-      }
+      if (connectionsRes) allConnectionsList = connectionsRes;
 
       // 3ème passe : Garantir que TOUS les vendeurs inscrits (y compris via user_connections) figurent dans Personnes & Profils
       allConnectionsList.forEach(c => {
@@ -1529,128 +1497,14 @@
     }
 
     async function loadOrders() {
-      let supaSuccess = false;
-      let ords = [];
-
-      // 1. Source de vérité unique : Supabase Postgres (tri strict du plus récent au plus ancien)
-      if (supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient
-            .from('orders')
-            .select('*')
-            .order('created_at', { ascending: false });
-          if (!error && Array.isArray(data)) {
-            supaSuccess = true;
-            ords = data.map(o => ({
-              id: o.id,
-              productId: o.product_id,
-              partName: o.part_name,
-              clientFirstName: o.client_first_name,
-              clientLastName: o.client_last_name,
-              clientName: o.client_name,
-              clientPhone: o.client_phone,
-              deliveryAddress: o.delivery_address,
-              deliveryNotes: o.delivery_notes,
-              deliveryGps: o.delivery_gps,
-              solvencyScore: o.solvency_score,
-              solvencyStatus: o.solvency_status,
-              vendorId: o.vendor_id,
-              vendorName: o.vendor_name,
-              vendorCode: o.vendor_code,
-              vendorShopLocation: o.vendor_shop_location,
-              vendorPhone: o.vendor_phone,
-              provider: o.payment_provider || 'Wave',
-              vendorBankPrice: Number(o.vendor_bank_price) || 0,
-              vendorNetPrice: Number(o.vendor_net_price) || 0,
-              commission: Number(o.commission) || 0,
-              platformRetainer: Number(o.platform_retainer) || 0,
-              totalPaid: Number(o.total_paid) || 0,
-              pickupCode: o.pickup_code,
-              step: Number(o.step) || 2,
-              stepLabel: o.step_label,
-              vendorPaymentStatus: o.vendor_payment_status,
-              actionRequired: o.action_required,
-              timeline: o.timeline,
-              createdAt: o.created_at
-            }));
-          }
-        } catch (err) {}
-      }
-
-      // 2. Fallback API uniquement si Supabase indisponible
-      if (!supaSuccess) {
-        try {
-          const res = await adminFetch(`${API_BASE}/orders`);
-          if (res.ok) {
-            const bOrds = await res.json();
-            if (Array.isArray(bOrds)) {
-              ords = bOrds;
-              supaSuccess = true;
-            }
-          }
-        } catch (e) {}
-      }
-
-      // Ne jamais écraser les commandes affichées en cas d'erreur réseau transitoire
-      if (supaSuccess) {
-        adminOrders = dedupeAndSortAdminOrders(ords);
-      }
+      const ords = await fetchAdminList('/orders');
+      if (ords) adminOrders = dedupeAndSortAdminOrders(ords);
     }
 
     let adminProducts = [];
     async function loadAdminProducts() {
-      let supaSuccess = false;
-      let prods = [];
-
-      if (supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient
-            .from('products')
-            .select('*')
-            .order('created_at', { ascending: false });
-          if (!error && Array.isArray(data)) {
-            supaSuccess = true;
-            prods = data.map(dbP => ({
-              id: dbP.id,
-              name: dbP.name,
-              oem: dbP.oem,
-              vehicle: dbP.vehicle,
-              category: dbP.category,
-              condition: dbP.condition,
-              conditionLabel: dbP.condition_label,
-              bankPrice: Number(dbP.bank_price) || 0,
-              commission: Number(dbP.commission) || 0,
-              publicPrice: Number(dbP.public_price) || 0,
-              vendor: dbP.vendor,
-              vendorId: dbP.vendor_id,
-              vendorCode: dbP.vendor_code,
-              vendorPhone: dbP.vendor_phone,
-              hub: dbP.hub,
-              stock: Number(dbP.stock) || 1,
-              image: dbP.image,
-              compatibleCar: dbP.compatible_car,
-              createdAt: dbP.created_at
-            }));
-          }
-        } catch (err) {}
-      }
-
-      if (!supaSuccess) {
-        try {
-          const res = await adminFetch(`${API_BASE}/products`);
-          if (res.ok) {
-            const bProds = await res.json();
-            if (Array.isArray(bProds)) {
-              prods = bProds;
-              supaSuccess = true;
-            }
-          }
-        } catch (e) {}
-      }
-
-      if (supaSuccess) {
-        adminProducts = dedupeAndSortAdminProducts(prods);
-      }
+      const prods = await fetchAdminList('/products');
+      if (prods) adminProducts = dedupeAndSortAdminProducts(prods);
     }
 
     async function loadDisputes() {
@@ -1674,47 +1528,8 @@
     }
 
     async function loadActivities() {
-      let supaSuccess = false;
-      let acts = [];
-
-      // Source de vérité unique : Supabase Postgres (zéro disparition au rafraîchissement)
-      if (supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient
-            .from('activities')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(120);
-          if (!error && Array.isArray(data)) {
-            supaSuccess = true;
-            acts = data.map(item => ({
-              id: item.id,
-              section: item.section,
-              actor: item.actor,
-              action: item.action,
-              details: item.details,
-              amount: Number(item.amount) || 0,
-              icon: item.icon,
-              timestamp: item.created_at
-            }));
-          }
-        } catch (err) {}
-      }
-
-      if (!supaSuccess) {
-        try {
-          const res = await adminFetch(`${API_BASE}/activities`);
-          if (res.ok) {
-            const bActs = await res.json();
-            if (Array.isArray(bActs)) {
-              acts = bActs;
-              supaSuccess = true;
-            }
-          }
-        } catch (e) {}
-      }
-
-      if (supaSuccess) {
+      const acts = await fetchAdminList('/activities');
+      if (acts) {
         acts.sort((a, b) => new Date(b.timestamp || b.created_at || 0) - new Date(a.timestamp || a.created_at || 0));
         adminActivities = acts;
       }
