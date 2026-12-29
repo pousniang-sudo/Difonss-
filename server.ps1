@@ -706,14 +706,14 @@ function Helper-GetOrdersAuthoritative {
     if ($null -ne $dbOrds) {
         return @($dbOrds | ForEach-Object { Helper-MapSupaOrder $_ })
     }
-    return @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
+    return @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json | ForEach-Object { $_ })
 }
 
 function Helper-GetOrderById([string]$oid) {
     if ([string]::IsNullOrWhiteSpace($oid)) { return $null }
     $rows = Helper-SupabaseGet ("orders?select=*&id=eq." + [Uri]::EscapeDataString($oid))
     if ($rows -and @($rows).Count -gt 0) { return (Helper-MapSupaOrder @($rows)[0]) }
-    $loc = @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json)
+    $loc = @((Helper-ReadJsonFile "orders.json") | ConvertFrom-Json | ForEach-Object { $_ })
     return ($loc | Where-Object { $_.id -eq $oid } | Select-Object -First 1)
 }
 
@@ -874,11 +874,11 @@ while ($listener.IsListening) {
             elseif ($rawPath -eq "/api/stats" -and $request.HttpMethod -eq "GET") {
                 $orders = Helper-GetOrdersAuthoritative
                 $dbActs = Helper-SupabaseGet "activities?select=*&order=created_at.desc&limit=120"
-                $acts = if ($null -ne $dbActs) { @($dbActs) } else { @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json) }
+                $acts = if ($null -ne $dbActs) { @($dbActs) } else { @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json | ForEach-Object { $_ }) }
                 $dbProds = Helper-SupabaseGet "products?select=id"
-                $prods = if ($null -ne $dbProds) { @($dbProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
-                $disputes = @((Helper-ReadJsonFile "disputes.json") | ConvertFrom-Json)
-                $payouts = @((Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json)
+                $prods = if ($null -ne $dbProds) { @($dbProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json | ForEach-Object { $_ }) }
+                $disputes = @((Helper-ReadJsonFile "disputes.json") | ConvertFrom-Json | ForEach-Object { $_ })
+                $payouts = @((Helper-ReadJsonFile "payouts.json") | ConvertFrom-Json | ForEach-Object { $_ })
 
                 $totRetainer = 0
                 $totVendorPayouts = 0
@@ -939,7 +939,7 @@ while ($listener.IsListening) {
                 $all = if ($null -ne $dbActs) {
                     @($dbActs | ForEach-Object { [PSCustomObject]@{ id=$_.id; section=$_.section; actor=$_.actor; action=$_.action; details=$_.details; amount=[int]$_.amount; icon=$_.icon; timestamp=$_.created_at } })
                 } else {
-                    @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json)
+                    @((Helper-ReadJsonFile "activities.json") | ConvertFrom-Json | ForEach-Object { $_ })
                 }
 
                 if (-not [string]::IsNullOrWhiteSpace($sec) -and $sec -ne "all") {
@@ -1105,7 +1105,7 @@ while ($listener.IsListening) {
             # 5-B. POST /api/products/update
             elseif ($rawPath -eq "/api/products/update" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj -and $bodyObj.id) {
-                    $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
+                    $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json | ForEach-Object { $_ })
                     $found = $prods | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
                     $bPrice = if ($null -ne $bodyObj.bankPrice) { [int]$bodyObj.bankPrice } elseif ($found) { [int]$found.bankPrice } else { 0 }
                     $comm = [int][Math]::Round($bPrice * 0.05)
@@ -1159,7 +1159,7 @@ while ($listener.IsListening) {
             # 5-C. POST /api/products/delete
             elseif ($rawPath -eq "/api/products/delete" -and $request.HttpMethod -eq "POST") {
                 if ($null -ne $bodyObj -and $bodyObj.id) {
-                    $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
+                    $prods = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json | ForEach-Object { $_ })
                     $found = $prods | Where-Object { $_.id -eq $bodyObj.id } | Select-Object -First 1
                     if ($found) {
                         $newProds = @($prods | Where-Object { $_.id -ne $bodyObj.id })
@@ -1341,7 +1341,7 @@ while ($listener.IsListening) {
                                         Helper-SupabasePatch ("products?id=eq." + [Uri]::EscapeDataString([string]$newO.productId)) @{ stock = $nextDbStock }
                                     }
                                 }
-                                $localProds = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json)
+                                $localProds = @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json | ForEach-Object { $_ })
                                 $updatedLocalProds = @()
                                 foreach ($lp in $localProds) {
                                     if ($lp.id -eq $newO.productId) {
@@ -1914,7 +1914,7 @@ while ($listener.IsListening) {
 
                 # Filtrage intelligent catalogue produits (nom canonique + synonymes du lexique + classement exact/véhicule/pièce)
                 $supaProds = Helper-SupabaseGet "products?select=*&order=created_at.desc"
-                $catalog = if ($supaProds -and @($supaProds).Count -gt 0) { @($supaProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json) }
+                $catalog = if ($supaProds -and @($supaProds).Count -gt 0) { @($supaProds) } else { @((Helper-ReadJsonFile "products.json") | ConvertFrom-Json | ForEach-Object { $_ }) }
                 $matchedResults = @()
                 if ($ext.decision -ne "FAILED" -and $ext.part) {
                     $phraseSet = New-Object 'System.Collections.Generic.HashSet[string]'
