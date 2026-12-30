@@ -14,9 +14,10 @@ const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_pub
 const SUPABASE_SECRET_KEY = (process.env.SUPABASE_SECRET_KEY || "").trim();
 const SUPABASE_JWKS_URL = process.env.SUPABASE_JWKS_URL || `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`;
 
-// N'accepte qu'une vraie clé serveur : une clé publique collée par erreur est ignorée.
+// N'accepte qu'une vraie clé serveur complète : une clé publique, masquée (••••) ou tronquée est ignorée.
 function isServerKey(key) {
-  if (key.startsWith('sb_secret_')) return true;
+  if (/[^\x21-\x7E]/.test(key)) return false;
+  if (key.startsWith('sb_secret_')) return /^sb_secret_[\w-]{20,}$/.test(key);
   try {
     return JSON.parse(Buffer.from(key.split('.')[1], 'base64').toString('utf8')).role === 'service_role';
   } catch (e) {
@@ -658,8 +659,20 @@ module.exports = async function handler(req, res) {
 
   // ROUTE 0: GET /api/supabase/health
   if (route === '/supabase/health' && req.method === 'GET') {
+    // Lecture réelle, pour distinguer une clé refusée d'un manque de droits (sans exposer l'erreur brute).
+    let database = 'injoignable';
+    if (supabaseServerClient) {
+      try {
+        const { error } = await supabaseServerClient.from('products').select('id').limit(1);
+        if (!error) database = 'ok';
+        else if (/api key|jwt/i.test(error.message || '')) database = 'cle_refusee';
+        else if (error.code === '42501') database = 'droits_insuffisants';
+        if (error) console.warn('[Difonsé API] Contrôle Supabase :', error.code, error.message);
+      } catch (e) {}
+    }
     return sendJson(200, {
-      status: "connected",
+      status: database === 'ok' ? "connected" : "error",
+      database,
       supabaseUrl: SUPABASE_URL,
       publishableKey: SUPABASE_PUBLISHABLE_KEY,
       jwksUrl: SUPABASE_JWKS_URL,

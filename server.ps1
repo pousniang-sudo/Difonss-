@@ -37,8 +37,8 @@ function Helper-SetProp($obj, [string]$name, $val) {
     }
 }
 
-# Clé serveur si elle est définie, sinon clé publique (accès limité aux tables ouvertes).
-$script:SupabaseKey = if ($env:SUPABASE_SECRET_KEY) { $env:SUPABASE_SECRET_KEY.Trim() } else {
+# Clé serveur si elle est définie et complète (ni masquée ni tronquée), sinon clé publique (accès limité aux tables ouvertes).
+$script:SupabaseKey = if ("$env:SUPABASE_SECRET_KEY".Trim() -match '^(sb_secret_[A-Za-z0-9_-]{20,}|eyJ[\x21-\x7E]+)$') { $env:SUPABASE_SECRET_KEY.Trim() } else {
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxaGd4bml6aHhmcWFuc3dqcG1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyOTAzMTAsImV4cCI6MjExMDg2NjMxMH0.PQ9qZ1HrSzq4u7EbOwa3PqTdY5Me9ECzx2MPIeylq-M"
 }
 
