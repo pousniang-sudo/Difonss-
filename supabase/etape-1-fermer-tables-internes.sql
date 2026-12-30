@@ -3,7 +3,7 @@
 -- NE PAS EXÉCUTER AVANT que ces trois points soient vrais :
 --   1. SUPABASE_SECRET_KEY est définie dans Vercel (Production) ;
 --   2. le nouveau code est en ligne ;
---   3. https://difonss.vercel.app/api/supabase/health affiche "usesServerKey": true.
+--   3. https://difonss.vercel.app/api/supabase/health affiche "usesServerKey": true et "database": "ok".
 -- Sinon le journal, les notifications et la recherche vocale cesseront d'être enregistrés.
 --
 -- Aucune donnée n'est modifiée ni supprimée : seuls les droits de la clé publique changent.
